@@ -1,0 +1,59 @@
+# Wal33D generic DTC files against SAE J2012 (2002)
+
+Checked on 26 Nov 2026.
+
+## Second source
+
+SAE J2012 "Diagnostic Trouble Code Definitions", 2002 edition, 62 page scan, https://archive.org/details/gov.law.sae.j2012.2002 (mirror of https://law.resource.org/pub/us/cfr/ibr/005/). The cover page says it is incorporated by reference in 40 CFR 86.1806-04(h)(1)(iii) and "legally binding". That gives it a stated origin: a US federal regulation. It does not give us a licence to copy. SAE keeps the copyright, so I read it only to compare facts and copied no text into the repository. It is a scan with no text layer, so I read it with OCR (tesseract, 300 dpi, sparse mode) and rebuilt rows by position. The OCR is noisy (accents inside words, dropped characters), so a mismatch can be an OCR error, and I report it as such.
+
+The 2002 edition is old. ISO and SAE have since added codes and reworded entries.
+
+## What was compared
+
+- Wal33D/dtc-database `p_codes.txt`, `b_codes.txt`, `c_codes.txt`, `u_codes.txt`: 9,415 distinct codes (the earlier note said 9,417 lines, two are repeats).
+- J2012 2002: 1,547 codes read from the tables (P0, P2 and P3 families plus a few B, C and U).
+- Codes in both: 1,545. Only in J2012: 2 (OCR reading errors on the code column). Only in Wal33D: 7,870.
+- Sample: 200 codes drawn at random (seed 1472) from the 1,545 common codes.
+
+Wal33D covers 3,704 P0xxx, 3,495 P2xxx, 156 P3xxx and 32 P1xxx codes in its generic file. The 2002 standard has about 1,500 P codes. So most of Wal33D's file is outside the 2002 edition. It may come from later editions, or it may come from a scraped table. No source for those 7,870 codes could be checked against the 2002 text.
+
+## Result on the 200
+
+Text normalised: lower case, punctuation removed. Similarity is word overlap (Jaccard).
+
+| Class | Count | Share |
+|---|---|---|
+| Identical after normalising | 75 | 37.5% |
+| Overlap 0.8 or more (same words, small wording or OCR differences) | 33 | 16.5% |
+| Overlap 0.5 to 0.8 | 76 | 38% |
+| Overlap under 0.5 | 16 | 8% |
+
+Both ends together (0.8 or more): 108 of 200, 54%.
+
+The main reason for the middle class is layout, not meaning. J2012 keeps the location (Bank 1 Sensor 3) in its own column. Wal33D appends it to the text. After dropping bank, sensor and the letter or digit suffixes (A, B, 1, 2) from both sides the share at 0.8 or more rises to 137 of 200, 68.5%, and under 0.5 falls to 13.
+
+## Kinds of mismatch seen
+
+1. Location merged into the text: `O2 Sensor Circuit Low Voltage Bank 1 Sensor 2` against `O2 Sensor Circuit Low Voltage` in J2012. Most common.
+2. Wording changes from later editions: `Turbocharger/Supercharger Wastegate Actuator A` against `Turbo/Super Charger Wastegate Solenoid "A"`; `EGR A Control Circuit/Open` against `Exhaust Gas Recirculation Control Circuit`; `Injector Circuit/Open Cylinder 10` against `Cylinder 10 Injector A Circuit`.
+3. Added letter suffixes: `Cylinder 2 Injector A Circuit High` against `Cylinder 2 Injector Circuit High`.
+4. Spelling and spacing: `Check Sum` against `Checksum`.
+5. Lost words in Wal33D: `Not Programmed or Incompatible - ECM/PCM` in J2012 against `VIN Not Programmed or Incompatible - ECM/PCM`. This one points the other way, J2012 as read by OCR is shorter, so it may be an OCR row cut.
+6. Code number conflicts that need a person with the page open: P0034 (Wal33D: turbocharger bypass valve circuit low, J2012 row read as heater control circuit low), P0261 (cylinder 1 against cylinder 4), U0117 (J2012 row read as "Reserved by Document"). These may be OCR row misalignment. They are listed so a reviewer can look at pages, not as proven errors.
+7. Codes reserved or unnamed in 2002 but named in Wal33D (U0117 above, P3469): later edition additions, or nothing.
+8. OCR damage in J2012 (`Enginé Shutetf Solerioid`, `Injectoy`, `Het Lamp`): not Wal33D errors.
+
+## Decision
+
+The generic files do not move to `ship` as text.
+
+- Match is 54 to 69 percent depending on how strict the comparison is. It is a measure of wording, not of correctness. No row differs in meaning with certainty, but no row can be shown to be right where it differs, because the second source is old, scanned, and also copyrighted by SAE.
+- Wal33D still has no stated origin for its text, and 7,870 of its 9,415 generic codes are outside the one source we could check.
+- Code numbers are facts and can ship. Descriptions must be our own short wording written from the code structure (system, circuit, bank, sensor) or taken from a source with a clear licence.
+
+So: generic p, b, c, u files stay `study`. What we may ship is the list of code numbers that J2012 2002 confirms (1,545 codes) with our own descriptions, to be written under a new task. A test must decode the code bytes (top two bits P, C, B or U) independent of any description.
+
+## Not done
+
+- OCR output was not checked by eye except page 12, which is a clean grid table and matches the rows read from it (P0142 to P0196).
+- No second open source with a stated licence for code text was found. Searched: mytrile (origin unstated), todrobbins (mixed sources, lists J2012 copy as a source), AndrOBD `codes.properties` (GPL-3.0, 2,483 P entries, Weblate translated, origin of the English text not stated), python-OBD `codes.py` (GPL-2.0, 1,770 entries, derived from pyobd, origin not stated), Fiskeretta (Fisker only, from a manual the author keeps out of the repo).
