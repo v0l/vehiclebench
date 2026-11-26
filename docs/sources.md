@@ -10,7 +10,9 @@ Use values: `ship` we may include the data in diagbench; `import` the user suppl
 
 | Source | Holds | Licence | Status | Use |
 |---|---|---|---|---|
-| Wal33D/dtc-database | SQLite, about 28,000 codes: 9,415 generic SAE J2012 and about 9,400 manufacturer entries across 33 brands. Source is `data/source-data/*.txt`, one `CODE - Description` per line (per brand files such as `bmw_codes.txt`, `audi_codes.txt`). Last push 16 Feb 2026 | MIT | read (README, data files) | no provenance stated for the manufacturer entries, so ship the generic part and treat the brand files as unverified until their origin is known |
+| Wal33D/dtc-database | `data/source-data/*.txt`, 18,821 lines in 37 files (`CODE - Description`): 9,417 in the generic files `p_`, `b_`, `c_`, `u_codes.txt`, 6,784 in 33 brand files and 2,620 in `other_codes.txt`. Last push 16 Feb 2026, 25 commits, two author names that are the same person. README says MIT and nothing else about origin. Provenance check: the first commit (21 Sep 2025) arrived with all data in one go, no history of where it came from; the only issue (#1, 4 Aug 2026, asks exactly this for commercial use) has no answer; no source list in any doc. Brand files are heavily duplicated (gm, chevy, gmc, buick, cadillac share 364 identical lines; ford and lincoln 384, ford and mercury 390), which points to a scraped web table keyed by brand name, not per brand authorship. A sample of 30 random manufacturer lines compared to mytrile/obd-trouble-codes: 5 identical, 17 same code with a different meaning, 8 absent, so the manufacturer meanings cannot be confirmed by a second source. `other_codes.txt` matches mytrile in 1,889 of 2,620 lines and `audi_codes.txt` holds cause lists instead of descriptions, so some of it is copied from consumer code sites | MIT (copyright line names the author only) | read (README, history, issue, all data files, 30 code sample) | generic p, b, c, u files: study, ship only after cross-checking against public J2012 facts; brand files and `other_codes.txt`: no, origin unknown |
+| mytrile/obd-trouble-codes | CSV, JSON and SQLite of 3,071 OBD-II codes with one description each. README points at obd-codes.com for more. Last work 2014 | MIT (copyright Dimitar Kostov, 2014) | read (README, LICENSE, CSV) | no for shipping: data source not stated and obd-codes.com is a copyrighted site. Second source for comparison only |
+| todrobbins/dtcdb | `generic.csv`, 490 lines of generic P codes. README lists Wikipedia, SAE J1979, myscantool.com, a Delaware DMV PDF and a law.resource.org copy of J2012 as sources | MIT (copyright trobbins, 2013) | read (README, LICENSE, CSV) | study, mixed sources, not cleared |
 | foerbsnavi/OBDex | Detailed generic OBD-II codes | NOASSERTION | listed | no until the licence is clear |
 | SAE J2012 and ISO 15031-6 | The generic code definitions | published standards, text is copyrighted, the code numbers are facts | unchecked | study |
 
@@ -43,7 +45,7 @@ Use values: `ship` we may include the data in diagbench; `import` the user suppl
 
 | Source | Holds | Licence | Status | Use |
 |---|---|---|---|---|
-| commaai/opendbc | CAN signal definitions for many cars, used by openpilot. 3,595 stars, last push 25 Nov 2026 | MIT | listed, activity checked, contents not read | study, likely ship once the per-car coverage is checked. This is broadcast signals, not diagnostic routines |
+| commaai/opendbc | CAN signal definitions for many cars, used by openpilot. 3,595 stars, last push 25 Nov 2026. 61 `.dbc` files in `opendbc/dbc` with 3,916 message definitions in total, covering Acura and Honda, BMW E9x, BYD, Cadillac, Chrysler and Stellantis (PSA AEE2010), Ford, GM, GWM, Hongqi, Hyundai and Kia, Luxgen, Mazda, Mercedes E350 2010, MG, Nissan, Opel, Rivian, Tesla, Toyota and Lexus, Volvo, VW (MLB, MQB, MQB EVO, PQ). `opendbc/car/uds.py` holds the standard UDS service and data identifier names, and each brand folder has firmware version query tables | MIT, one root `LICENSE` (copyright Comma.ai, 2020). No per file licence headers or notices in any `.dbc`. The signals were reverse engineered from cars by the community, the repo does not say from which data; no dealer files are involved | read (README, LICENSE, dbc folder, counts, uds.py) | ship a small sample, study the rest. This is broadcast signals on the bus, not diagnostic routines, and it is mostly ADAS and powertrain messages for openpilot supported cars |
 
 ## Standard-defined functions (no manufacturer data needed)
 
@@ -65,8 +67,8 @@ No open dataset of manufacturer routine identifiers or data identifiers turned u
 
 ## To do
 
-- Read the two fork branches (`egui_ecu_diag`, `inpa`) and the MC2k code.
-- Find where Wal33D's manufacturer entries come from. The repo does not say.
-- Read the opendbc coverage list and its licence terms per file.
+- Done: both fork branches and the MC2k fork (see table).
+- Done: Wal33D provenance (see table).
+- Done: opendbc coverage and licence (see table).
 - Check the standard service list against ISO 14229 and ISO 15031.
 - Look for EU right-to-repair published data (the EU type-approval repair and maintenance information portals).
