@@ -1,0 +1,21 @@
+wmi,maker,country,vehicle_type,date_available,source
+WVW,VOLKSWAGEN AG,GERMANY,Passenger Car,2015-01-01,vPIC GetWMIsForManufacturer/volkswagen
+1VW,VOLKSWAGEN GROUP OF AMERICA INC.,UNITED STATES (USA),Passenger Car,2015-01-01,vPIC GetWMIsForManufacturer/volkswagen
+3VW,VOLKSWAGEN DE MEXICO SA DE CV,MEXICO,Passenger Car,2015-01-01,vPIC GetWMIsForManufacturer/volkswagen
+WVG,VOLKSWAGEN AG,GERMANY,Multipurpose Passenger Vehicle (MPV),2015-01-01,vPIC GetWMIsForManufacturer/volkswagen
+JTD,TOYOTA MOTOR CORPORATION,JAPAN,Passenger Car,2015-01-01,vPIC GetWMIsForManufacturer/toyota
+JTH,TOYOTA MOTOR CORPORATION,JAPAN,Passenger Car,2015-01-01,vPIC GetWMIsForManufacturer/toyota
+JTN,TOYOTA MOTOR CORPORATION,JAPAN,Passenger Car,2015-01-01,vPIC GetWMIsForManufacturer/toyota
+2T1,TOYOTA MOTOR MANUFACTURING CANADA,CANADA,Passenger Car,2015-01-01,vPIC GetWMIsForManufacturer/toyota
+4T1,TOYOTA MOTOR MANUFACTURING KENTUCKY INC.,UNITED STATES (USA),Passenger Car,2015-01-01,vPIC GetWMIsForManufacturer/toyota
+VNK,TOYOTA MOTOR MANUFACTURING FRANCE S.A.S.,FRANCE,Passenger Car,2015-01-01,vPIC GetWMIsForManufacturer/toyota
+NMT,TOYOTA MOTOR MANUFACTURING TURKEY INC.,TURKEY,Passenger Car,2017-04-10,vPIC GetWMIsForManufacturer/toyota
+SB1,TOYOTA MOTOR CORPORATION,UNITED KINGDOM (UK),Passenger Car,2025-11-13,vPIC GetWMIsForManufacturer/toyota
+5TF,TOYOTA MOTOR MANUFACTURING TEXAS INC.,UNITED STATES (USA),Truck,2015-01-01,vPIC GetWMIsForManufacturer/toyota
+1FA,FORD MOTOR COMPANY,UNITED STATES (USA),Passenger Car,2015-01-01,vPIC GetWMIsForManufacturer/ford
+1LN,FORD MOTOR COMPANY,UNITED STATES (USA),Passenger Car,2015-01-01,vPIC GetWMIsForManufacturer/ford
+2FA,FORD MOTOR COMPANY OF CANADA LTD.,CANADA,Passenger Car,2015-01-01,vPIC GetWMIsForManufacturer/ford
+VF1,RENAULT GROUP,FRANCE,Passenger Car,2016-12-14,vPIC GetWMIsForManufacturer/renault
+VG8,RENAULT GROUP,FRANCE,Bus,2017-01-30,vPIC GetWMIsForManufacturer/renault
+KNM,RENAULT SAMSUNG MOTORS CO. LTD,SOUTH KOREA,Multipurpose Passenger Vehicle (MPV),2015-01-01,vPIC GetWMIsForManufacturer/renault
+VG6,RENAULT GROUP,FRANCE,Incomplete Vehicle,2017-01-30,vPIC GetWMIsForManufacturer/renault

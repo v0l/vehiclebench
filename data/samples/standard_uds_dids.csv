@@ -1,0 +1,21 @@
+did,name,source
+F180,bootSoftwareIdentification,O1 commaai/opendbc opendbc/car/uds.py DATA_IDENTIFIER_TYPE
+F181,applicationSoftwareIdentification,O1
+F182,applicationDataIdentification,O1
+F186,activeDiagnosticSession,O1
+F187,vehicleManufacturerSparePartNumber,O1
+F188,vehicleManufacturerECUSoftwareNumber,O1
+F189,vehicleManufacturerECUSoftwareVersionNumber,O1
+F18A,systemSupplierIdentifier,O1
+F18B,ECUManufacturingDate,O1
+F18C,ECUSerialNumber,O1
+F18D,supportedFunctionalUnits,O1
+F190,VIN,O1
+F191,vehicleManufacturerECUHardwareNumber,O1
+F192,systemSupplierECUHardwareNumber,O1
+F193,systemSupplierECUHardwareVersionNumber,O1
+F194,systemSupplierECUSoftwareNumber,O1
+F195,systemSupplierECUSoftwareVersionNumber,O1
+F197,systemNameOrEngineType,O1
+F199,programmingDate,O1
+F19D,ECUInstallationDate,O1

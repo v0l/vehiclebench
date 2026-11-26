@@ -1,0 +1,21 @@
+pid,bytes,name,formula,unit,source
+00,4,PIDs supported 01 to 20,bitmap A7..D0,,W2 https://en.wikipedia.org/wiki/OBD-II_PIDs
+01,4,Monitor status since DTCs cleared,A7 is MIL and A6..A0 is the DTC count,,W2
+04,1,Calculated engine load,A*100/255,%,W2
+05,1,Engine coolant temperature,A-40,C,W2
+06,1,Short term fuel trim bank 1,A*100/128-100,%,W2
+07,1,Long term fuel trim bank 1,A*100/128-100,%,W2
+0A,1,Fuel pressure gauge,A*3,kPa,W2
+0B,1,Intake manifold absolute pressure,A,kPa,W2
+0C,2,Engine speed,(256*A+B)/4,rpm,W2
+0D,1,Vehicle speed,A,km/h,W2
+0E,1,Timing advance,A/2-64,degrees,W2
+0F,1,Intake air temperature,A-40,C,W2
+10,2,Mass air flow rate,(256*A+B)/100,g/s,W2
+11,1,Throttle position,A*100/255,%,W2
+1C,1,OBD standard the vehicle conforms to,enumerated (6 is EOBD),,W2
+1F,2,Run time since engine start,256*A+B,s,W2
+21,2,Distance with MIL on,256*A+B,km,W2
+2F,1,Fuel tank level,A*100/255,%,W2
+42,2,Control module voltage,(256*A+B)/1000,V,W2
+5C,1,Engine oil temperature,A-40,C,W2

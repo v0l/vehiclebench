@@ -45,7 +45,7 @@ Use values: `ship` we may include the data in diagbench; `import` the user suppl
 
 | Source | Holds | Licence | Status | Use |
 |---|---|---|---|---|
-| commaai/opendbc | CAN signal definitions for many cars, used by openpilot. 3,595 stars, last push 25 Nov 2026. 61 `.dbc` files in `opendbc/dbc` with 3,916 message definitions in total, covering Acura and Honda, BMW E9x, BYD, Cadillac, Chrysler and Stellantis (PSA AEE2010), Ford, GM, GWM, Hongqi, Hyundai and Kia, Luxgen, Mazda, Mercedes E350 2010, MG, Nissan, Opel, Rivian, Tesla, Toyota and Lexus, Volvo, VW (MLB, MQB, MQB EVO, PQ). `opendbc/car/uds.py` holds the standard UDS service and data identifier names, and each brand folder has firmware version query tables | MIT, one root `LICENSE` (copyright Comma.ai, 2020). No per file licence headers or notices in any `.dbc`. The signals were reverse engineered by the community with cabana; the repo does not state the capture sources from which data; no dealer files are involved | read (README, LICENSE, dbc folder, counts, uds.py) | ship a small sample, study the rest. This is broadcast signals on the bus, not diagnostic routines, and it is mostly ADAS and powertrain messages for openpilot supported cars |
+| commaai/opendbc | CAN signal definitions for many cars, used by openpilot. 3,595 stars, last push 25 Nov 2026. 61 `.dbc` files in `opendbc/dbc` with 3,916 message definitions in total, covering Acura and Honda, BMW E9x, BYD, Cadillac, Chrysler and Stellantis (PSA AEE2010), Ford, GM, GWM, Hongqi, Hyundai and Kia, Luxgen, Mazda, Mercedes E350 2010, MG, Nissan, Opel, Rivian, Tesla, Toyota and Lexus, Volvo, VW (MLB, MQB, MQB EVO, PQ). `opendbc/car/uds.py` holds the standard UDS service and data identifier names, and each brand folder has firmware version query tables | MIT, one root `LICENSE` (copyright Comma.ai, 2020). No per file licence headers or notices in any `.dbc`. The signals were reverse engineered by the community with cabana; the repo does not state the capture sources from which data; no dealer files are involved | read (README, LICENSE, dbc folder, counts, uds.py) | ship a small sample (`data/samples/opendbc_toyota_prius_2010_pt.sample.dbc`, notes in `docs/sources/opendbc.md`), study the rest. This is broadcast signals on the bus, not diagnostic routines, and it is mostly ADAS and powertrain messages for openpilot supported cars |
 
 ## Standard-defined functions (no manufacturer data needed)
 
@@ -158,7 +158,7 @@ mytrile/obd-trouble-codes and todrobbins/dtcdb are in the fault code table at th
 
 | Source | Holds | Licence | Status | Use |
 |---|---|---|---|---|
-| NHTSA vPIC API and standalone database | VIN decoding built from the 565 submissions of makers: world manufacturer identifier (WMI) lists per maker with country, vehicle type and dates (for example `WVW`, `1VW`, `JTD`, `4T1`), plus model and body data. The FAQ page says the API is free, needs no registration and is part of the agency's Open Data work. The downloads page answered but was not read, so file formats are unknown | US government open data, no licence file, the FAQ states free use | read (FAQ page, one live API call for WMI lists) | ship a small WMI to maker and country table fetched from the API. It identifies vehicles, it holds no fault codes |
+| NHTSA vPIC API and standalone database | VIN decoding built from the 565 submissions of makers: world manufacturer identifier (WMI) lists per maker with country, vehicle type and dates (for example `WVW`, `1VW`, `JTD`, `4T1`), plus model and body data. The FAQ page says the API is free, needs no registration and is part of the agency's Open Data work. The downloads page answered but was not read, so file formats are unknown | US government open data, no licence file, the FAQ states free use | read (FAQ page, one live API call for WMI lists) | ship a small WMI to maker and country table fetched from the API (sample `data/samples/nhtsa_vpic_wmi.csv`, notes `docs/sources/nhtsa_vpic.md`). It identifies vehicles, it holds no fault codes |
 | Wal33D/nhtsa-vin-decoder | Wrapper for vPIC with an offline table of WMI codes | MIT (repository metadata), the data under it is NHTSA's | read (README top, LICENSE) | study. Fetch vPIC directly instead |
 | NHTSA complaints, recalls and investigations downloads | Complaint, recall and investigation records | not read | unchecked. The nhtsa.gov datasets page refused automated reads (403) | no fault code data. Skip unless we want recall lookups |
 | EU repair and maintenance information (RMI) | Regulation (EU) 2018/858 makes makers give independent operators access to vehicle OBD information and repair and maintenance information on their own websites. The ACEA summary page confirms this and says the makers publish the links. The ACEA list page returned 404 and the EUR-Lex text came back empty, so articles, fees and formats were not read | EU law. The information belongs to each maker and is paid or limited by site terms | read (ACEA RMI summary page only) | no data to ship. It is the legal basis for a user to buy access per maker. `import` at best, only where a maker lets the user export a file. Not checked for any maker |
@@ -176,6 +176,34 @@ mytrile/obd-trouble-codes and todrobbins/dtcdb are in the fault code table at th
 ## Not found
 
 No open dataset of manufacturer routine identifiers or data identifiers turned up in searches of GitHub and the awesome-canbus list. If one exists, it was not found.
+
+## What we can build with this
+
+Per-source notes and samples: `docs/sources/nhtsa_vpic.md`, `docs/sources/opendbc.md`, `docs/sources/standard_obd_uds.md`, samples in `data/samples/`.
+
+### Read codes
+
+Covered: all legislated OBD-II fault codes on any compliant car, services 03, 07 and 0A and clear with 04, with the DTC byte decoding from the standard. UDS fault reading through 0x19 and clearing through 0x14 on cars that speak UDS. Raw code numbers always show.
+
+Not covered: the text for a code. No source with a stated origin and licence holds generic code descriptions. Wal33D's generic files are the best candidate but are unverified and need a second source before shipping. No source holds manufacturer code text that we may ship. Options are our own short wording for the generic range, or user import from DDT, EDIABAS, ODX or CBF files.
+
+### Live data
+
+Covered: the standard service 01 PIDs and their formulas (about 190 listed on the public page, 20 in the sample), plus service 09 vehicle information (VIN, calibration id). Support is discovered per car from the PID 00, 20, 40 bitmaps. UDS standard identifiers 0xF180 to 0xF19D (software and hardware numbers, VIN) are readable with 0x22. Broadcast signals for a few dozen cars come from opendbc, if the user can sit on the bus.
+
+Not covered: manufacturer PIDs and data identifiers (oil life, battery cell data, gear temperature, most diesel details). No open dataset of them was found. They come only from user imported ECU files.
+
+### Standard bi-directional functions
+
+Covered: the service framing for session control, ECU reset, clear DTC, control DTC setting, tester present, read scaling data, and the OBD-II mode 08 request. These work without manufacturer data and each can be tested on a simulator.
+
+Not covered: the identifiers that make the framing useful. Input output control (0x2F) needs actuator data identifiers, routine control (0x31) needs routine identifiers, and neither has a public list. Mode 08 support in real cars is not measured by any source we read. Writes stay off by default.
+
+### Manufacturer specific functions
+
+Covered: only the import path. odxtools shows how to read ODX and PDX, ediabaslib reads BMW files, ddt4all reads the Renault `ecu.zip`, and the rnd-ash JSON schema is a model for our own format. Transport references exist for K-line (freediag, kw1281test) and J2534 (NikolaKozina/j2534).
+
+Not covered: any shipped function for a named car. The two Mercedes JSON files in the MC2k fork must not be used. The user supplies dealer files and each function carries a verified-on record from a real car.
 
 ## To do
 
