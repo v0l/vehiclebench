@@ -28,8 +28,8 @@ Use values: `ship` we may include the data in diagbench; `import` the user suppl
 
 | Source | Holds | Licence | Status | Use |
 |---|---|---|---|---|
-| rnd-ash/OpenVehicleDiag | Rust, J2534 and SocketCAN. ECU JSON schema (`SCHEMA.md`). Converter for Mercedes CBF files. Dormant: last code commit Nov 2021 | GPL-3.0 | read (README, activity) | study the schema and J2534 handling |
-| MC2k/OpenVehicleDiag (fork) | Adds SLCAN, KWP2000 security access, ECU variant dropdown. Two large ECU JSON files (EGS52, SLF211) apparently converted from CBF. Created 5 Sep 2026, five commits, AI-assisted | GPL-3.0 | listed | study, check where the JSON data came from |
+| rnd-ash/OpenVehicleDiag | Rust, J2534 and SocketCAN. ECU JSON schema (`SCHEMA.md`). Converter for Mercedes CBF files. The README says the SMR parser was removed after a DMCA takedown notice. Dormant: last code commit Nov 2021 | GPL-3.0 | read (README, activity) | study the schema and J2534 handling |
+| MC2k/OpenVehicleDiag (fork) | Adds Windows SLCAN transport, KWP2000 security access, ECU variant dropdown, battery voltage check. Five commits on 5 and 6 Sep 2026, AI-assisted (has `AGENTS.md`). Two ECU JSON files in the repo root: `EGS52.json` (14.5 MB, Mercedes transmission control unit, 6 variants, 108 fault codes in the first variant, German descriptions with broken text encoding) and `SLF211.json` (0.5 MB, vendor Temic, 3 variants, KWP2000 over LIN with 5 baud init). Both have exactly the output shape of the CBF converter in the same repo. No commit message, README or AGENTS.md says where they came from. A CBF file is a Mercedes DAS or Xentry dealer file, so these are most likely converted dealer data | GPL-3.0 (code only) | read (code, history, both JSON files opened) | code: study. JSON: no, do not copy. Origin unknown and likely dealer software. The repo licence does not clear data the author may not have owned |
 | cedricp/ddt4all | Renault and Dacia ECU communication and parameter screens. Reads an `ecu.zip` database that is not in the repo. Active: last push 24 Nov 2026 | GPL-3.0 | read (README, activity) | import (user supplies `ecu.zip`) |
 | uholeschak/ediabaslib | .NET replacement for BMW EDIABAS. Reads `.PRG` and `.GRP` files. Supports D-CAN, BMW-FAST, KWP2000, DS2, ISO 9141. Active: last push 26 Nov 2026 | GPL-3.0 | read (README, activity) | import (BMW files), study the transports |
 | fr3ts0n/AndrOBD | Android OBD with any ELM327 adapter | GPL-3.0 | listed | study |
@@ -37,7 +37,7 @@ Use values: `ship` we may include the data in diagbench; `import` the user suppl
 | ludwig-v/arduino-psa-diag | UDS and KWP frames over CAN for PSA and Stellantis | GPL-3.0 | listed | study |
 | jakka351/OpenJ2534 | J2534 resources | GPL-3.0 | listed | study |
 | Libre-Diagnosctic/libre-automotive-diagnostic | ELM327, OBD-II, DTCs | AGPL-3.0 | listed | study only, AGPL |
-| UDSNexus/OpenVehicleDiag branches `egui_ecu_diag` and `inpa` | Fork with two extra branches by an account that also holds CAN and DBC repositories | GPL-3.0 | listed | unchecked, read the branches |
+| UDSNexus/OpenVehicleDiag branches `egui_ecu_diag` and `inpa` | Plain fork of rnd-ash. Neither branch has a commit by the fork owner; all are by the upstream author. `egui_ecu_diag` is the Dec 2021 to Jun 2022 move of the UI from iced to egui 0.15, with a KWP UI and CAN tracer. `inpa` is the June 2021 `INPAParser` (a virtual machine for BMW INPA scripts, based on ediabaslib, no data files) and `SMRParser` (Mercedes SMR files with a Blowfish table, the part later removed by DMCA). Neither branch holds ECU data or a fault code list | GPL-3.0 | read (file trees and history of both branches) | no data. Study INPAParser design only. Do not copy SMRParser, it was taken down |
 
 ## CAN signal databases (DBC)
 
