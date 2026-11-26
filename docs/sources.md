@@ -90,9 +90,78 @@ Standard data identifiers (O1, matching the ISO 14229 table as far as the names 
 
 ### ISO 15031 and SAE J1979 (OBD-II), W2
 
-Ten services, hex 01 to 0A: 01 current data, 02 freeze frame, 03 stored DTCs, 04 clear DTCs and stored values, 05 oxygen sensor test results (non CAN only), 06 other monitor test results, 07 pending DTCs, 08 control of an on-board system, 09 vehicle information, 0A permanent DTCs. All ten need no manufacturer data. Services 01 and 02 share PIDs. PID 00, 20, 40, 60, 80, A0, C0 return a 4 byte bitmap of which of the next 32 PIDs are supported. W2 lists about 190 service 01 PIDs with formulas, for example 04 engine load (A*100/255), 05 coolant temperature (A-40), 0C engine speed ((256A+B)/4), 0D vehicle speed (A), 11 throttle position, 2F fuel level, 42 control module voltage, 5C oil temperature, A6 odometer. Mode 09 gives VIN (PID 02), calibration id (04), calibration verification number (06), ECU name (0A) and in-use performance tracking (08 spark, 0B diesel). PID 1C gives the OBD standard the vehicle claims (for example 6 is EOBD). A DTC is two bytes: the top two bits pick P, C, B or U, the next two bits are the second digit (0 to 3), then three hex digits. Mode 08 is the standard bi-directional function: it is rarely implemented on modern cars (its replacement is UDS 0x2F), so it is a probe, not a feature to promise. ISO 15031-6 (J2012) defines the generic code meanings; ISO 15031-5 is the services; these are where the page numbers above come from. Not verified: the exact part numbers and titles of ISO 15031 parts, ISO's site blocks automated reads.
+Ten services, hex 01 to 0A: 01 current data, 02 freeze frame, 03 stored DTCs, 04 clear DTCs and stored values, 05 oxygen sensor test results (non CAN only), 06 other monitor test results, 07 pending DTCs, 08 control of an on-board system, 09 vehicle information, 0A permanent DTCs. All ten need no manufacturer data. Services 01 and 02 share PIDs. PID 00, 20, 40, 60, 80, A0, C0 return a 4 byte bitmap of which of the next 32 PIDs are supported. W2 lists about 190 service 01 PIDs with formulas, for example 04 engine load (A*100/255), 05 coolant temperature (A-40), 0C engine speed ((256A+B)/4), 0D vehicle speed (A), 11 throttle position, 2F fuel level, 42 control module voltage, 5C oil temperature, A6 odometer. Mode 09 gives VIN (PID 02), calibration id (04), calibration verification number (06), ECU name (0A) and in-use performance tracking (08 spark, 0B diesel). PID 1C gives the OBD standard the vehicle claims (for example 6 is EOBD). A DTC is two bytes: the top two bits pick P, C, B or U, the next two bits are the second digit (0 to 3), then three hex digits. Mode 08 is the standard bi-directional function. We have no source here on how often cars implement it, so treat it as a probe. ISO 15031-6 (J2012) defines the generic code meanings and ISO 15031-5 the services. Not verified: the exact part numbers and titles of ISO 15031 parts, ISO's site blocks automated reads.
 
 The legislated OBD data is also all that works on a car with no manufacturer data at all, so it is the first target for the app.
+
+## Other fault code lists
+
+| Source | Holds | Licence | Status | Use |
+|---|---|---|---|---|
+| tobyhattenburg-beep/obd-code-lookup | Single page web app with `obd-model.js`, no README, no licence file | none found | read (file list only) | no, no licence means all rights reserved |
+| iam-oov/jeep-obd2 | Flutter app for Jeep with ELM327 Bluetooth. README names no data source for its fault code text | not read | read (README, file list) | no, nothing to ship. Useful only as an example of the Bluetooth Classic pairing problem with clones |
+
+mytrile/obd-trouble-codes and todrobbins/dtcdb are in the fault code table at the top. Result of the search: no open dataset of manufacturer fault codes with a stated source turned up. The only shippable fault code text is what we write ourselves from the J2012 facts (code number and a short original description), or what the user imports from their own tool.
+
+## ODX, PDX, CBF and SMR parsers
+
+| Source | Holds | Licence | Status | Use |
+|---|---|---|---|---|
+| mercedes-benz/odxtools | Python library to read, write and check ODX and PDX (ISO 22901, ASAM MCD-2 D). `examples/data` holds small ODX communication parameter files (`ISO_15765_2.odx-cs` and others) and a made-up `somersault.pdx` ECU used in tests, not a real vehicle | MIT (SPDX header, copyright MBition GmbH) | read (README, LICENSE, example folder) | study, and the model for our PDX import. The example ECU is synthetic, so it is a good test fixture. No real maker ODX is included |
+| jglim/CaesarSuite | .NET library and tools for Mercedes CBF files, reverse engineered from the vendor library `c32s.dll`. Trafo turns CBF into JSON. Diogenes does variant coding over J2534. UnlockECU is a separate project for seed to key | MIT | read (README, LICENSE) | study the CBF layout only. It is reverse engineered from a proprietary dealer library and the tool set includes security access unlocking, so we copy nothing from it |
+| Venoe SVN mirror and tarun4494BB ODX parser | Two repos from a GitHub search, one a 2015 SVN mirror and one a student project | none stated | listed | no, no licence |
+
+## Open DBC collections
+
+| Source | Holds | Licence | Status | Use |
+|---|---|---|---|---|
+| joshwardell/model3dbc | `Model3CAN.dbc`, one Tesla Model 3 file. Last push Oct 2023, 420 stars | MIT (copyright Josh Wardell, 2019) | read (README, LICENSE, file list) | study, opendbc already has Tesla files |
+| commaai/panda | Firmware for the panda CAN adapter, with safety code and a Python library | MIT | read (file list, LICENSE) | study the CAN adapter design |
+| iDoka/awesome-canbus | Link list of CAN tools, DBC files and OBD-II tools, last push 16 Nov 2026. Its DBC section lists more repositories that we have not opened | CC0-1.0 | read (README sections on DBC and OBD-II tools) | study. A starting point for more rows, not data |
+
+## ELM327 and adapters
+
+| Source | Holds | Licence | Status | Use |
+|---|---|---|---|---|
+| ELM Electronics ELM327 datasheet (`ELM327DS.pdf`, 94 pages, copyright 2005 to 2014) | The AT command set, protocol numbers, error messages and version history. The history lists v1.0, 1.0a, 1.1, 1.2, 1.2a, 1.3, 1.3a, 1.4, 1.4b, 2.0 and 2.1, and says Elm Electronics never made a v1.4a. It has no v1.5 | all rights reserved by Elm Electronics, free to read | read (downloaded, read the version history, command lists and copyright page) | study. Facts such as command names are fine, no text copied. Genuine v2.1 adds the CTM1 and CTM5 commands, response pending handling and the CAN frequency check |
+| Clone quirks | An adapter that reports `ELM327 v1.5` or `v2.2` matches no Elm Electronics release in the datasheet, so the version string alone shows a clone. ediabaslib's adapter page says ARM based adapters are in most cases not fully compatible, recommends genuine 1.4b, 1.5 and 2.1 chips on the PIC18F25K80, and warns that fake FTDI FT232R chips cause communication problems. python-OBD's troubleshooting page shows a plain `ELM327 v2.1` reply. Which AT commands each clone lacks was not found in a primary source | docs only | read (datasheet, ediabaslib `AdapterTypes.md`, python-OBD docs) | study. Probe the adapter at connect time and record what fails, do not trust the string |
+| Ircama/ELM327-emulator | Python ELM327 emulator with multi ECU simulation and OBDLink commands, default string `ELM327 v1.5`. A test target that needs no car | CC BY-NC-SA 4.0 | read (README, LICENSE) | no for copying code or data because of NonCommercial. A local test tool only |
+| qadanm/elmulator | Bluetooth LE and TCP ELM327 emulator with a CI harness, 2 stars, last push 25 Nov 2026 | MIT (repository metadata) | listed | study |
+| lbenthins/ecu-simulator | Simulates UDS and ISO-TP services for testing | MIT (repository metadata) | listed | study |
+| brendan-w/python-OBD | OBD-II over ELM327 serial in Python, 1,335 stars, last push 7 Apr 2025 | GPL-2.0 | read (LICENSE, troubleshooting docs) | study. GPL-2.0 only, so not compatible with GPL-3.0 code |
+| OBDLink ST commands, vLinker and Vgate adapters | Vendor command sets and BLE service layouts | not read | unchecked. The vendor documents were not fetched. ddt4all lists Vlinker FS, Vgate iCar Pro and OBDLink SX and EX as supported, so they speak the ELM327 command set | no data to ship. Read the vendor documents under goal g2 |
+
+## K-line, KWP2000 and J2534
+
+| Source | Holds | Licence | Status | Use |
+|---|---|---|---|---|
+| fenugrec/freediag | C scantool and `libdiag`. Layers for ISO 9141, ISO 14230 (KWP2000) with fast init and 5 baud init, CAN, ELM and other adapter drivers. `doc_interfaces` holds adapter data sheets. 499 stars, last push Sep 2024 | GPL-3.0 | read (README, file list, init code) | study. The best open reference for slow init timing, not copyable into non GPL code |
+| gmenounos/kw1281test | VW KW1281 and some KW2000 tool for dumb K-line cables. Reads fault codes, actuator tests, coding. Also reads and writes cluster EEPROMs and a radio SAFE code | MIT (LICENSE.txt) | read (README, LICENSE) | study the VAG K-line framing. Skip the EEPROM and SAFE code parts |
+| jakka351/OpenJ2534 | Link list of J2534 resources, a copy of the SAE J2534 2002 PDF in the repo root, empty library and software indexes | GPL-3.0 for the repo, the PDF is a copyrighted standard | read (file list, LICENSE) | study as a link list. Do not copy the PDF |
+| NikolaKozina/j2534 | J2534-1 library for the Tactrix Openport 2.0 over libusb, Linux and Windows, last push Oct 2025 | BSD-3-Clause | read (README, LICENSE) | study. Closest thing to a vendor driver free J2534 on Linux |
+| rnd-ash/Macchina-J2534 | J2534 drivers for Macchina hardware, last push Sep 2022 | none found | read (file list) | study, ask before any reuse |
+| linux-can/can-utils | SocketCAN tools. The `LICENSES` folder has BSD-3-Clause and GPL-2.0-only plus a Linux syscall note, GitHub reports no single licence | mixed per file | read (LICENSES folder) | study. The ISO-TP tools are the reference for ISO-TP on Linux |
+| AustinMurphy/OBD2-Scantool | Python OBD-II scantool, last push Mar 2023 | none stated | listed | no, no licence |
+| provrb/obdium | OBD-II app over ELM327 with live data, fault codes and offline VIN decode, 497 stars, last push Sep 2026 | GPL-3.0 | listed | study |
+
+## Community tools by brand
+
+| Brand | Source | Licence | Use |
+|---|---|---|---|
+| BMW | uholeschak/ediabaslib (see tool table) | GPL-3.0 | import BMW files, study transports |
+| Renault | cedricp/ddt4all (see tool table). README lists ELM327, Vlinker FS, Vgate iCar Pro, OBDLink SX and EX and ELS27 as supported adapters and says the database is an XML and ZIP `ecu.zip` that is not in the repo | GPL-3.0 | import, user supplies |
+| VAG | gmenounos/kw1281test (MIT) and bri3d/VW_Flash (custom licence, listed only: flashing tools that mention RSA bypass and encryption, so no) | see rows | study the first, no for the second |
+| PSA | ludwig-v/arduino-psa-diag, UDS and KWP frames over CAN, 242 stars, last push Jun 2025 | GPL-3.0 | study |
+| Mercedes | jglim/CaesarSuite and rnd-ash/OpenVehicleDiag | MIT, GPL-3.0 | study only |
+
+## Government and public datasets
+
+| Source | Holds | Licence | Status | Use |
+|---|---|---|---|---|
+| NHTSA vPIC API and standalone database | VIN decoding built from the 565 submissions of makers: world manufacturer identifier (WMI) lists per maker with country, vehicle type and dates (for example `WVW`, `1VW`, `JTD`, `4T1`), plus model and body data. The FAQ page says the API is free, needs no registration and is part of the agency's Open Data work. The downloads page answered but was not read, so file formats are unknown | US government open data, no licence file, the FAQ states free use | read (FAQ page, one live API call for WMI lists) | ship a small WMI to maker and country table fetched from the API. It identifies vehicles, it holds no fault codes |
+| Wal33D/nhtsa-vin-decoder | Wrapper for vPIC with an offline table of WMI codes | MIT (repository metadata), the data under it is NHTSA's | read (README top, LICENSE) | study. Fetch vPIC directly instead |
+| NHTSA complaints, recalls and investigations downloads | Complaint, recall and investigation records | not read | unchecked. The nhtsa.gov datasets page refused automated reads (403) | no fault code data. Skip unless we want recall lookups |
+| EU repair and maintenance information (RMI) | Regulation (EU) 2018/858 makes makers give independent operators access to vehicle OBD information and repair and maintenance information on their own websites. The ACEA summary page confirms this and says the makers publish the links. The ACEA list page returned 404 and the EUR-Lex text came back empty, so articles, fees and formats were not read | EU law. The information belongs to each maker and is paid or limited by site terms | read (ACEA RMI summary page only) | no data to ship. It is the legal basis for a user to buy access per maker. `import` at best, only where a maker lets the user export a file. Not checked for any maker |
 
 ## Manufacturer data (not free)
 
@@ -114,4 +183,6 @@ No open dataset of manufacturer routine identifiers or data identifiers turned u
 - Done: Wal33D provenance (see table).
 - Done: opendbc coverage and licence (see table).
 - Done: standard function list (see Standard-defined functions).
-- Look for EU right-to-repair published data (the EU type-approval repair and maintenance information portals).
+- Done: EU right to repair summary (see Government and public datasets). Still open: the maker portal list and what each lets a user download.
+- Read vendor documents for OBDLink, vLinker and Vgate.
+- Open the other DBC repositories listed in awesome-canbus.
