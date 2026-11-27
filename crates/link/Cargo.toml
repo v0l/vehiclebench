@@ -1,0 +1,19 @@
+[package]
+name = "link"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[features]
+default = []
+ble = ["dep:btleplug", "dep:tokio", "dep:futures"]
+
+[dependencies]
+thiserror.workspace = true
+uuid.workspace = true
+serialport.workspace = true
+btleplug = { workspace = true, optional = true }
+tokio = { workspace = true, optional = true }
+futures = { workspace = true, optional = true }

@@ -1,0 +1,23 @@
+[workspace]
+resolver = "3"
+members = ["crates/link"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+rust-version = "1.88"
+
+[workspace.dependencies]
+link = { path = "crates/link" }
+elm = { path = "crates/elm" }
+obd = { path = "crates/obd" }
+elm-sim = { path = "crates/elm-sim" }
+thiserror = "2"
+uuid = "1"
+serialport = { version = "4", default-features = false }
+clap = { version = "4", features = ["derive"] }
+btleplug = "0.13"
+tokio = { version = "1", features = ["rt-multi-thread", "time", "sync", "macros"] }
+futures = "0.3"
