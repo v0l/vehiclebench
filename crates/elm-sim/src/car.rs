@@ -2,6 +2,8 @@ use std::collections::BTreeMap;
 
 use obd::{Dtc, bitmap_from_supported};
 
+use crate::uds_ecu::UdsEcu;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Bus {
     Can11,
@@ -23,6 +25,22 @@ impl Bus {
     pub fn is_can(self) -> bool {
         matches!(self, Bus::Can11 | Bus::Can29)
     }
+
+    pub fn is_29bit(self) -> bool {
+        self == Bus::Can29
+    }
+
+    pub fn functional_id(self) -> u32 {
+        if self.is_29bit() { 0x18DB_33F1 } else { 0x7DF }
+    }
+
+    pub fn request_id(self) -> u32 {
+        if self.is_29bit() { 0x18DA_10F1 } else { 0x7E0 }
+    }
+
+    pub fn response_id(self) -> u32 {
+        if self.is_29bit() { 0x18DA_F110 } else { 0x7E8 }
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -34,6 +52,8 @@ pub struct Car {
     pub vin: String,
     pub allow_clear: bool,
     pub clears: usize,
+    pub uds: Option<UdsEcu>,
+    pub bus_log: Vec<String>,
 }
 
 pub const SIM_VIN: &str = "1D4GP00R55B123456";
@@ -60,6 +80,8 @@ impl Default for Car {
             vin: SIM_VIN.to_string(),
             allow_clear: false,
             clears: 0,
+            uds: Some(UdsEcu::new(SIM_VIN)),
+            bus_log: Vec::new(),
         }
     }
 }

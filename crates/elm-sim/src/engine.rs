@@ -2,6 +2,7 @@ use std::time::Duration;
 
 use crate::car::{Bus, Car};
 use crate::profile::Profile;
+use crate::uds_ecu::UdsEcu;
 
 #[derive(Clone, Debug)]
 struct Settings {
@@ -13,6 +14,13 @@ struct Settings {
     protocol: u8,
     auto: bool,
     connected: Option<u8>,
+    header: Option<(u32, usize)>,
+    priority: u8,
+    receive_address: Option<u32>,
+    responses: bool,
+    flow_mode: u8,
+    flow_header: Option<u32>,
+    flow_data: Option<Vec<u8>>,
 }
 
 impl Default for Settings {
@@ -26,8 +34,23 @@ impl Default for Settings {
             protocol: 0,
             auto: true,
             connected: None,
+            header: None,
+            priority: 0x18,
+            receive_address: None,
+            responses: true,
+            flow_mode: 0,
+            flow_header: None,
+            flow_data: None,
         }
     }
+}
+
+#[derive(Clone, Debug)]
+struct Incoming {
+    length: usize,
+    data: Vec<u8>,
+    next: u8,
+    in_block: u8,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -39,6 +62,7 @@ pub struct Chunk {
 pub struct Engine {
     pub profile: Profile,
     settings: Settings,
+    incoming: Option<Incoming>,
 }
 
 fn protocol_name(p: u8) -> &'static str {
@@ -55,6 +79,14 @@ fn protocol_name(p: u8) -> &'static str {
         0xA => "SAE J1939 (CAN 29/250)",
         _ => "AUTO",
     }
+}
+
+fn hex_plain(bytes: &[u8]) -> String {
+    bytes
+        .iter()
+        .map(|b| format!("{b:02X}"))
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 fn parse_hex(s: &str) -> Option<Vec<u8>> {
@@ -84,6 +116,7 @@ impl Engine {
         Engine {
             profile,
             settings: Settings::default(),
+            incoming: None,
         }
     }
 
@@ -156,7 +189,30 @@ impl Engine {
                 s.formatting = true;
                 self.ok()
             }
-            "AT0" | "AT1" | "AT2" | "M0" | "M1" | "AL" | "NL" | "PC" | "CRA" => self.ok(),
+            "AT0" | "AT1" | "AT2" | "M0" | "M1" | "AL" | "NL" | "PC" | "CFC1" => self.ok(),
+            "CRA" => {
+                s.receive_address = None;
+                self.ok()
+            }
+            "R0" => {
+                s.responses = false;
+                self.ok()
+            }
+            "R1" => {
+                s.responses = true;
+                self.ok()
+            }
+            "FCSM0" => {
+                s.flow_mode = 0;
+                self.ok()
+            }
+            "FCSM1" => {
+                if s.flow_header.is_none() || s.flow_data.is_none() {
+                    return self.question();
+                }
+                s.flow_mode = 1;
+                self.ok()
+            }
             "CTM1" | "CTM5" if self.profile.v21_commands => self.ok(),
             "DP" => {
                 let p = s.connected.unwrap_or(s.protocol);
@@ -207,8 +263,37 @@ impl Engine {
                 }
                 if let Some(rest) = cmd.strip_prefix("SH")
                     && matches!(rest.len(), 3 | 6 | 8)
-                    && u32::from_str_radix(rest, 16).is_ok()
+                    && let Ok(v) = u32::from_str_radix(rest, 16)
                 {
+                    s.header = Some((v, rest.len()));
+                    return self.ok();
+                }
+                if let Some(rest) = cmd.strip_prefix("CRA")
+                    && matches!(rest.len(), 3 | 8)
+                    && let Ok(v) = u32::from_str_radix(rest, 16)
+                {
+                    s.receive_address = Some(v);
+                    return self.ok();
+                }
+                if let Some(rest) = cmd.strip_prefix("CP")
+                    && rest.len() == 2
+                    && let Ok(v) = u8::from_str_radix(rest, 16)
+                {
+                    s.priority = v & 0x1F;
+                    return self.ok();
+                }
+                if let Some(rest) = cmd.strip_prefix("FCSH")
+                    && matches!(rest.len(), 3 | 8)
+                    && let Ok(v) = u32::from_str_radix(rest, 16)
+                {
+                    s.flow_header = Some(v);
+                    return self.ok();
+                }
+                if let Some(rest) = cmd.strip_prefix("FCSD")
+                    && let Some(bytes) = parse_hex(rest)
+                    && (1..=5).contains(&bytes.len())
+                {
+                    s.flow_data = Some(bytes);
                     return self.ok();
                 }
                 self.question()
@@ -261,6 +346,7 @@ impl Engine {
     }
 
     fn can_lines(&self, bus: Bus, payload: &[u8]) -> Vec<String> {
+        let sep = if self.settings.spaces { " " } else { "" };
         let header = match bus {
             Bus::Can29 => {
                 if self.settings.spaces {
@@ -271,7 +357,6 @@ impl Engine {
             }
             _ => "7E8".to_string(),
         };
-        let sep = if self.settings.spaces { " " } else { "" };
         let drop_rest = self.profile.drops_consecutive_frames;
         let mut frames: Vec<Vec<u8>> = Vec::new();
         if payload.len() <= 7 {
@@ -301,11 +386,17 @@ impl Engine {
                 })
                 .collect();
         }
+        if !self.settings.formatting {
+            return frames
+                .into_iter()
+                .map(|mut f| {
+                    f.resize(8, 0);
+                    self.hex(&f)
+                })
+                .collect();
+        }
         if frames.len() == 1 && payload.len() <= 7 {
             return vec![self.hex(payload)];
-        }
-        if !self.settings.formatting {
-            return frames.into_iter().map(|f| self.hex(&f)).collect();
         }
         let mut lines = vec![format!("{:03X}", payload.len())];
         let mut rest: Vec<u8> = payload.to_vec();
@@ -333,6 +424,200 @@ impl Engine {
         self.hex(&f)
     }
 
+    fn target_id(&self, bus: Bus) -> u32 {
+        match self.settings.header {
+            None => bus.functional_id(),
+            Some((v, 8)) => v & 0x1FFF_FFFF,
+            Some((v, 6)) if bus.is_29bit() => (u32::from(self.settings.priority) << 24) | v,
+            Some((v, _)) => v & 0x7FF,
+        }
+    }
+
+    fn id_text(&self, bus: Bus, id: u32) -> String {
+        if !bus.is_29bit() {
+            return format!("{id:03X}");
+        }
+        let b = id.to_be_bytes();
+        if self.settings.spaces {
+            format!("{:02X} {:02X} {:02X} {:02X}", b[0], b[1], b[2], b[3])
+        } else {
+            format!("{id:08X}")
+        }
+    }
+
+    fn raw_line(&self, bus: Bus, id: u32, data: &[u8]) -> String {
+        let mut f = data.to_vec();
+        f.resize(8, 0);
+        if self.settings.headers {
+            let sep = if self.settings.spaces { " " } else { "" };
+            format!("{}{sep}{}", self.id_text(bus, id), self.hex(&f))
+        } else {
+            self.hex(&f)
+        }
+    }
+
+    fn ecu_flow_control(&self, car: &Car) -> Option<Vec<u8>> {
+        let uds = car.uds.as_ref()?;
+        if uds.drop_flow_control {
+            return None;
+        }
+        Some(vec![0x30, uds.block_size, uds.st_min])
+    }
+
+    fn dispatch(&self, target: u32, request: &[u8], car: &mut Car) -> Option<Vec<Vec<u8>>> {
+        let bus = car.bus;
+        if target != bus.functional_id() && target != bus.request_id() {
+            return None;
+        }
+        let service = *request.first()?;
+        if let Some(uds) = car.uds.as_mut()
+            && UdsEcu::handles(service)
+        {
+            return uds.handle(request, std::time::Instant::now());
+        }
+        car.answer(request)
+    }
+
+    fn answer_lines(&mut self, messages: Option<Vec<Vec<u8>>>, car: &mut Car) -> Vec<String> {
+        let bus = car.bus;
+        let filtered = self
+            .settings
+            .receive_address
+            .is_some_and(|ra| ra != bus.response_id());
+        let messages = match messages {
+            Some(m) if !m.is_empty() && !filtered => m,
+            _ => return vec!["NO DATA".into()],
+        };
+        let mut lines = Vec::new();
+        for m in messages {
+            car.bus_log.push(format!("ecu {}", hex_plain(&m)));
+            if m.len() > 7 {
+                let fc_id = if self.settings.flow_mode == 1 {
+                    self.settings.flow_header.unwrap_or(bus.request_id())
+                } else {
+                    bus.request_id()
+                };
+                let fc_data = if self.settings.flow_mode != 0 {
+                    self.settings.flow_data.clone().unwrap_or(vec![0x30, 0, 0])
+                } else {
+                    vec![0x30, 0, 0]
+                };
+                car.bus_log
+                    .push(format!("fc {:X} {}", fc_id, hex_plain(&fc_data)));
+            }
+            lines.extend(self.can_lines(bus, &m));
+        }
+        lines
+    }
+
+    fn can_request(&mut self, request: &[u8], car: &mut Car) -> Vec<String> {
+        let bus = car.bus;
+        let target = self.target_id(bus);
+        car.bus_log
+            .push(format!("tester {:X} {}", target, hex_plain(request)));
+        if self.settings.formatting {
+            if request.len() > 7 {
+                return vec!["?".into()];
+            }
+            let messages = self.dispatch(target, request, car);
+            return self.answer_lines(messages, car);
+        }
+        let Some(&pci) = request.first() else {
+            return vec!["?".into()];
+        };
+        let respond = self.settings.responses;
+        let listening = target == bus.functional_id() || target == bus.request_id();
+        match pci >> 4 {
+            0 => {
+                let len = usize::from(pci & 0x0F);
+                if len == 0 || len > 7 || request.len() < 1 + len {
+                    return vec!["NO DATA".into()];
+                }
+                self.incoming = None;
+                let messages = self.dispatch(target, &request[1..1 + len], car);
+                if !respond {
+                    return Vec::new();
+                }
+                self.answer_lines(messages, car)
+            }
+            1 if listening && request.len() >= 2 => {
+                let length = (usize::from(pci & 0x0F) << 8) | usize::from(request[1]);
+                self.incoming = Some(Incoming {
+                    length,
+                    data: request[2..].iter().copied().take(length).collect(),
+                    next: 1,
+                    in_block: 0,
+                });
+                let fc = self.ecu_flow_control(car);
+                self.flow_reply(bus, fc.as_deref(), respond)
+            }
+            2 if listening => {
+                let Some(mut inc) = self.incoming.take() else {
+                    return if respond {
+                        vec!["NO DATA".into()]
+                    } else {
+                        Vec::new()
+                    };
+                };
+                if pci & 0x0F != inc.next {
+                    return if respond {
+                        vec!["NO DATA".into()]
+                    } else {
+                        Vec::new()
+                    };
+                }
+                let want = inc.length - inc.data.len();
+                inc.data
+                    .extend(request[1..].iter().copied().take(want.min(7)));
+                inc.next = (inc.next + 1) & 0x0F;
+                if inc.data.len() >= inc.length {
+                    let messages = self.dispatch(target, &inc.data, car);
+                    if !respond {
+                        return Vec::new();
+                    }
+                    return self.answer_lines(messages, car);
+                }
+                inc.in_block = inc.in_block.wrapping_add(1);
+                let fc = self.ecu_flow_control(car);
+                let block = fc.as_ref().map(|f| f[1]).unwrap_or(0);
+                let boundary = block != 0 && inc.in_block == block;
+                if boundary {
+                    inc.in_block = 0;
+                }
+                self.incoming = Some(inc);
+                if boundary {
+                    return self.flow_reply(bus, fc.as_deref(), respond);
+                }
+                if respond {
+                    vec!["NO DATA".into()]
+                } else {
+                    Vec::new()
+                }
+            }
+            _ => {
+                if respond {
+                    vec!["NO DATA".into()]
+                } else {
+                    Vec::new()
+                }
+            }
+        }
+    }
+
+    fn flow_reply(&self, bus: Bus, fc: Option<&[u8]>, respond: bool) -> Vec<String> {
+        let filtered = self
+            .settings
+            .receive_address
+            .is_some_and(|ra| ra != bus.response_id());
+        if !respond {
+            return Vec::new();
+        }
+        match fc {
+            Some(fc) if !filtered => vec![self.raw_line(bus, bus.response_id(), fc)],
+            _ => vec!["NO DATA".into()],
+        }
+    }
+
     fn obd(&mut self, request: &[u8], car: &mut Car) -> Outcome {
         let connect = match self.connect(car) {
             Ok(c) => c,
@@ -351,15 +636,15 @@ impl Engine {
         if connect == Connect::BusInit {
             lines.push("BUS INIT: ...OK".to_string());
         }
+        if car.bus.is_can() {
+            lines.extend(self.can_request(request, car));
+            return Outcome::Obd { searching, lines };
+        }
         match car.answer(request) {
             None => lines.push("NO DATA".into()),
             Some(messages) => {
                 for m in messages {
-                    if car.bus.is_can() {
-                        lines.extend(self.can_lines(car.bus, &m));
-                    } else {
-                        lines.push(self.legacy_line(&m));
-                    }
+                    lines.push(self.legacy_line(&m));
                 }
             }
         }
