@@ -8,19 +8,43 @@ use elm::{AdapterReport, CheckResult, DtcReport, EcuDtcs, Elm, ElmError, Timeout
 use link::Link;
 use obd::pid_info;
 
-mod spec;
+macro_rules! say {
+    ($out:expr, $($arg:tt)*) => {{
+        let _ = writeln!($out.w, $($arg)*);
+    }};
+}
 
-use spec::{LINK_HELP, LinkSpec, open};
+mod spec;
+mod uds_cmd;
+
+use spec::{Carrier, LINK_HELP, LinkSpec, open};
+use uds_cmd::{UdsArgs, UdsCarrier, run_uds};
 
 #[derive(Parser)]
 #[command(
     name = "diagbench",
     version,
-    about = "Read generic OBD-II data through an ELM327 or STN adapter"
+    about = "Read generic OBD-II and UDS data through an ELM327 or STN adapter, or SocketCAN"
 )]
 struct Cli {
-    #[arg(long, short, help = LINK_HELP)]
-    link: String,
+    #[arg(long, short, help = LINK_HELP, required_unless_present = "sim")]
+    link: Option<String>,
+    #[arg(
+        long,
+        conflicts_with = "link",
+        help = "use the built in simulator, the same as --link sim"
+    )]
+    sim: bool,
+    #[arg(
+        long,
+        help = "let the simulated UDS ECU accept a clear (it refuses by default); the client still needs --allow-ecu"
+    )]
+    sim_allow_clear: bool,
+    #[arg(
+        long,
+        help = "write every line sent to and read from the adapter to this file, for replay:"
+    )]
+    record: Option<std::path::PathBuf>,
     #[arg(
         long,
         default_value_t = 3000,
@@ -62,6 +86,8 @@ enum Command {
     },
     #[command(about = "read the VIN (mode 09 PID 02)")]
     Vin,
+    #[command(about = "UDS (ISO 14229) services over ISO-TP: read-did, dtc, session, clear")]
+    Uds(UdsArgs),
 }
 
 fn parse_pid(s: &str) -> Result<u8, String> {
@@ -71,12 +97,6 @@ fn parse_pid(s: &str) -> Result<u8, String> {
 
 struct Out<'a> {
     w: &'a mut dyn Write,
-}
-
-macro_rules! say {
-    ($out:expr, $($arg:tt)*) => {{
-        let _ = writeln!($out.w, $($arg)*);
-    }};
 }
 
 fn print_adapter(out: &mut Out, report: &AdapterReport) {
@@ -190,53 +210,125 @@ fn run<L: Link>(elm: &mut Elm<L>, command: &Command, out: &mut Out) -> Result<bo
             let vin = elm.read_vin()?;
             say!(out, "VIN: {vin}");
         }
+        Command::Uds(_) => unreachable!("uds runs through run_uds"),
     }
     Ok(all_ok)
 }
 
+fn save_recording(path: &std::path::Path, lines: &link::Recording) {
+    let lines = lines.lock().unwrap_or_else(|e| e.into_inner());
+    let mut text = String::from("# recorded by diagbench --record\n");
+    for l in lines.iter() {
+        text.push_str(l);
+        text.push('\n');
+    }
+    if let Err(e) = std::fs::write(path, text) {
+        eprintln!("error: could not write {}: {e}", path.display());
+    }
+}
+
 fn main() -> ExitCode {
     let cli = Cli::parse();
-    let spec = match LinkSpec::parse(&cli.link) {
+    let link_text = cli.link.clone().unwrap_or_else(|| "sim".into());
+    let spec = match LinkSpec::parse(&link_text) {
         Ok(s) => s,
         Err(e) => {
             eprintln!("error: {e}");
             return ExitCode::from(2);
         }
     };
-    let opened = match open(&spec, Duration::from_secs(cli.ble_scan_s)) {
+    let mut opened = match open(
+        &spec,
+        Duration::from_secs(cli.ble_scan_s),
+        cli.sim_allow_clear,
+    ) {
         Ok(o) => o,
         Err(e) => {
             eprintln!("error: {e}");
             return ExitCode::FAILURE;
         }
     };
+    if cli.record.is_some() {
+        opened = opened.record();
+    }
     let timeouts = Timeouts {
         command: Duration::from_millis(cli.timeout_ms),
         reset: Duration::from_millis(cli.timeout_ms.max(5000)),
         search: Duration::from_millis(cli.search_timeout_ms),
         ..Timeouts::default()
     };
-    let mut elm = Elm::with_timeouts(opened.link, timeouts);
     let stdout = std::io::stdout();
     let mut lock = stdout.lock();
     let mut out = Out { w: &mut lock };
-    let result = run(&mut elm, &cli.command, &mut out);
-    if cli.verbose {
-        for e in elm.transcript() {
-            eprintln!("> {}\n< {}", e.command, e.answer);
+    let recording = opened.recording.take();
+    let sim = opened.sim.take();
+    let can_ecu = opened.can_ecu.take();
+    let replay = opened.replay.take();
+    let code = match (opened.carrier, &cli.command) {
+        (carrier, Command::Uds(args)) => {
+            let carrier = match carrier {
+                Carrier::Elm(l) => UdsCarrier::Elm(l),
+                Carrier::Can(b) => UdsCarrier::Can(b),
+            };
+            let report = run_uds(carrier, args, timeouts, &mut out);
+            if cli.verbose {
+                for e in &report.elm_transcript {
+                    eprintln!("{e}");
+                }
+                for e in &report.log {
+                    eprintln!("uds {}", e.replace('\n', "\nuds "));
+                }
+            }
+            match report.result {
+                Ok(true) => ExitCode::SUCCESS,
+                Ok(false) => ExitCode::FAILURE,
+                Err(e) => {
+                    eprintln!("error: {e}");
+                    ExitCode::FAILURE
+                }
+            }
         }
-    }
-    for note in elm.notes() {
-        eprintln!("note: {note}");
-    }
-    let _ = elm.close();
-    drop(opened.sim);
-    match result {
-        Ok(true) => ExitCode::SUCCESS,
-        Ok(false) => ExitCode::FAILURE,
-        Err(e) => {
-            eprintln!("error: {e}");
-            ExitCode::FAILURE
+        (Carrier::Can(_), _) => {
+            eprintln!(
+                "error: a SocketCAN link carries only the uds commands; scan, read-dtc, live and vin need an ELM327 or STN adapter"
+            );
+            ExitCode::from(2)
         }
+        (Carrier::Elm(link), command) => {
+            let mut elm = Elm::with_timeouts(link, timeouts);
+            let result = run(&mut elm, command, &mut out);
+            if cli.verbose {
+                for e in elm.transcript() {
+                    eprintln!("> {}\n< {}", e.command, e.answer);
+                }
+            }
+            for note in elm.notes() {
+                eprintln!("note: {note}");
+            }
+            let _ = elm.close();
+            match result {
+                Ok(true) => ExitCode::SUCCESS,
+                Ok(false) => ExitCode::FAILURE,
+                Err(e) => {
+                    eprintln!("error: {e}");
+                    ExitCode::FAILURE
+                }
+            }
+        }
+    };
+    drop(sim);
+    drop(can_ecu);
+    if let Some(r) = replay
+        && let Ok(r) = r.join()
+        && !r.misses.is_empty()
+    {
+        eprintln!(
+            "note: the replay log had no answer for {}",
+            r.misses.join(", ")
+        );
     }
+    if let (Some(path), Some(lines)) = (&cli.record, &recording) {
+        save_recording(path, lines);
+    }
+    code
 }

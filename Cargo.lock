@@ -293,9 +293,11 @@ dependencies = [
  "clap",
  "elm",
  "elm-sim",
+ "isotp",
  "link",
  "obd",
  "serialport",
+ "uds",
 ]
 
 [[package]]

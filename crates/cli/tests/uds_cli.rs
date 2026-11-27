@@ -1,0 +1,315 @@
+use std::path::PathBuf;
+use std::process::{Command, Output};
+
+fn diagbench(args: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_diagbench"))
+        .args(args)
+        .output()
+        .expect("run diagbench")
+}
+
+fn stdout(o: &Output) -> String {
+    String::from_utf8_lossy(&o.stdout).into_owned()
+}
+
+fn stderr(o: &Output) -> String {
+    String::from_utf8_lossy(&o.stderr).into_owned()
+}
+
+fn fixture(name: &str) -> String {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../tests/fixtures")
+        .join(name)
+        .display()
+        .to_string()
+}
+
+#[test]
+fn uds_read_did_against_the_simulator() {
+    let o = diagbench(&["--sim", "uds", "read-did", "F190", "F187", "F18C", "F195"]);
+    let out = stdout(&o);
+    assert!(o.status.success(), "{out}\n{}", stderr(&o));
+    for needle in [
+        "ECU: 7E0 (ISO-TP 7E0 to 7E8 through the ELM327 on simulator (genuine))",
+        "F190 VIN: \"1D4GP00R55B123456\"",
+        "F187 vehicleManufacturerSparePartNumber: \"SIM-PART-0001\"",
+        "F18C ECUSerialNumber: \"SIM0000000042\"",
+        "F195 systemSupplierECUSoftwareVersionNumber: \"0.1.0\"",
+        "note: the ECU answered NRC 78 (response pending) 1 time before the data",
+    ] {
+        assert!(out.contains(needle), "missing {needle:?} in\n{out}");
+    }
+}
+
+#[test]
+fn uds_read_did_unknown_identifier_names_the_nrc() {
+    let o = diagbench(&["--sim", "uds", "read-did", "1234"]);
+    assert!(!o.status.success());
+    assert!(
+        stdout(&o).contains(
+            "1234 vehicle manufacturer specific: error: 7E8 refused service 22: NRC 31 requestOutOfRange"
+        ),
+        "{}",
+        stdout(&o)
+    );
+}
+
+#[test]
+fn uds_dtc_lists_codes_with_status_bits() {
+    let o = diagbench(&[
+        "--sim",
+        "uds",
+        "dtc",
+        "--mask",
+        "08",
+        "--supported",
+        "--snapshot",
+        "P0300",
+        "--extended",
+        "P0300-00",
+    ]);
+    let out = stdout(&o);
+    assert!(o.status.success(), "{out}\n{}", stderr(&o));
+    for needle in [
+        "DTC count for status mask 08: 3 (availability mask FF, format ISO 14229-1)",
+        "DTCs matching status mask 08 (3):\n  P0133-00 status 09 (testFailed, confirmedDTC)",
+        "supported DTCs (4):",
+        "U0100-87 status 50 (testNotCompletedSinceLastClear, testNotCompletedThisOperationCycle)",
+        "snapshot records of P0300-00",
+        "  record 01: 01 01 F4 0C 1A F8",
+        "extended data of P0300-00",
+        "  record 01: 05 02 10 00",
+    ] {
+        assert!(out.contains(needle), "missing {needle:?} in\n{out}");
+    }
+}
+
+#[test]
+fn uds_session_extended_and_refused_programming() {
+    let o = diagbench(&["--sim", "uds", "session", "3"]);
+    let out = stdout(&o);
+    assert!(o.status.success(), "{out}\n{}", stderr(&o));
+    assert!(
+        out.contains("session 03 (extended) active, P2 50 ms, P2* 5000 ms"),
+        "{out}"
+    );
+    assert!(
+        out.contains("F186 activeDiagnosticSession: 03 (extended)"),
+        "{out}"
+    );
+    let o = diagbench(&["--sim", "uds", "session", "2"]);
+    assert!(!o.status.success());
+    assert!(
+        stderr(&o).contains("error: 7E8 refused service 10: NRC 22 conditionsNotCorrect"),
+        "{}",
+        stderr(&o)
+    );
+}
+
+#[test]
+fn uds_on_29_bit_can() {
+    let o = diagbench(&["--link", "sim:genuine:can29", "uds", "read-did", "F190"]);
+    let out = stdout(&o);
+    assert!(o.status.success(), "{out}\n{}", stderr(&o));
+    assert!(out.contains("ISO-TP 18DA10F1 to 18DAF110"), "{out}");
+    assert!(out.contains("F190 VIN: \"1D4GP00R55B123456\""), "{out}");
+}
+
+#[test]
+fn uds_on_the_in_process_can_bus() {
+    let o = diagbench(&["--link", "sim-can", "uds", "dtc"]);
+    let out = stdout(&o);
+    assert!(o.status.success(), "{out}\n{}", stderr(&o));
+    assert!(
+        out.contains("link: in-process CAN bus (diagbench)"),
+        "{out}"
+    );
+    assert!(out.contains("DTC count for status mask FF: 4"), "{out}");
+}
+
+#[test]
+fn uds_clear_is_refused_without_the_allow_and_nothing_is_sent() {
+    let o = diagbench(&["--sim", "--verbose", "uds", "clear"]);
+    assert!(!o.status.success());
+    let err = stderr(&o);
+    assert!(err.contains("is a write and writes are off"), "{err}");
+    assert!(err.contains("--allow-ecu 7E0"), "{err}");
+    assert!(!err.contains("14FFFFFF"), "{err}");
+    assert!(!err.contains("uds > 14"), "{err}");
+}
+
+#[test]
+fn uds_clear_allowed_for_another_ecu_is_still_refused() {
+    let o = diagbench(&["--sim", "uds", "clear", "--allow-ecu", "7E1"]);
+    assert!(!o.status.success());
+    assert!(stderr(&o).contains("writes are off"), "{}", stderr(&o));
+}
+
+#[test]
+fn uds_clear_allowed_reaches_the_ecu_which_refuses() {
+    let o = diagbench(&["--sim", "--verbose", "uds", "clear", "--allow-ecu", "7E0"]);
+    assert!(!o.status.success());
+    let err = stderr(&o);
+    assert!(
+        err.contains("error: 7E8 refused service 14: NRC 22 conditionsNotCorrect"),
+        "{err}"
+    );
+    assert!(err.contains("uds > 14 FF FF FF"), "{err}");
+}
+
+#[test]
+fn uds_clear_allowed_on_a_simulator_that_accepts() {
+    let o = diagbench(&[
+        "--link",
+        "sim-can",
+        "--sim-allow-clear",
+        "uds",
+        "clear",
+        "--allow-ecu",
+        "7E0",
+    ]);
+    assert!(o.status.success(), "{}\n{}", stdout(&o), stderr(&o));
+    assert!(
+        stdout(&o).contains("ECU 7E0 confirmed the clear of group FFFFFF"),
+        "{}",
+        stdout(&o)
+    );
+}
+
+#[test]
+fn uds_against_a_recorded_session() {
+    let spec = format!("replay:{}", fixture("uds_session_can11.log"));
+    let o = diagbench(&["--link", &spec, "uds", "read-did", "F190", "F18C"]);
+    let out = stdout(&o);
+    assert!(o.status.success(), "{out}\n{}", stderr(&o));
+    assert!(out.contains("F190 VIN: \"1D4GP00R55B123456\""), "{out}");
+    assert!(
+        out.contains("F18C ECUSerialNumber: \"SIM0000000042\""),
+        "{out}"
+    );
+    assert!(!stderr(&o).contains("had no answer"), "{}", stderr(&o));
+}
+
+#[test]
+fn uds_dtc_against_a_recorded_session() {
+    let spec = format!("replay:{}", fixture("uds_dtc_can11.log"));
+    let o = diagbench(&["--link", &spec, "uds", "dtc", "--extended", "P0300"]);
+    let out = stdout(&o);
+    assert!(o.status.success(), "{out}\n{}", stderr(&o));
+    assert!(out.contains("P0300-00 status 2F"), "{out}");
+    assert!(out.contains("  record 01: 05 02 10 00"), "{out}");
+}
+
+#[test]
+fn uds_vin_against_a_recorded_29_bit_session() {
+    let spec = format!("replay:{}", fixture("uds_vin_can29.log"));
+    let o = diagbench(&["--link", &spec, "uds", "read-did", "F190"]);
+    assert!(o.status.success(), "{}\n{}", stdout(&o), stderr(&o));
+    assert!(stdout(&o).contains("F190 VIN: \"1D4GP00R55B123456\""));
+}
+
+#[test]
+fn replay_that_does_not_hold_the_request_says_so() {
+    let spec = format!("replay:{}", fixture("uds_session_can11.log"));
+    let o = diagbench(&["--link", &spec, "uds", "--p2-ms", "200", "read-did", "F187"]);
+    assert!(!o.status.success());
+    assert!(
+        stderr(&o).contains("had no answer for 0322F187"),
+        "{}",
+        stderr(&o)
+    );
+}
+
+#[test]
+fn record_then_replay_round_trip() {
+    let dir = std::env::temp_dir().join(format!("diagbench-rec-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let log = dir.join("vin.log");
+    let o = diagbench(&[
+        "--sim",
+        "--record",
+        log.to_str().unwrap(),
+        "uds",
+        "read-did",
+        "F195",
+    ]);
+    assert!(o.status.success(), "{}", stderr(&o));
+    let text = std::fs::read_to_string(&log).unwrap();
+    assert!(
+        text.starts_with("# recorded by diagbench --record\n> ATZ\n"),
+        "{text}"
+    );
+    assert!(text.contains("> 0322F195"), "{text}");
+    let spec = format!("replay:{}", log.display());
+    let o = diagbench(&["--link", &spec, "uds", "read-did", "F195"]);
+    assert!(o.status.success(), "{}", stderr(&o));
+    assert!(stdout(&o).contains("F195 systemSupplierECUSoftwareVersionNumber: \"0.1.0\""));
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn obd_commands_also_replay() {
+    let dir = std::env::temp_dir().join(format!("diagbench-obd-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let log = dir.join("vin.log");
+    let o = diagbench(&["--sim", "--record", log.to_str().unwrap(), "vin"]);
+    assert!(o.status.success(), "{}", stderr(&o));
+    let spec = format!("replay:{}", log.display());
+    let o = diagbench(&["--link", &spec, "vin"]);
+    assert!(o.status.success(), "{}", stderr(&o));
+    assert!(stdout(&o).contains("VIN: 1D4GP00R55B123456"));
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn uds_on_a_kline_car_explains_why_not() {
+    let o = diagbench(&["--link", "sim:genuine:iso9141", "uds", "read-did", "F190"]);
+    assert!(!o.status.success());
+    assert!(
+        stderr(&o).contains("ISO 9141-2 (protocol 3"),
+        "{}",
+        stderr(&o)
+    );
+}
+
+#[test]
+fn obd_command_on_a_can_link_is_a_usage_error() {
+    let o = diagbench(&["--link", "sim-can", "scan"]);
+    assert_eq!(o.status.code(), Some(2));
+    assert!(
+        stderr(&o).contains("carries only the uds commands"),
+        "{}",
+        stderr(&o)
+    );
+}
+
+#[test]
+fn socketcan_without_the_feature_says_how_to_build_it() {
+    if cfg!(feature = "socketcan") {
+        return;
+    }
+    let o = diagbench(&["--link", "socketcan:vcan0", "uds", "read-did", "F190"]);
+    assert!(!o.status.success());
+    assert!(
+        stderr(&o).contains("--features socketcan"),
+        "{}",
+        stderr(&o)
+    );
+}
+
+#[test]
+fn uds_argument_errors() {
+    for args in [
+        &["--sim", "uds", "read-did", "F1900"][..],
+        &["--sim", "uds", "read-did"][..],
+        &["--sim", "uds", "session", "zz"][..],
+        &["--sim", "uds", "--tx", "800", "read-did", "F190"][..],
+        &["--sim", "uds", "dtc", "--snapshot", "X0300"][..],
+        &["--link", "replay:", "uds", "dtc"][..],
+        &["--link", "socketcan:", "uds", "dtc"][..],
+        &["uds", "dtc"][..],
+    ] {
+        let o = diagbench(args);
+        assert_eq!(o.status.code(), Some(2), "{args:?}: {}", stderr(&o));
+    }
+}

@@ -1,13 +1,25 @@
+use std::path::Path;
+use std::sync::{Arc, Mutex};
+use std::thread::JoinHandle;
 use std::time::Duration;
 
-use elm_sim::{Car, PROFILE_NAMES, Profile, SimHandle, bus_by_name, spawn};
-use link::{DEFAULT_BAUD, DEFAULT_WIFI_HOST, DEFAULT_WIFI_PORT, Link, LinkError};
+use elm_sim::{
+    CanEcuHandle, Car, PROFILE_NAMES, Profile, Replay, SimHandle, bus_by_name, serve_can, spawn,
+    spawn_replay,
+};
+use isotp::{CanBus, IsoTpConfig, VirtualBus};
+use link::{
+    DEFAULT_BAUD, DEFAULT_WIFI_HOST, DEFAULT_WIFI_PORT, Link, LinkError, Recording, RecordingLink,
+};
 
 pub const LINK_HELP: &str = "where the adapter is: \
 sim[:PROFILE[:BUS]] (built in simulator; profiles genuine, clone, clone-v15, stn, slow, unknown; buses can11, can29, iso9141, none), \
+replay:LOG (play back a recorded session, see --record), \
+sim-can (the simulated UDS ECU on an in-process CAN bus, uds commands only), \
 tcp[:HOST[:PORT]] (Wi-Fi, default 192.168.0.10:35000), \
 serial:PATH[@BAUD] or a bare /dev path (USB, or Bluetooth classic bound to /dev/rfcommN; default 38400 baud), \
-ble:ADDRESS_OR_NAME (Bluetooth LE, needs a build with --features ble)";
+ble:ADDRESS_OR_NAME (Bluetooth LE, needs a build with --features ble), \
+socketcan:IFACE (Linux SocketCAN such as can0 or vcan0, uds commands only, needs a build with --features socketcan)";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum LinkSpec {
@@ -15,6 +27,9 @@ pub enum LinkSpec {
     Tcp { host: String, port: u16 },
     Serial { path: String, baud: u32 },
     Ble { target: String },
+    Replay { path: String },
+    SocketCan { interface: String },
+    SimCan,
 }
 
 impl LinkSpec {
@@ -57,6 +72,24 @@ impl LinkSpec {
                 Ok(LinkSpec::Tcp { host, port })
             }
             "serial" | "usb" | "rfcomm" => Self::serial(rest),
+            "sim-can" => Ok(LinkSpec::SimCan),
+            "replay" => {
+                if rest.is_empty() {
+                    return Err(
+                        "replay needs a log file, for example replay:tests/fixtures/uds_session_can11.log"
+                            .into(),
+                    );
+                }
+                Ok(LinkSpec::Replay { path: rest.into() })
+            }
+            "socketcan" | "can" => {
+                if rest.is_empty() {
+                    return Err("socketcan needs an interface, for example socketcan:can0".into());
+                }
+                Ok(LinkSpec::SocketCan {
+                    interface: rest.into(),
+                })
+            }
             "ble" => {
                 if rest.is_empty() {
                     return Err("ble needs an address or a name, for example ble:vLinker".into());
@@ -85,43 +118,121 @@ impl LinkSpec {
     }
 }
 
-pub struct Opened {
-    pub link: Box<dyn Link>,
-    pub sim: Option<SimHandle>,
+pub enum Carrier {
+    Elm(Box<dyn Link>),
+    Can(Box<dyn CanBus>),
 }
 
-pub fn open(spec: &LinkSpec, ble_scan: Duration) -> Result<Opened, LinkError> {
+pub struct Opened {
+    pub carrier: Carrier,
+    pub sim: Option<SimHandle>,
+    pub can_ecu: Option<CanEcuHandle>,
+    pub replay: Option<JoinHandle<Replay>>,
+    pub recording: Option<Recording>,
+}
+
+fn elm(link: Box<dyn Link>) -> Opened {
+    Opened {
+        carrier: Carrier::Elm(link),
+        sim: None,
+        can_ecu: None,
+        replay: None,
+        recording: None,
+    }
+}
+
+fn can(bus: Box<dyn CanBus>) -> Opened {
+    Opened {
+        carrier: Carrier::Can(bus),
+        ..elm(Box::new(link::pipe_links("unused").0))
+    }
+}
+
+pub fn open(spec: &LinkSpec, ble_scan: Duration, allow_clear: bool) -> Result<Opened, LinkError> {
     match spec {
         LinkSpec::Sim { profile, bus } => {
             let profile = Profile::by_name(profile).expect("checked in parse");
-            let car = Car {
+            let mut car = Car {
                 bus: bus_by_name(bus).expect("checked in parse"),
                 ..Car::default()
             };
+            if let Some(uds) = car.uds.as_mut() {
+                uds.allow_clear = allow_clear;
+            }
             let (link, sim) = spawn(profile, car);
             Ok(Opened {
-                link: Box::new(link),
                 sim: Some(sim),
+                ..elm(Box::new(link))
             })
         }
-        LinkSpec::Tcp { host, port } => Ok(Opened {
-            link: Box::new(link::open_tcp(host, *port)?),
-            sim: None,
-        }),
-        LinkSpec::Serial { path, baud } => Ok(Opened {
-            link: Box::new(link::open_serial(path, *baud)?),
-            sim: None,
-        }),
+        LinkSpec::SimCan => {
+            let mut car = Car::default();
+            if let Some(uds) = car.uds.as_mut() {
+                uds.allow_clear = allow_clear;
+            }
+            let bus = VirtualBus::new();
+            let config = IsoTpConfig::obd_11bit(0);
+            let ecu = serve_can(
+                bus.port("simulated ECU"),
+                config.reversed(),
+                Arc::new(Mutex::new(car)),
+            );
+            Ok(Opened {
+                can_ecu: Some(ecu),
+                ..can(Box::new(bus.port("diagbench")))
+            })
+        }
+        LinkSpec::Replay { path } => {
+            let replay = Replay::load(Path::new(path)).map_err(|reason| LinkError::Open {
+                target: format!("replay {path}"),
+                reason,
+            })?;
+            let (link, handle) = spawn_replay(replay);
+            Ok(Opened {
+                replay: Some(handle),
+                ..elm(Box::new(link))
+            })
+        }
+        LinkSpec::Tcp { host, port } => Ok(elm(Box::new(link::open_tcp(host, *port)?))),
+        LinkSpec::Serial { path, baud } => Ok(elm(Box::new(link::open_serial(path, *baud)?))),
         LinkSpec::Ble { target } => open_ble(target, ble_scan),
+        LinkSpec::SocketCan { interface } => open_socketcan(interface),
     }
+}
+
+impl Opened {
+    pub fn record(mut self) -> Self {
+        if let Carrier::Elm(link) = self.carrier {
+            let (rec, lines) = RecordingLink::new(link);
+            self.carrier = Carrier::Elm(Box::new(rec));
+            self.recording = Some(lines);
+        }
+        self
+    }
+}
+
+#[cfg(feature = "socketcan")]
+fn open_socketcan(interface: &str) -> Result<Opened, LinkError> {
+    let bus = isotp::SocketCanBus::open(interface).map_err(|e| LinkError::Open {
+        target: format!("socketcan {interface}"),
+        reason: e.to_string(),
+    })?;
+    Ok(can(Box::new(bus)))
+}
+
+#[cfg(not(feature = "socketcan"))]
+fn open_socketcan(interface: &str) -> Result<Opened, LinkError> {
+    Err(LinkError::Open {
+        target: format!("socketcan {interface}"),
+        reason:
+            "this build has no SocketCAN support; rebuild with `cargo build --features socketcan`"
+                .into(),
+    })
 }
 
 #[cfg(feature = "ble")]
 fn open_ble(target: &str, scan: Duration) -> Result<Opened, LinkError> {
-    Ok(Opened {
-        link: Box::new(link::open_ble(target, scan)?),
-        sim: None,
-    })
+    Ok(elm(Box::new(link::open_ble(target, scan)?)))
 }
 
 #[cfg(not(feature = "ble"))]
