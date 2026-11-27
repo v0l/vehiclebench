@@ -543,6 +543,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "kline-sim"
+version = "0.1.0"
+dependencies = [
+ "kwp",
+ "obd",
+]
+
+[[package]]
+name = "kwp"
+version = "0.1.0"
+dependencies = [
+ "kline-sim",
+ "obd",
+ "serialport",
+ "thiserror",
+]
+
+[[package]]
 name = "libc"
 version = "0.2.191"
 source = "registry+https://github.com/rust-lang/crates.io-index"

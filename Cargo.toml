@@ -8,6 +8,8 @@ members = [
     "crates/cli",
     "crates/isotp",
     "crates/uds",
+    "crates/kwp",
+    "crates/kline-sim",
 ]
 
 [workspace.package]
