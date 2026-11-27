@@ -24,6 +24,7 @@ pub struct ElmTransport<L: Link> {
     queue: VecDeque<Received>,
     reassembly: BTreeMap<CanId, Reassembler>,
     functional_header_set: bool,
+    last_was_pending: bool,
 }
 
 fn adapter_err(e: ElmError) -> TransportError {
@@ -94,6 +95,7 @@ impl<L: Link> ElmTransport<L> {
             queue: VecDeque::new(),
             reassembly: BTreeMap::new(),
             functional_header_set: false,
+            last_was_pending: false,
         })
     }
 
@@ -259,6 +261,8 @@ fn expect_ok<L: Link>(elm: &mut Elm<L>, cmd: &str) -> Result<(), ElmError> {
 
 impl<L: Link> Transport for ElmTransport<L> {
     fn send(&mut self, payload: &[u8]) -> Result<(), TransportError> {
+        self.last_was_pending = false;
+        self.queue.clear();
         self.restore_headers()?;
         let frames = segment(payload, None)?;
         if payload.len() <= SINGLE_MAX {
@@ -296,7 +300,15 @@ impl<L: Link> Transport for ElmTransport<L> {
 
     fn recv(&mut self, timeout: Duration) -> Result<Option<Received>, TransportError> {
         if let Some(r) = self.queue.pop_front() {
+            let p = &r.payload;
+            self.last_was_pending = p.len() >= 3 && p[0] == 0x7F && p[2] == 0x78;
             return Ok(Some(r));
+        }
+        if std::mem::take(&mut self.last_was_pending) {
+            return Err(TransportError::Adapter(format!(
+                "{} answered response pending (NRC 78) and the adapter stopped listening before the answer came; an ELM327 hears only what arrives before its prompt",
+                self.config.rx_id
+            )));
         }
         if let Some((id, (got, length, _))) = self
             .reassembly

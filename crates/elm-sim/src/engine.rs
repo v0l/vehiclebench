@@ -488,6 +488,19 @@ impl Engine {
             Some(m) if !m.is_empty() && !filtered => m,
             _ => return vec!["NO DATA".into()],
         };
+        let late = car
+            .uds
+            .as_ref()
+            .is_some_and(|u| u.answer_after_adapter_gives_up);
+        let is_pending = |m: &Vec<u8>| m.len() == 3 && m[0] == 0x7F && m[2] == 0x78;
+        let messages: Vec<Vec<u8>> = if late && messages.iter().any(is_pending) {
+            messages.into_iter().filter(is_pending).collect()
+        } else {
+            messages
+        };
+        if messages.is_empty() {
+            return vec!["NO DATA".into()];
+        }
         let mut lines = Vec::new();
         for m in messages {
             car.bus_log.push(format!("ecu {}", hex_plain(&m)));

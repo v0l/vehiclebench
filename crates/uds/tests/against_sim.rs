@@ -138,6 +138,20 @@ fn uds_journey_through_the_elm_simulator() {
 }
 
 #[test]
+fn answer_after_the_adapter_gave_up_is_named_not_called_endless_pending() {
+    let mut car = Car::default();
+    car.uds.as_mut().unwrap().answer_after_adapter_gives_up = true;
+    let (mut c, _sim) = elm_client(car);
+    assert_eq!(c.read_did(DID_VIN).unwrap(), b"1D4GP00R55B123456");
+    let err = c.read_did(DID_ECU_SERIAL_NUMBER).unwrap_err();
+    assert!(
+        err.to_string().contains("the adapter stopped listening before the answer came"),
+        "{err}"
+    );
+    assert_eq!(c.read_did(DID_VIN).unwrap(), b"1D4GP00R55B123456");
+}
+
+#[test]
 fn uds_journey_on_29_bit_can_through_the_elm_simulator() {
     let car = Car {
         bus: Bus::Can29,

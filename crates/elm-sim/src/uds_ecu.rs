@@ -64,6 +64,7 @@ pub struct UdsEcu {
     pub st_min: u8,
     pub drop_flow_control: bool,
     pub pending_interval: Duration,
+    pub answer_after_adapter_gives_up: bool,
     last_request: Option<Instant>,
     seed_sent: bool,
 }
@@ -107,6 +108,7 @@ impl UdsEcu {
             st_min: 0,
             drop_flow_control: false,
             pending_interval: Duration::from_millis(30),
+            answer_after_adapter_gives_up: false,
             last_request: None,
             seed_sent: false,
         }
