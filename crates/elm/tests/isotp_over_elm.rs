@@ -15,7 +15,7 @@ fn transport(car: Car) -> (ElmTransport<link::PipeLink>, elm_sim::SimHandle) {
     } else {
         IsoTpConfig::obd_11bit(0)
     };
-    let t = ElmTransport::new(elm, config).map_err(|(_, e)| e).unwrap();
+    let t = ElmTransport::new(elm, config).map_err(|e| e.error).unwrap();
     (t, sim)
 }
 
@@ -201,7 +201,7 @@ fn wrong_receive_filter_gives_nothing() {
     elm.initialize().unwrap();
     elm.detect_protocol().unwrap();
     let config = IsoTpConfig::physical(CanId::standard(0x7E1), CanId::standard(0x7E9));
-    let mut t = ElmTransport::new(elm, config).map_err(|(_, e)| e).unwrap();
+    let mut t = ElmTransport::new(elm, config).map_err(|e| e.error).unwrap();
     assert!(exchange(&mut t, &[0x22, 0xF1, 0x90]).is_empty());
 }
 
@@ -215,8 +215,9 @@ fn kline_protocol_is_refused_for_iso_tp() {
     let mut elm = Elm::new(link);
     elm.initialize().unwrap();
     elm.detect_protocol().unwrap();
-    let Err((_, err)) = ElmTransport::new(elm, IsoTpConfig::obd_11bit(0)) else {
+    let Err(setup) = ElmTransport::new(elm, IsoTpConfig::obd_11bit(0)) else {
         panic!("ISO-TP on K-line should be refused");
     };
+    let err = setup.error;
     assert!(err.to_string().contains("ISO 9141-2"), "{err}");
 }

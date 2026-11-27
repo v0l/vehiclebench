@@ -12,6 +12,11 @@ use crate::frames::HeaderFormat;
 use crate::reply::{Fault, Reply};
 use crate::session::{Elm, ElmError};
 
+pub struct SetupError<L: Link> {
+    pub elm: Elm<L>,
+    pub error: TransportError,
+}
+
 pub struct ElmTransport<L: Link> {
     elm: Elm<L>,
     config: IsoTpConfig,
@@ -42,7 +47,7 @@ fn header_commands(id: CanId) -> Vec<String> {
 }
 
 impl<L: Link> ElmTransport<L> {
-    pub fn new(mut elm: Elm<L>, config: IsoTpConfig) -> Result<Self, (Elm<L>, TransportError)> {
+    pub fn new(mut elm: Elm<L>, config: IsoTpConfig) -> Result<Self, Box<SetupError<L>>> {
         let format = elm.header_format();
         let wanted = if config.tx_id.is_extended() {
             HeaderFormat::Can29
@@ -63,7 +68,7 @@ impl<L: Link> ElmTransport<L> {
                 },
                 config.tx_id
             ));
-            return Err((elm, err));
+            return Err(Box::new(SetupError { elm, error: err }));
         }
         let mut setup = vec!["ATH1".to_string(), "ATCAF0".to_string()];
         setup.extend(header_commands(config.tx_id));
@@ -76,7 +81,10 @@ impl<L: Link> ElmTransport<L> {
         setup.push("ATFCSM1".into());
         for cmd in &setup {
             if let Err(e) = expect_ok(&mut elm, cmd) {
-                return Err((elm, adapter_err(e)));
+                return Err(Box::new(SetupError {
+                    elm,
+                    error: adapter_err(e),
+                }));
             }
         }
         Ok(ElmTransport {
