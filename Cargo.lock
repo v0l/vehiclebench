@@ -445,6 +445,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "obd"
+version = "0.1.0"
+dependencies = [
+ "thiserror",
+]
+
+[[package]]
 name = "objc2"
 version = "0.6.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
