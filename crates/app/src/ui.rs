@@ -82,6 +82,7 @@ pub struct App {
     pub vehicle_busy: bool,
     pub live: Live,
     pub details: bool,
+    pub live_on_connect: bool,
 }
 
 fn ecu_name(ecu: &EcuId) -> String {
@@ -143,6 +144,7 @@ impl App {
             vehicle_busy: false,
             live,
             details: false,
+            live_on_connect: false,
         }
     }
 
@@ -235,6 +237,9 @@ impl App {
                 self.link = Link::Connected(c);
                 self.read_codes();
                 self.read_vehicle();
+                if self.live_on_connect {
+                    self.start_live();
+                }
             }
             Event::ConnectFailed(p) => {
                 self.link = Link::Failed(p);

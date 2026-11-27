@@ -18,6 +18,12 @@ fn from_env(mut saved: Saved) -> Saved {
     if let Ok(profile) = std::env::var("DIAGBENCH_SIM") {
         saved.target = crate::target::Target::sim(&profile);
     }
+    if let Ok(addr) = std::env::var("DIAGBENCH_WIFI") {
+        let (host, port) = addr.rsplit_once(':').unwrap_or((addr.as_str(), "35000"));
+        saved.target.kind = crate::target::Kind::Wifi;
+        saved.target.wifi_host = host.to_string();
+        saved.target.wifi_port = port.to_string();
+    }
     saved
 }
 
@@ -39,6 +45,7 @@ pub fn run() -> eframe::Result<()> {
                 .and_then(|s| eframe::get_value::<Saved>(s, KEY))
                 .unwrap_or_default();
             let mut app = App::new(from_env(saved));
+            app.live_on_connect = std::env::var_os("DIAGBENCH_LIVE").is_some();
             if std::env::var_os("DIAGBENCH_CONNECT").is_some() {
                 app.connect();
             }

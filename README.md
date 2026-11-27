@@ -15,6 +15,7 @@ Licence: GPL-3.0-or-later.
 | `crates/obd` | Generic OBD-II decoding: service 01 formulas, supported PID bitmaps, DTC bytes, VIN |
 | `crates/elm-sim` | An ELM327 simulator with a scripted OBD-II car, in process or as a TCP server (`elm-sim`) |
 | `crates/cli` | The `diagbench` command line tool |
+| `crates/app` | The desktop and Android app on the egui_bench look: connect, codes, live data, vehicle, settings |
 
 ## What works
 
@@ -75,7 +76,26 @@ cargo run -p elm-sim -- --listen 127.0.0.1:35000 --profile clone --bus can11
 diagbench --link tcp:127.0.0.1:35000 scan
 ```
 
-Profiles: `genuine` (v2.1), `clone` (fake v2.1), `clone-v15`, `stn` (OBDLink MX+ style), `slow` (300 ms per answer, a new byte interrupts with `STOPPED`), `unknown` (answers everything with `ERROR`). Buses: `can11`, `can29`, `iso9141`, `none`. The car answers mode 01 (PIDs 00, 20, 40, 01, 04, 05, 0C, 0D, 0F, 11, 1C, 1F, 2F, 42), modes 03 and 07, mode 09 PID 02, and refuses mode 04 unless started with `--allow-clear`.
+Profiles: `genuine` (v2.1), `clone` (fake v2.1), `clone-v15`, `stn` (OBDLink MX+ style), `slow` (300 ms per answer, a new byte interrupts with `STOPPED`), `unknown` (answers everything with `ERROR`). Buses: `can11`, `can29`, `iso9141`, `none`. The car answers mode 01 (PIDs 00, 20, 40, 01, 04, 05, 0C, 0D, 0F, 11, 1C, 1F, 2F, 42), modes 03, 07 and 0A, mode 09 PIDs 00, 02, 04 and 06, and refuses mode 04 unless started with `--allow-clear`. `--moving` makes engine speed, speed, load and throttle change on every read.
+
+## The app
+
+```
+cargo run --release -p diagbench-app
+cargo run --release -p diagbench-app --features ble
+```
+
+- Connect: the built in simulator (pick its profile and bus), a USB or Bluetooth classic serial port (listed, or typed as a path, with the baud rate), a Wi-Fi address, or Bluetooth LE in a `ble` build. It shows the chip, what it says about itself, the battery voltage, the protocol and each clone check, and a clone warning in plain words.
+- Codes: stored (mode 03), pending (mode 07) and permanent (mode 0A). Each code shows what its own structure says: system, standard or maker range, and for generic powertrain codes the group (fuel and air metering, ignition or misfire and so on). No text per code is shipped: `docs/sources/dtc_crosscheck.md` found no source we may copy. Clearing is a disabled key, writes come later.
+- Live data: toggle any supported PID with a formula, values with units and a rolling chart.
+- Vehicle: VIN with the maker and country where the shipped vPIC sample has its prefix, calibration ids (mode 09 PID 04) and CVNs (PID 06).
+- Settings: answer and search timeouts, the live data pause, the LE scan time, and raw adapter detail under each error. They are kept between runs.
+
+The link runs on its own thread. The window never waits on the adapter, and every error is a sentence saying what to do, with the raw exchange behind the details switch.
+
+`DIAGBENCH_SIM=clone`, `DIAGBENCH_WIFI=127.0.0.1:35000`, `DIAGBENCH_CONNECT=1`, `DIAGBENCH_LIVE=1` and `DIAGBENCH_TAB=codes` start it already set up. `scripts/headless-shots.sh` runs the release build against `elm-sim` over TCP in a private headless sway and saves screenshots under `target/sway-shots` (`PROFILE`, `TAB`, `SIZE` pick what).
+
+Android: `packaging/android/build.sh` builds a debug signed APK (`ABI=x86_64` for the emulator; `RELEASE=1` needs `KEYSTORE`, `KEYSTORE_PASS`, `KEY_ALIAS`). It runs and reads the simulator on the emulator. Serial ports, Bluetooth and settings storage are not wired on Android yet, so only the simulator and Wi-Fi work there, and there is no release job in CI.
 
 ## Development
 
@@ -85,4 +105,4 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo clippy --workspace --all-targets --all-features -- -D warnings
 ```
 
-No test needs hardware. CI runs the same on Linux (`.github/workflows/ci.yml`).
+No test needs hardware. CI runs the same on Linux (`.github/workflows/ci.yml`). The app tests (`crates/app/tests/ui.rs`) drive the real app against the simulator with egui_kittest and render it through wgpu, so they need a Vulkan driver (Mesa lavapipe on CI); screenshots at 1280x800 and 390x844 land in `target/screens`.
