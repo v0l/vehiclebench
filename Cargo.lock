@@ -275,6 +275,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "diagbench"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "elm",
+ "elm-sim",
+ "link",
+ "obd",
+ "serialport",
+]
+
+[[package]]
 name = "either"
 version = "1.19.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"

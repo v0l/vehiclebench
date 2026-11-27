@@ -102,6 +102,13 @@ pub const PIDS: &[PidInfo] = &[
         decode: |d| a(d) * 100.0 / 255.0,
     },
     PidInfo {
+        pid: 0x1C,
+        bytes: 1,
+        name: "OBD standard the vehicle conforms to",
+        unit: "code",
+        decode: a,
+    },
+    PidInfo {
         pid: 0x1F,
         bytes: 2,
         name: "Run time since engine start",

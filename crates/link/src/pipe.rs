@@ -32,7 +32,7 @@ pub type PipeLink = StreamLink<PipeEnd>;
 pub fn pipe_links(name: &str) -> (PipeLink, PipeLink) {
     let (a, b) = pipe();
     (
-        StreamLink::new(a, format!("{name} (host side)")),
+        StreamLink::new(a, name.to_string()),
         StreamLink::new(b, format!("{name} (device side)")),
     )
 }
