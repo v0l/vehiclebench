@@ -10,10 +10,14 @@ Licence: GPL-3.0-or-later.
 
 | Crate | What it does |
 |---|---|
-| `crates/link` | The `Link` trait (send bytes, read until a prompt or a timeout, set the timeout, close) and its transports: serial tty (USB and Bluetooth classic through `/dev/rfcommN`), Wi-Fi TCP, Bluetooth LE (feature `ble`), and an in-memory pipe for tests |
-| `crates/elm` | ELM327 and STN command layer: init sequence, reply parsing, ISO-TP reassembly of multi-frame lines, adapter identification, clone checks, protocol detection, OBD-II reads |
+| `crates/link` | The `Link` trait (send bytes, read until a prompt or a timeout, set the timeout, close) and its transports: serial tty (USB and Bluetooth classic through `/dev/rfcommN`), Wi-Fi TCP, Bluetooth LE (feature `ble`), an in-memory pipe for tests, and a recording wrapper that writes a session log |
+| `crates/elm` | ELM327 and STN command layer: init sequence, reply parsing, ISO-TP reassembly of multi-frame lines, adapter identification, clone checks, protocol detection, OBD-II reads, and `ElmTransport`, ISO-TP carried through the adapter (`ATSH`, `ATCP`, `ATCRA`, `ATCAF0`, `ATFCSH`, `ATFCSD`, `ATFCSM1`, `ATR0`) |
+| `crates/isotp` | ISO 15765-2: single, first, consecutive and flow control frames, block size, STmin, padding, 11 and 29 bit ids, physical and functional addressing, N_Bs and N_Cr timeouts. Runs on any `CanBus`: an in-process bus for tests, or Linux SocketCAN (feature `socketcan`) |
+| `crates/uds` | ISO 14229 client: 0x10 session control, 0x3E tester present, 0x22 read data by identifier with the standard F1xx names, 0x19 read DTC information (0x01, 0x02, 0x04, 0x06, 0x0A), 0x14 clear behind a per-ECU write guard, 0x27 seed and key with a pluggable key algorithm (none shipped), named negative response codes, 0x78 response pending |
+| `crates/kwp` | KWP2000 (ISO 14230) over K-line: frame format and checksum, 5 baud init, fast init, P1 to P4 and W1 to W5 timing, services 0x1A, 0x21, 0x18, busy and pending answers. A dumb KKL cable driver is behind feature `kline` |
 | `crates/obd` | Generic OBD-II decoding: service 01 formulas, supported PID bitmaps, DTC bytes, VIN |
-| `crates/elm-sim` | An ELM327 simulator with a scripted OBD-II car, in process or as a TCP server (`elm-sim`) |
+| `crates/elm-sim` | An ELM327 simulator with a scripted OBD-II car and a UDS ECU, in process or as a TCP server (`elm-sim`), a CAN bus ECU server, and a replay mode for recorded session logs |
+| `crates/kline-sim` | A simulated K-line ECU for the `kwp` tests: both inits, key bytes, P3 checks, NRC 21 and 78 |
 | `crates/cli` | The `diagbench` command line tool |
 
 ## What works
@@ -25,23 +29,34 @@ Licence: GPL-3.0-or-later.
 - Clone detection, from `docs/sources/elm327_adapters.md`: a version string Elm Electronics never shipped (v1.5, v2.2 and so on), `AT@1` refused, `ATCTM1` refused by a chip that claims v2.1, a multi-frame answer that comes back short. STN chips are found by `STI`. A suspect adapter is reported, not refused: the command timeout is doubled and the failing checks are printed.
 - An unknown device gives an error that lists each command sent and what came back.
 - Clearing codes (mode 04) is not in the CLI. Writes come later, off by default.
+- `diagbench uds read-did F190 F187 F18C F195`: standard data identifiers with their names, as text and hex. Several identifiers go in one request when asked together through the library.
+- `diagbench uds dtc`: count and list by status mask with every status bit named, `--supported` (19 0A), `--snapshot P0300` (19 04) and `--extended P0300-00` (19 06).
+- `diagbench uds session 3`: session control with the P2 and P2* the ECU reports, then F186 to show the active session.
+- `diagbench uds clear`: refused before anything is sent unless `--allow-ecu` names the ECU's CAN id. With the allow the request goes out and the ECU's answer is reported as it is; success is only claimed on the positive answer 0x54.
+- `uds` takes `--tx` and `--rx` for another ECU (default 7E0 and 7E8, or 18DA10F1 and 18DAF110 on 29 bit CAN) and `--p2-ms`.
+- An NRC 0x78 answer extends the wait by P2* (taken from the session answer, at least 5 s) up to 30 s in all, and the CLI says how many came. When an ELM327 has already printed its prompt after a 0x78, the error says the adapter stopped listening, not that the ECU kept the request pending.
+- `--record FILE` writes every line sent and read; `--link replay:FILE` and `elm-sim --replay FILE` play it back.
 
-Coverage is generic OBD-II only. No maker data is used.
+Coverage is generic OBD-II and standard UDS only. No maker data is used, no seed to key algorithm is shipped.
 
 ## What is simulator only so far
 
-Everything above runs in the tests against `elm-sim`, over the in-memory pipe, a loopback TCP socket and a pseudo terminal. Nothing has run against a real adapter or a real car yet. In particular these are unverified on hardware:
+Everything above runs in the tests against `elm-sim`, over the in-memory pipe, a loopback TCP socket and a pseudo terminal. ISO-TP and the `uds` commands also run over a real Linux `vcan0` with SocketCAN (`scripts/vcan-test.sh`, which makes the interface in a user and network namespace, so it needs no root; in CI it uses `sudo`). Nothing has run against a real adapter, a real CAN bus or a real car yet. In particular these are unverified on hardware:
 
 - the BLE transport and its layout detection (FFF0 with FFF1 and FFF2, 18F0 with 2AF0 and 2AF1, FFE0 with FFE1, Nordic UART, Microchip UART, then any service with one notify and one write characteristic), which comes from client code, not vendor documents;
 - the Wi-Fi default 192.168.0.10 port 35000;
 - the clone checks on a physical clone. The simulator "clone" profile reproduces the documented behaviour: it claims v2.1, refuses `AT@1` and `ATCTM1`, and drops consecutive frames of multi-frame answers;
 - timing on slow K-line buses.
+- ISO-TP through an ELM327: the simulator follows the datasheet for `ATCAF0`, `ATFCSM1`, `ATCRA` and `ATR0`, but sending a multi-frame request through a real chip (first frame, wait for the flow control, consecutive frames with responses off) has not been tried. Clones may not accept `ATFCSM1` or `ATCP`.
+- UDS against any real ECU: the identifiers, status bytes and NRC handling are tested against the simulated ECU and against answers written from the public service layout, not against captures from a car. The logs in `tests/fixtures/*.log` were recorded from the simulator with `--record`.
+- KWP2000 over K-line is simulator only. `kwp::SerialKLine` (feature `kline`) bit bangs the 5 baud address and the 25 ms fast init pulse with the serial break line of a dumb KKL cable; whether a given USB serial chip holds those times is unknown. It is not in the CLI yet. KWP2000 through an ELM327 (protocols 4 and 5) is not done.
+- SocketCAN on a physical interface such as `can0` (bit rate set with `ip link set can0 type can bitrate 500000`).
 
 The parser fixtures in `crates/elm/tests/fixtures/elm327_datasheet.txt` are the worked examples from the ELM327 datasheet, with the page of each one.
 
 ## Pointing the CLI at a dongle
 
-Build it with `cargo build --release`, or `cargo build --release --features ble` for Bluetooth LE (that needs `libdbus-1-dev`, `pkg-config` and a running BlueZ).
+Build it with `cargo build --release`, `cargo build --release --features ble` for Bluetooth LE (that needs `libdbus-1-dev`, `pkg-config` and a running BlueZ), or `--features socketcan` for SocketCAN.
 
 ```
 diagbench --link sim scan
@@ -59,6 +74,13 @@ diagbench --link tcp:192.168.0.10:35000 vin
 
 diagbench --link ble:vLinker scan
 diagbench --link ble:AA:BB:CC:DD:EE:FF --ble-scan-s 10 scan
+
+diagbench --sim uds read-did F190 F187 F18C F195
+diagbench --sim uds dtc --supported --extended P0300-00
+diagbench --link /dev/ttyUSB0 uds --tx 7E1 session 3
+diagbench --link socketcan:can0 uds read-did F190
+diagbench --link sim --record session.log uds read-did F190
+diagbench --link replay:session.log uds read-did F190
 ```
 
 - USB: the adapter is a tty, usually `/dev/ttyUSB0` or `/dev/ttyACM0`. Your user needs to be in the `dialout` (or `uucp`) group. Cheap adapters run at 38400 baud, others at 115200.
@@ -77,12 +99,21 @@ diagbench --link tcp:127.0.0.1:35000 scan
 
 Profiles: `genuine` (v2.1), `clone` (fake v2.1), `clone-v15`, `stn` (OBDLink MX+ style), `slow` (300 ms per answer, a new byte interrupts with `STOPPED`), `unknown` (answers everything with `ERROR`). Buses: `can11`, `can29`, `iso9141`, `none`. The car answers mode 01 (PIDs 00, 20, 40, 01, 04, 05, 0C, 0D, 0F, 11, 1C, 1F, 2F, 42), modes 03 and 07, mode 09 PID 02, and refuses mode 04 unless started with `--allow-clear`.
 
+On CAN the same car has a UDS ECU at 7E0 and 7E8 (18DA10F1 and 18DAF110 on `can29`): default and extended sessions (programming is refused with NRC 22), a 5 s S3 timeout back to the default session, tester present, F190, F187, F18C (answered after one NRC 78), F195, F18B and F186, four DTCs with status bytes, a snapshot and extended data for P0300 (extended data after two NRC 78), seed and key on level 01 in the extended session with a test only key (each seed byte inverted), and clear refused with NRC 22 unless `elm-sim --allow-clear` (or `diagbench --sim-allow-clear`). `--link sim-can` puts that ECU on an in-process CAN bus with no ELM327 between.
+
+```
+cargo run -p elm-sim -- --listen 127.0.0.1:35000 --replay tests/fixtures/uds_session_can11.log
+```
+
+plays a recorded log instead: each `>` line is a command, the `<` lines after it are the answer. A command the log does not hold gets `?`, and the names of the missed commands are printed when the client leaves.
+
 ## Development
 
 ```
 cargo test --workspace
 cargo clippy --workspace --all-targets -- -D warnings
 cargo clippy --workspace --all-targets --all-features -- -D warnings
+scripts/vcan-test.sh
 ```
 
-No test needs hardware. CI runs the same on Linux (`.github/workflows/ci.yml`).
+No test needs hardware. CI runs the same on Linux (`.github/workflows/ci.yml`), with `scripts/vcan-test.sh --sudo` for the vcan step.

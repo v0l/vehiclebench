@@ -145,7 +145,8 @@ fn answer_after_the_adapter_gave_up_is_named_not_called_endless_pending() {
     assert_eq!(c.read_did(DID_VIN).unwrap(), b"1D4GP00R55B123456");
     let err = c.read_did(DID_ECU_SERIAL_NUMBER).unwrap_err();
     assert!(
-        err.to_string().contains("the adapter stopped listening before the answer came"),
+        err.to_string()
+            .contains("the adapter stopped listening before the answer came"),
         "{err}"
     );
     assert_eq!(c.read_did(DID_VIN).unwrap(), b"1D4GP00R55B123456");
