@@ -100,7 +100,7 @@ The rule for our transport: look for the known services, and if none match, take
 
 Use these checks together. None is proof alone.
 
-1. Version string. Elm Electronics shipped v1.0, 1.0a, 1.1, 1.2, 1.2a, 1.3, 1.3a, 1.4, 1.4b, 2.0 and 2.1 and never a v1.4a, v1.5 or v2.2 (datasheet, see `docs/sources.md`). `ELM327 v1.5` and `v2.2` are therefore not genuine. E1 `AdapterTypes.md` also says there are fake PIC18F25K80 chips that report 1.5.
+1. Version string. Elm Electronics shipped v1.0, 1.0a, 1.1, 1.2, 1.2a, 1.3, 1.3a, 1.4, 1.4b, 2.0 and 2.1 and never a v1.4a, v1.5 or v2.2 (datasheet, see `docs/sources.md`). `ELM327 v1.5` and `v2.2` are therefore not genuine. E1 `AdapterTypes.md` also says there are fake PIC18F25K80 chips that report 1.5. The vendor page https://www.elmelectronics.com/products/ics/obd/ (read 27 Nov 2026) names v2.3 as the current ELM327 firmware (new C0/C1, IA and FT commands), so v2.3 counts as genuine too. The v2.3 datasheet was not read.
 2. Ask for `STI`. A genuine ELM327 answers `?`. An STN chip answers its firmware id (F1 table 13). A clone that answers `?` is either genuine or a plain clone, so this check finds STN chips, not clones.
 3. Ask for `STDI` and `STMFR`. They name the OBDLink hardware (F1). A clone that copies the `ATI` string cannot copy these without being an STN.
 4. `AT@1` prints a device description and `AT@2` a device identifier on STN chips (F1 table 1). Whether many clones answer `?` is a claim we could not source, the datasheet was not reopened in this pass. Unchecked.

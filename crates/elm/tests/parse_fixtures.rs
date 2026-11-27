@@ -201,6 +201,20 @@ fn legacy_vin_lines_are_one_message_each() {
 }
 
 #[test]
+fn version_strings_against_the_release_list() {
+    use elm::{CheckResult, check_version, parse_elm_version};
+    assert_eq!(parse_elm_version("ELM327 v2.1").as_deref(), Some("2.1"));
+    assert_eq!(parse_elm_version("ELM327 v1.4b").as_deref(), Some("1.4b"));
+    assert_eq!(parse_elm_version("OBDII to RS232 Interpreter"), None);
+    for v in ["1.0", "1.4b", "2.1", "2.3"] {
+        assert_eq!(check_version(v).result, CheckResult::Pass, "{v}");
+    }
+    for v in ["1.4a", "1.5", "2.2"] {
+        assert_eq!(check_version(v).result, CheckResult::Fail, "{v}");
+    }
+}
+
+#[test]
 fn missing_consecutive_frame_is_an_error_not_a_panic() {
     let lines = vec![
         "7E8 10 14 49 02 01 31 44 34".to_string(),
