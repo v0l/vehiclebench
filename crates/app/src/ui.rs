@@ -1,0 +1,980 @@
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::{Arc, OnceLock};
+use std::time::Duration;
+
+use egui::{Align, Layout, Stroke, Ui};
+use egui_bench::prelude::*;
+use elm::{CheckResult, EcuDtcs, EcuId, EcuInfo};
+use elm_sim::PROFILE_NAMES;
+use obd::{Reading, dtc_meaning, pid_info};
+use serde::{Deserialize, Serialize};
+
+use crate::explain::{Problem, chip_words, clone_warning, verdict_words};
+use crate::target::{BAUDS, Kind, Port, SIM_BUSES, Target, list_ports};
+use crate::wmi;
+use crate::worker::{Codes, Command, Connected, Event, STAGES, Timing, Vehicle, Worker};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Tab {
+    Connect,
+    Codes,
+    Live,
+    Vehicle,
+    Settings,
+}
+
+pub const TABS: &[(Tab, &str)] = &[
+    (Tab::Connect, "connect"),
+    (Tab::Codes, "codes"),
+    (Tab::Live, "live data"),
+    (Tab::Vehicle, "vehicle"),
+    (Tab::Settings, "settings"),
+];
+
+const HISTORY: usize = 120;
+const ANSWER_MS: &[u64] = &[100, 250, 500, 1000, 2000, 3000, 5000, 10000];
+const SEARCH_MS: &[u64] = &[2000, 5000, 10000, 15000, 30000];
+const LIVE_MS: &[u64] = &[0, 100, 250, 500, 1000, 2000];
+const BLE_SCAN_S: &[u64] = &[3, 5, 10, 20];
+
+#[cfg(target_os = "android")]
+const TOP_INSET: i8 = 40;
+#[cfg(not(target_os = "android"))]
+const TOP_INSET: i8 = 8;
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Saved {
+    pub target: Target,
+    pub timing: Timing,
+    pub live: Vec<u8>,
+}
+
+#[derive(Clone, Debug)]
+pub enum Link {
+    Idle,
+    Connecting(usize),
+    Connected(Box<Connected>),
+    Failed(Problem),
+}
+
+#[derive(Default)]
+pub struct Live {
+    pub picked: BTreeSet<u8>,
+    pub running: bool,
+    pub latest: BTreeMap<u8, Result<Reading, Problem>>,
+    pub history: BTreeMap<u8, Vec<f32>>,
+}
+
+pub struct App {
+    installed: bool,
+    wake: Arc<OnceLock<egui::Context>>,
+    worker: Worker,
+    pub tab: Tab,
+    pub target: Target,
+    pub timing: Timing,
+    pub ports: Vec<Port>,
+    pub link: Link,
+    pub supported_problem: Option<Problem>,
+    pub codes: Option<Codes>,
+    pub codes_busy: bool,
+    pub vehicle: Option<Vehicle>,
+    pub vehicle_busy: bool,
+    pub live: Live,
+    pub details: bool,
+}
+
+fn ecu_name(ecu: &EcuId) -> String {
+    match ecu {
+        EcuId::Unknown(n) => format!("control unit {}", n + 1),
+        other => format!("control unit {other}"),
+    }
+}
+
+fn shown_value(v: f64) -> String {
+    let s = format!("{v:.2}");
+    s.trim_end_matches('0').trim_end_matches('.').to_string()
+}
+
+fn live_pid(pid: u8) -> bool {
+    pid_info(pid).is_some()
+}
+
+impl App {
+    pub fn new(saved: Saved) -> Self {
+        let wake: Arc<OnceLock<egui::Context>> = Arc::new(OnceLock::new());
+        let w = wake.clone();
+        let worker = Worker::spawn(Arc::new(move || {
+            if let Some(ctx) = w.get() {
+                ctx.request_repaint();
+            }
+        }));
+        let live = Live {
+            picked: saved.live.into_iter().collect(),
+            ..Live::default()
+        };
+        App {
+            installed: false,
+            wake,
+            worker,
+            tab: Tab::Connect,
+            target: saved.target,
+            timing: saved.timing,
+            ports: list_ports(),
+            link: Link::Idle,
+            supported_problem: None,
+            codes: None,
+            codes_busy: false,
+            vehicle: None,
+            vehicle_busy: false,
+            live,
+            details: false,
+        }
+    }
+
+    pub fn saved(&self) -> Saved {
+        Saved {
+            target: self.target.clone(),
+            timing: self.timing,
+            live: self.live.picked.iter().copied().collect(),
+        }
+    }
+
+    pub fn connected(&self) -> Option<&Connected> {
+        match &self.link {
+            Link::Connected(c) => Some(c),
+            _ => None,
+        }
+    }
+
+    pub fn busy(&self) -> bool {
+        matches!(self.link, Link::Connecting(_)) || self.codes_busy || self.vehicle_busy
+    }
+
+    pub fn connect(&mut self) {
+        self.link = Link::Connecting(0);
+        self.supported_problem = None;
+        self.codes = None;
+        self.vehicle = None;
+        self.live.running = false;
+        self.live.latest.clear();
+        self.live.history.clear();
+        self.worker
+            .send(Command::Connect(Box::new(self.target.clone()), self.timing));
+    }
+
+    pub fn disconnect(&mut self) {
+        self.worker.send(Command::Disconnect);
+        self.link = Link::Idle;
+        self.live.running = false;
+    }
+
+    pub fn read_codes(&mut self) {
+        if self.connected().is_some() {
+            self.codes_busy = true;
+            self.worker.send(Command::ReadCodes);
+        }
+    }
+
+    pub fn read_vehicle(&mut self) {
+        if self.connected().is_some() {
+            self.vehicle_busy = true;
+            self.worker.send(Command::ReadVehicle);
+        }
+    }
+
+    pub fn start_live(&mut self) {
+        let pids: Vec<u8> = self.live.picked.iter().copied().collect();
+        if self.connected().is_none() || pids.is_empty() {
+            return;
+        }
+        self.live.running = true;
+        self.worker
+            .send(Command::SetLiveInterval(self.timing.live_ms));
+        self.worker.send(Command::StartLive(pids));
+    }
+
+    pub fn stop_live(&mut self) {
+        self.live.running = false;
+        self.worker.send(Command::StopLive);
+    }
+
+    fn apply(&mut self, e: Event) {
+        match e {
+            Event::Stage(n) => {
+                if matches!(self.link, Link::Connecting(_)) {
+                    self.link = Link::Connecting(n);
+                }
+            }
+            Event::Connected(c) => {
+                if self.live.picked.is_empty() {
+                    self.live.picked = c
+                        .supported
+                        .iter()
+                        .copied()
+                        .filter(|p| [0x0C, 0x0D, 0x05].contains(p))
+                        .collect();
+                }
+                self.live
+                    .picked
+                    .retain(|p| c.supported.contains(p) && live_pid(*p));
+                self.link = Link::Connected(c);
+                self.read_codes();
+                self.read_vehicle();
+            }
+            Event::ConnectFailed(p) => {
+                self.link = Link::Failed(p);
+            }
+            Event::SupportedFailed(p) => self.supported_problem = Some(p),
+            Event::Disconnected => {
+                if !matches!(self.link, Link::Connecting(_)) {
+                    self.link = Link::Idle;
+                }
+            }
+            Event::Codes(c) => {
+                self.codes = Some(*c);
+                self.codes_busy = false;
+            }
+            Event::Vehicle(v) => {
+                self.vehicle = Some(*v);
+                self.vehicle_busy = false;
+            }
+            Event::Reading(pid, r) => {
+                if let Ok(reading) = &r {
+                    let h = self.live.history.entry(pid).or_default();
+                    h.push(reading.value as f32);
+                    if h.len() > HISTORY {
+                        h.remove(0);
+                    }
+                }
+                self.live.latest.insert(pid, r);
+            }
+            Event::LiveStopped => self.live.running = false,
+        }
+    }
+
+    pub fn pump(&mut self) {
+        for e in self.worker.poll() {
+            self.apply(e);
+        }
+    }
+
+    pub fn show(&mut self, ui: &mut Ui) {
+        if !self.installed {
+            install(ui.ctx());
+            let _ = self.wake.set(ui.ctx().clone());
+            self.installed = true;
+        }
+        self.pump();
+        if self.live.running {
+            ui.ctx()
+                .request_repaint_after(Duration::from_millis(self.timing.live_ms.max(50)));
+        }
+        egui::Panel::top("header")
+            .frame(egui::Frame::NONE.fill(CHASSIS).inner_margin(egui::Margin {
+                left: 12,
+                right: 12,
+                top: TOP_INSET,
+                bottom: 6,
+            }))
+            .show(ui, |ui| self.header(ui));
+        egui::Panel::bottom("notice")
+            .frame(egui::Frame::NONE.fill(CHASSIS).inner_margin(egui::Margin {
+                left: 12,
+                right: 12,
+                top: 4,
+                bottom: 6,
+            }))
+            .show(ui, |ui| self.notice(ui));
+        egui::CentralPanel::no_frame().show(ui, |ui| {
+            let r = ui.max_rect();
+            ui.painter().rect_filled(r, 0.0, CHASSIS);
+            ui.painter()
+                .line_segment([r.left_top(), r.right_top()], Stroke::new(1.0, ETCH));
+            egui::Frame::NONE
+                .inner_margin(egui::Margin::same(10))
+                .show(ui, |ui| {
+                    egui::ScrollArea::vertical()
+                        .auto_shrink([false, false])
+                        .show(ui, |ui| {
+                            ui.spacing_mut().item_spacing.y = 8.0;
+                            let width = ui.available_width().min(900.0);
+                            ui.set_max_width(width);
+                            match self.tab {
+                                Tab::Connect => self.connect_view(ui),
+                                Tab::Codes => self.codes_view(ui),
+                                Tab::Live => self.live_view(ui),
+                                Tab::Vehicle => self.vehicle_view(ui),
+                                Tab::Settings => self.settings_view(ui),
+                            }
+                        });
+                });
+        });
+    }
+
+    fn header(&mut self, ui: &mut Ui) {
+        ui.horizontal(|ui| {
+            ui.label(
+                egui::RichText::new("DIAGBENCH")
+                    .font(legend_font(16.0))
+                    .color(VALUE)
+                    .extra_letter_spacing(2.0),
+            );
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                let (text, on, fault) = match &self.link {
+                    Link::Idle => ("offline", false, false),
+                    Link::Connecting(_) => ("connecting", false, false),
+                    Link::Connected(c) if c.adapter.is_suspect() => ("clone adapter", true, true),
+                    Link::Connected(_) => ("connected", true, false),
+                    Link::Failed(_) => ("failed", false, true),
+                };
+                lamp(ui, text, on, fault);
+            });
+        });
+        ui.add_space(4.0);
+        tabs(ui, &mut self.tab, TABS);
+    }
+
+    fn notice(&mut self, ui: &mut Ui) {
+        match &self.link {
+            Link::Idle => status(ui, true, "not connected"),
+            Link::Connecting(n) => status(
+                ui,
+                true,
+                &format!("connecting: {}", STAGES.get(*n).copied().unwrap_or("")),
+            ),
+            Link::Connected(c) => status(
+                ui,
+                !c.adapter.is_suspect(),
+                &format!("{} on {}", c.adapter.title(), c.link),
+            ),
+            Link::Failed(p) => status(ui, false, &p.summary),
+        }
+    }
+
+    fn problem(ui: &mut Ui, p: &Problem, details: bool) {
+        status(ui, false, &p.summary);
+        if details && !p.detail.is_empty() {
+            hint(ui, &p.detail);
+        }
+    }
+
+    fn not_connected(&mut self, ui: &mut Ui, what: &str) {
+        section(ui, "not connected", "", |ui| {
+            note(ui, format!("Connect to an adapter to {what}."), LEGEND);
+            if ui
+                .add(Key::new("go to connect").outline(VALUE).min_width(120.0))
+                .clicked()
+            {
+                self.tab = Tab::Connect;
+            }
+        });
+    }
+
+    fn connect_view(&mut self, ui: &mut Ui) {
+        let connecting = matches!(self.link, Link::Connecting(_));
+        section(ui, "adapter link", "how the adapter is reached", |ui| {
+            row(ui, "link", |ui| {
+                choice(
+                    ui,
+                    "link",
+                    &mut self.target.kind,
+                    [
+                        (Kind::Sim, "simulator".to_string()),
+                        (Kind::Serial, "USB or Bluetooth serial".to_string()),
+                        (Kind::Wifi, "Wi-Fi".to_string()),
+                        (Kind::Ble, "Bluetooth LE".to_string()),
+                    ],
+                );
+            });
+            match self.target.kind {
+                Kind::Sim => self.sim_rows(ui),
+                Kind::Serial => self.serial_rows(ui),
+                Kind::Wifi => {
+                    row(ui, "address", |ui| {
+                        field(ui, &mut self.target.wifi_host, "192.168.0.10");
+                    });
+                    row(ui, "port", |ui| {
+                        field(ui, &mut self.target.wifi_port, "35000");
+                    });
+                    hint(ui, "Join the adapter's own Wi-Fi network first.");
+                }
+                Kind::Ble => {
+                    row(ui, "name", |ui| {
+                        field(ui, &mut self.target.ble, "address or part of the name");
+                    });
+                    hint(ui, "The adapter's service layout is found on its own.");
+                }
+            }
+            if let Some(p) = self.target.problem() {
+                status(ui, false, &p);
+            }
+            ui.add_space(4.0);
+            ui.horizontal_wrapped(|ui| {
+                let ready = self.target.problem().is_none() && !connecting;
+                if ui
+                    .add(
+                        Key::new("connect")
+                            .solid(READOUT)
+                            .min_width(120.0)
+                            .enabled(ready),
+                    )
+                    .clicked()
+                {
+                    self.connect();
+                }
+                let open = !matches!(self.link, Link::Idle | Link::Failed(_));
+                if ui
+                    .add(
+                        Key::new("disconnect")
+                            .outline(VALUE)
+                            .min_width(120.0)
+                            .enabled(open),
+                    )
+                    .clicked()
+                {
+                    self.disconnect();
+                }
+            });
+        });
+        match self.link.clone() {
+            Link::Idle => {}
+            Link::Connecting(n) => {
+                section(
+                    ui,
+                    "connecting",
+                    "the session runs on its own thread",
+                    |ui| {
+                        stage_rail(ui, STAGES, Some(n), READOUT, 22.0, false);
+                    },
+                );
+            }
+            Link::Failed(p) => {
+                card(
+                    ui,
+                    Some(FAULT),
+                    |ui| {
+                        Line::new().legend("could not connect").show(ui);
+                    },
+                    |ui| {
+                        Self::problem(ui, &p, true);
+                    },
+                );
+            }
+            Link::Connected(c) => self.adapter_cards(ui, &c),
+        }
+    }
+
+    fn sim_rows(&mut self, ui: &mut Ui) {
+        row(ui, "adapter", |ui| {
+            choice(
+                ui,
+                "simulator profile",
+                &mut self.target.sim_profile,
+                PROFILE_NAMES.iter().map(|p| (p.to_string(), p.to_string())),
+            );
+        });
+        row(ui, "car bus", |ui| {
+            choice(
+                ui,
+                "simulator bus",
+                &mut self.target.sim_bus,
+                SIM_BUSES.iter().map(|b| (b.to_string(), b.to_string())),
+            );
+        });
+        switch(
+            ui,
+            "moving",
+            &mut self.target.sim_moving,
+            "engine speed changes",
+            "The simulated car changes engine speed, speed, load and throttle on every read.",
+        );
+        hint(
+            ui,
+            "The built in ELM327 simulator. clone is a fake v2.1 chip, slow answers after 300 ms.",
+        );
+    }
+
+    fn serial_rows(&mut self, ui: &mut Ui) {
+        row(ui, "port", |ui| {
+            let mut options: Vec<(String, String)> = self
+                .ports
+                .iter()
+                .map(|p| (p.path.clone(), p.label.clone()))
+                .collect();
+            if options.is_empty() {
+                options.push((String::new(), "no ports found".into()));
+            }
+            let mut picked = self.target.serial_path.clone();
+            ui.allocate_ui(
+                egui::vec2((ui.available_width() - 90.0).max(120.0), KEY_H),
+                |ui| {
+                    choice(ui, "serial port", &mut picked, options);
+                },
+            );
+            if picked != self.target.serial_path && !picked.is_empty() {
+                self.target.serial_path = picked;
+            }
+            if ui
+                .add(Key::new("refresh").outline(VALUE).min_width(80.0))
+                .clicked()
+            {
+                self.ports = list_ports();
+            }
+        });
+        row(ui, "path", |ui| {
+            field(
+                ui,
+                &mut self.target.serial_path,
+                "/dev/ttyUSB0 or /dev/rfcomm0",
+            );
+        });
+        row(ui, "baud", |ui| {
+            choice(
+                ui,
+                "baud",
+                &mut self.target.baud,
+                BAUDS.iter().map(|b| (*b, b.to_string())),
+            );
+        });
+        hint(
+            ui,
+            "Bluetooth classic: pair the adapter (PIN 1234), then sudo rfcomm bind 0 ADDRESS 1 and pick /dev/rfcomm0. Cheap adapters run at 38400 baud.",
+        );
+    }
+
+    fn adapter_cards(&mut self, ui: &mut Ui, c: &Connected) {
+        let a = &c.adapter;
+        let suspect = a.is_suspect();
+        card(
+            ui,
+            Some(if suspect { WARN } else { OK }),
+            |ui| {
+                Line::new().legend("adapter").show(ui);
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if suspect {
+                        chip(ui, "likely clone", WARN, true);
+                    } else {
+                        chip(ui, "no clone sign", OK, true);
+                    }
+                });
+            },
+            |ui| {
+                reading(ui, "chip", chip_words(a));
+                if !a.id_string.is_empty() {
+                    reading(ui, "says", a.id_string.clone());
+                }
+                if let Some(d) = &a.description {
+                    reading(ui, "description", d.clone());
+                }
+                if let Some(m) = &a.maker {
+                    reading(ui, "maker", m.clone());
+                }
+                if let Some(v) = &a.voltage {
+                    Line::new()
+                        .legend("battery")
+                        .column(ui, LABEL_W + 8.0)
+                        .measured(v.clone())
+                        .size(11.0)
+                        .show(ui);
+                }
+                reading(ui, "link", c.link.clone());
+                reading(ui, "protocol", c.protocol.to_string());
+                ui.add_space(4.0);
+                match clone_warning(a) {
+                    Some(w) => note(ui, w, WARN),
+                    None => note(ui, verdict_words(a), LEGEND),
+                }
+            },
+        );
+        section(
+            ui,
+            "checks",
+            "what the adapter was asked at connect",
+            |ui| {
+                for check in &a.checks {
+                    let ok = check.result != CheckResult::Fail;
+                    status(ui, ok, &format!("{}: {}", check.name, check.detail));
+                }
+                for n in &c.notes {
+                    hint(ui, n);
+                }
+            },
+        );
+        if let Some(p) = &self.supported_problem {
+            card(
+                ui,
+                Some(FAULT),
+                |ui| {
+                    Line::new().legend("supported data").show(ui);
+                },
+                |ui| Self::problem(ui, p, true),
+            );
+        }
+    }
+
+    fn code_list(ui: &mut Ui, groups: &Result<Vec<EcuDtcs>, Problem>, details: bool) {
+        match groups {
+            Err(p) => Self::problem(ui, p, details),
+            Ok(groups) => {
+                let total: usize = groups.iter().map(|g| g.codes.len()).sum();
+                if total == 0 {
+                    status(ui, true, "no codes");
+                    return;
+                }
+                let many = groups.iter().filter(|g| !g.codes.is_empty()).count() > 1;
+                for g in groups.iter().filter(|g| !g.codes.is_empty()) {
+                    if many {
+                        Line::new().legend(&ecu_name(&g.ecu)).show(ui);
+                    }
+                    for code in &g.codes {
+                        let m = dtc_meaning(*code);
+                        Line::new()
+                            .measured(code.to_string())
+                            .size(13.0)
+                            .gap(10.0)
+                            .note(m.summary())
+                            .size(11.0)
+                            .wrapped(ui);
+                    }
+                }
+            }
+        }
+    }
+
+    fn codes_view(&mut self, ui: &mut Ui) {
+        if self.connected().is_none() {
+            self.not_connected(ui, "read trouble codes");
+            return;
+        }
+        ui.horizontal_wrapped(|ui| {
+            if ui
+                .add(
+                    Key::new("read again")
+                        .solid(READOUT)
+                        .min_width(120.0)
+                        .enabled(!self.codes_busy),
+                )
+                .clicked()
+            {
+                self.read_codes();
+            }
+            ui.add(
+                Key::new("clear codes")
+                    .outline(FAULT)
+                    .min_width(120.0)
+                    .enabled(false),
+            )
+            .on_disabled_hover_text("Clearing is a write to the car. Writes come later.");
+        });
+        hint(
+            ui,
+            "Clearing codes is a write to the car: writes come later.",
+        );
+        if self.codes_busy {
+            status(ui, true, "reading codes");
+        }
+        let Some(codes) = self.codes.clone() else {
+            return;
+        };
+        let details = self.details;
+        section(ui, "stored", "mode 03, confirmed faults", |ui| {
+            Self::code_list(ui, &codes.stored, details)
+        });
+        section(ui, "pending", "mode 07, seen once, not confirmed", |ui| {
+            Self::code_list(ui, &codes.pending, details)
+        });
+        section(ui, "permanent", "mode 0A, cleared only by the car", |ui| {
+            Self::code_list(ui, &codes.permanent, details)
+        });
+        hint(
+            ui,
+            "The meaning shown comes from the code's own structure: system, standard or maker range, and group. Text for each single code is not shipped, as no source we may copy holds it.",
+        );
+    }
+
+    fn live_view(&mut self, ui: &mut Ui) {
+        let Some(c) = self.connected() else {
+            self.not_connected(ui, "read live data");
+            return;
+        };
+        let supported: Vec<u8> = c
+            .supported
+            .iter()
+            .copied()
+            .filter(|p| live_pid(*p))
+            .collect();
+        section(ui, "values", "pick what to read", |ui| {
+            if supported.is_empty() {
+                match &self.supported_problem {
+                    Some(p) => Self::problem(ui, p, self.details),
+                    None => note(
+                        ui,
+                        "The car reported no values this build can decode.",
+                        LEGEND,
+                    ),
+                }
+            }
+            ui.horizontal_wrapped(|ui| {
+                for pid in &supported {
+                    let info = pid_info(*pid).expect("filtered");
+                    let on = self.live.picked.contains(pid);
+                    let label = format!("{pid:02X} {}", info.name);
+                    let r = toggle(ui, &label.to_lowercase(), on);
+                    let name = label.clone();
+                    r.widget_info(move || {
+                        egui::WidgetInfo::selected(egui::Role::CheckBox, true, on, &name)
+                    });
+                    if r.clicked() {
+                        if on {
+                            self.live.picked.remove(pid);
+                        } else {
+                            self.live.picked.insert(*pid);
+                        }
+                        if self.live.running {
+                            self.start_live();
+                        }
+                    }
+                }
+            });
+            ui.add_space(4.0);
+            ui.horizontal_wrapped(|ui| {
+                if self.live.running {
+                    if ui
+                        .add(Key::new("stop").outline(FAULT).min_width(120.0))
+                        .clicked()
+                    {
+                        self.stop_live();
+                    }
+                } else if ui
+                    .add(
+                        Key::new("start")
+                            .solid(READOUT)
+                            .min_width(120.0)
+                            .enabled(!self.live.picked.is_empty()),
+                    )
+                    .clicked()
+                {
+                    self.start_live();
+                }
+            });
+        });
+        let picked: Vec<u8> = self.live.picked.iter().copied().collect();
+        for pid in picked {
+            let Some(info) = pid_info(pid) else { continue };
+            let latest = self.live.latest.get(&pid).cloned();
+            let history = self.live.history.get(&pid).cloned().unwrap_or_default();
+            let rail = match &latest {
+                Some(Ok(_)) => Some(TRACE),
+                Some(Err(_)) => Some(FAULT),
+                None => None,
+            };
+            card(
+                ui,
+                rail,
+                |ui| {
+                    Line::new()
+                        .legend(&format!("{pid:02X} {}", info.name))
+                        .elided(ui);
+                },
+                |ui| {
+                    match &latest {
+                        Some(Ok(r)) => {
+                            Line::new()
+                                .measured(shown_value(r.value))
+                                .size(20.0)
+                                .gap(6.0)
+                                .note(r.unit)
+                                .size(11.0)
+                                .show(ui);
+                        }
+                        Some(Err(p)) => Self::problem(ui, p, self.details),
+                        None => {
+                            Line::new().note("press start to read").size(11.0).show(ui);
+                        }
+                    }
+                    if history.len() > 1 {
+                        let lo = history.iter().copied().fold(f32::INFINITY, f32::min);
+                        let hi = history.iter().copied().fold(f32::NEG_INFINITY, f32::max);
+                        let pad = ((hi - lo) * 0.1).max(1.0);
+                        ui.add(
+                            Trace::new(&history)
+                                .size(egui::vec2(ui.available_width(), 44.0))
+                                .range(lo - pad, hi + pad)
+                                .filled(true),
+                        );
+                    }
+                },
+            );
+        }
+    }
+
+    fn info_list(ui: &mut Ui, label: &str, list: &Result<Vec<EcuInfo>, Problem>, details: bool) {
+        match list {
+            Err(p) => {
+                Line::new().legend(label).show(ui);
+                Self::problem(ui, p, details);
+            }
+            Ok(list) if list.iter().all(|e| e.values.is_empty()) => {
+                reading(ui, label, "not reported");
+            }
+            Ok(list) => {
+                let many = list.len() > 1;
+                for e in list {
+                    for v in &e.values {
+                        let text = if many {
+                            format!("{v} ({})", ecu_name(&e.ecu))
+                        } else {
+                            v.clone()
+                        };
+                        Line::new()
+                            .legend(label)
+                            .column(ui, LABEL_W + 8.0)
+                            .measured(text)
+                            .size(11.0)
+                            .wrapped(ui);
+                    }
+                }
+            }
+        }
+    }
+
+    fn vehicle_view(&mut self, ui: &mut Ui) {
+        if self.connected().is_none() {
+            self.not_connected(ui, "read the vehicle information");
+            return;
+        }
+        if ui
+            .add(
+                Key::new("read vehicle")
+                    .solid(READOUT)
+                    .min_width(120.0)
+                    .enabled(!self.vehicle_busy),
+            )
+            .clicked()
+        {
+            self.read_vehicle();
+        }
+        if self.vehicle_busy {
+            status(ui, true, "reading vehicle information");
+        }
+        let Some(v) = self.vehicle.clone() else {
+            return;
+        };
+        let details = self.details;
+        section(ui, "identity", "mode 09 PID 02", |ui| match &v.vin {
+            Ok(vin) => {
+                Line::new()
+                    .legend("vin")
+                    .column(ui, LABEL_W + 8.0)
+                    .measured(vin.clone())
+                    .size(14.0)
+                    .wrapped(ui);
+                match wmi::lookup(vin) {
+                    Some(w) => {
+                        reading(ui, "maker", w.maker);
+                        reading(ui, "country", w.country);
+                    }
+                    None => hint(
+                        ui,
+                        &format!(
+                            "Maker unknown: {} is not in the {} entry sample of the NHTSA vPIC table shipped so far.",
+                            vin.get(..3).unwrap_or(vin),
+                            wmi::table_size()
+                        ),
+                    ),
+                }
+            }
+            Err(p) => Self::problem(ui, p, details),
+        });
+        section(ui, "calibration", "mode 09 PIDs 04 and 06", |ui| {
+            Self::info_list(ui, "calibration id", &v.calibration_ids, details);
+            Self::info_list(ui, "cvn", &v.cvns, details);
+        });
+    }
+
+    fn settings_view(&mut self, ui: &mut Ui) {
+        section(ui, "timing", "how long to wait for the adapter", |ui| {
+            row_help(
+                ui,
+                "answer timeout",
+                "How long to wait for each answer. Slow K-line cars and clones need more. A clone found at connect gets twice this.",
+                |ui| {
+                    choice(
+                        ui,
+                        "answer timeout",
+                        &mut self.timing.answer_ms,
+                        ANSWER_MS.iter().map(|m| (*m, format!("{m} ms"))),
+                    );
+                },
+            );
+            row_help(
+                ui,
+                "search timeout",
+                "How long the adapter may search for the car's protocol on connect.",
+                |ui| {
+                    choice(
+                        ui,
+                        "search timeout",
+                        &mut self.timing.search_ms,
+                        SEARCH_MS.iter().map(|m| (*m, format!("{m} ms"))),
+                    );
+                },
+            );
+            let before = self.timing.live_ms;
+            row_help(
+                ui,
+                "live pause",
+                "The pause between rounds of live data. Every value is read once per round.",
+                |ui| {
+                    choice(
+                        ui,
+                        "live pause",
+                        &mut self.timing.live_ms,
+                        LIVE_MS.iter().map(|m| (*m, format!("{m} ms"))),
+                    );
+                },
+            );
+            if before != self.timing.live_ms {
+                self.worker
+                    .send(Command::SetLiveInterval(self.timing.live_ms));
+            }
+            row_help(
+                ui,
+                "LE scan",
+                "How long to look for a Bluetooth LE adapter.",
+                |ui| {
+                    choice(
+                        ui,
+                        "LE scan",
+                        &mut self.timing.ble_scan_s,
+                        BLE_SCAN_S.iter().map(|s| (*s, format!("{s} s"))),
+                    );
+                },
+            );
+            hint(ui, "Timeouts apply from the next connect.");
+        });
+        section(ui, "messages", "", |ui| {
+            switch(
+                ui,
+                "details",
+                &mut self.details,
+                "show the adapter's own words",
+                "Errors show the command and the raw answer under the plain message.",
+            );
+        });
+        section(ui, "writes", "clearing codes and tests", |ui| {
+            status(ui, true, "off: this build never writes to the car");
+            hint(
+                ui,
+                "Clearing codes and bi directional tests come in a later version, off by default and confirmed per control unit.",
+            );
+        });
+        section(ui, "data", "what this build ships", |ui| {
+            hint(
+                ui,
+                "Generic OBD-II only: service 01 formulas, the code structure, and a small sample of the NHTSA vPIC maker table. No maker data.",
+            );
+        });
+    }
+}
