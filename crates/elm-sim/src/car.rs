@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use obd::{Dtc, bitmap_from_supported};
+use obd::{Dtc, bitmap_from_supported, encode_calibration_ids, encode_cvns};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Bus {
@@ -31,12 +31,19 @@ pub struct Car {
     pub values: BTreeMap<u8, Vec<u8>>,
     pub stored: Vec<Dtc>,
     pub pending: Vec<Dtc>,
+    pub permanent: Vec<Dtc>,
     pub vin: String,
+    pub calibration_ids: Vec<String>,
+    pub cvns: Vec<[u8; 4]>,
     pub allow_clear: bool,
     pub clears: usize,
+    pub moving: bool,
+    pub ticks: u32,
 }
 
 pub const SIM_VIN: &str = "1D4GP00R55B123456";
+pub const SIM_CALIBRATION_IDS: &[&str] = &["SIMCAL0001", "SIMCAL0002"];
+pub const SIM_CVNS: &[[u8; 4]] = &[[0x12, 0x34, 0xAB, 0xCD], [0x0F, 0x1E, 0x2D, 0x3C]];
 
 impl Default for Car {
     fn default() -> Self {
@@ -57,9 +64,14 @@ impl Default for Car {
             values,
             stored: vec![Dtc(0x0133), Dtc(0x0420)],
             pending: vec![Dtc(0x0300)],
+            permanent: vec![Dtc(0x0420)],
             vin: SIM_VIN.to_string(),
+            calibration_ids: SIM_CALIBRATION_IDS.iter().map(|s| s.to_string()).collect(),
+            cvns: SIM_CVNS.to_vec(),
             allow_clear: false,
             clears: 0,
+            moving: false,
+            ticks: 0,
         }
     }
 }
@@ -99,7 +111,25 @@ impl Car {
         if pid == 0x01 {
             return Some(self.monitor_status());
         }
-        self.values.get(&pid).cloned()
+        let base = self.values.get(&pid).cloned()?;
+        Some(if self.moving {
+            self.moved(pid, base)
+        } else {
+            base
+        })
+    }
+
+    fn moved(&self, pid: u8, base: Vec<u8>) -> Vec<u8> {
+        let step = self.ticks % 16;
+        match (pid, base.as_slice()) {
+            (0x0C, [a, b]) => {
+                let raw = u16::from_be_bytes([*a, *b]).saturating_add(step as u16 * 160);
+                raw.to_be_bytes().to_vec()
+            }
+            (0x0D, [a]) => vec![a.saturating_add(step as u8 * 2)],
+            (0x04 | 0x11, [a]) => vec![a.saturating_add(step as u8 * 3)],
+            _ => base,
+        }
     }
 
     fn mode01(&self, pids: &[u8]) -> Option<Vec<Vec<u8>>> {
@@ -140,6 +170,20 @@ impl Car {
             .collect()
     }
 
+    fn info_messages(&self, pid: u8) -> Option<Vec<Vec<u8>>> {
+        let can = self.bus.is_can();
+        match pid {
+            0x00 => Some(vec![vec![0x49, 0x00, 0x54, 0x00, 0x00, 0x00]]),
+            0x02 => Some(self.vin_messages()),
+            0x04 => {
+                let ids: Vec<&str> = self.calibration_ids.iter().map(String::as_str).collect();
+                Some(encode_calibration_ids(&ids, can))
+            }
+            0x06 => Some(encode_cvns(&self.cvns, can)),
+            _ => None,
+        }
+    }
+
     fn vin_messages(&self) -> Vec<Vec<u8>> {
         let vin = self.vin.as_bytes();
         if self.bus.is_can() {
@@ -163,9 +207,13 @@ impl Car {
     pub fn answer(&mut self, request: &[u8]) -> Option<Vec<Vec<u8>>> {
         let (&service, rest) = request.split_first()?;
         match service {
-            0x01 => self.mode01(rest),
+            0x01 => {
+                self.ticks = self.ticks.wrapping_add(1);
+                self.mode01(rest)
+            }
             0x03 => Some(self.dtcs(0x03, &self.stored.clone())),
             0x07 => Some(self.dtcs(0x07, &self.pending.clone())),
+            0x0A => Some(self.dtcs(0x0A, &self.permanent.clone())),
             0x04 => {
                 if self.allow_clear {
                     self.stored.clear();
@@ -177,8 +225,7 @@ impl Car {
                 }
             }
             0x09 => match rest {
-                [0x00] => Some(vec![vec![0x49, 0x00, 0x40, 0x00, 0x00, 0x00]]),
-                [0x02] => Some(self.vin_messages()),
+                [pid] => self.info_messages(*pid),
                 _ => None,
             },
             _ if self.bus.is_can() => Some(vec![vec![NEGATIVE, service, SERVICE_NOT_SUPPORTED]]),

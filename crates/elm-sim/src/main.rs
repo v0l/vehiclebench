@@ -21,6 +21,11 @@ struct Args {
     bus: String,
     #[arg(long, help = "let mode 04 clear the codes")]
     allow_clear: bool,
+    #[arg(
+        long,
+        help = "make engine speed, speed, load and throttle change on every read"
+    )]
+    moving: bool,
 }
 
 fn main() -> std::process::ExitCode {
@@ -43,6 +48,7 @@ fn main() -> std::process::ExitCode {
     let car = Car {
         bus,
         allow_clear: args.allow_clear,
+        moving: args.moving,
         ..Car::default()
     };
     eprintln!(
