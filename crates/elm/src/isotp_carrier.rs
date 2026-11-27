@@ -315,6 +315,10 @@ impl<L: Link> Transport for ElmTransport<L> {
         Ok(None)
     }
 
+    fn target(&self) -> CanId {
+        self.config.tx_id
+    }
+
     fn describe(&self) -> String {
         format!(
             "ISO-TP {} to {} through the ELM327 on {}",

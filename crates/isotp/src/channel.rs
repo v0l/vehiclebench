@@ -18,6 +18,7 @@ pub trait Transport: Send {
     fn send(&mut self, payload: &[u8]) -> Result<(), TransportError>;
     fn send_functional(&mut self, payload: &[u8]) -> Result<(), TransportError>;
     fn recv(&mut self, timeout: Duration) -> Result<Option<Received>, TransportError>;
+    fn target(&self) -> CanId;
     fn describe(&self) -> String;
 }
 
@@ -30,6 +31,9 @@ impl<T: Transport + ?Sized> Transport for Box<T> {
     }
     fn recv(&mut self, timeout: Duration) -> Result<Option<Received>, TransportError> {
         (**self).recv(timeout)
+    }
+    fn target(&self) -> CanId {
+        (**self).target()
     }
     fn describe(&self) -> String {
         (**self).describe()
@@ -47,6 +51,7 @@ pub struct IsoTpConfig {
     pub n_bs: Duration,
     pub n_cr: Duration,
     pub max_wait_frames: u32,
+    pub listen_ids: Vec<CanId>,
 }
 
 pub const OBD_FUNCTIONAL_11: CanId = CanId::standard(0x7DF);
@@ -65,6 +70,7 @@ impl IsoTpConfig {
             n_bs: Duration::from_millis(1000),
             n_cr: Duration::from_millis(1000),
             max_wait_frames: 10,
+            listen_ids: Vec::new(),
         }
     }
 
@@ -93,6 +99,7 @@ impl IsoTpConfig {
             tx_id: self.rx_id,
             rx_id: self.tx_id,
             functional_id: None,
+            listen_ids: self.functional_id.into_iter().collect(),
             ..self.clone()
         }
     }
@@ -151,7 +158,7 @@ impl<B: CanBus> CanChannel<B> {
     }
 
     fn accepts(&self, id: CanId) -> bool {
-        if id == self.config.rx_id {
+        if id == self.config.rx_id || self.config.listen_ids.contains(&id) {
             return true;
         }
         self.functional_until
@@ -337,6 +344,10 @@ impl<B: CanBus> Transport for CanChannel<B> {
                 Fed::Ignored(reason) => self.ignored.push(format!("{frame}: {reason}")),
             }
         }
+    }
+
+    fn target(&self) -> CanId {
+        self.config.tx_id
     }
 
     fn describe(&self) -> String {
