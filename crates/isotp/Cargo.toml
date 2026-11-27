@@ -1,0 +1,15 @@
+[package]
+name = "isotp"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[features]
+default = []
+socketcan = ["dep:socketcan"]
+
+[dependencies]
+thiserror.workspace = true
+socketcan = { workspace = true, optional = true }

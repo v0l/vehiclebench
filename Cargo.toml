@@ -1,6 +1,13 @@
 [workspace]
 resolver = "3"
-members = ["crates/link", "crates/elm", "crates/obd", "crates/elm-sim", "crates/cli"]
+members = [
+    "crates/link",
+    "crates/elm",
+    "crates/obd",
+    "crates/elm-sim",
+    "crates/cli",
+    "crates/isotp",
+]
 
 [workspace.package]
 version = "0.1.0"
@@ -14,6 +21,11 @@ link = { path = "crates/link" }
 elm = { path = "crates/elm" }
 obd = { path = "crates/obd" }
 elm-sim = { path = "crates/elm-sim" }
+isotp = { path = "crates/isotp" }
+uds = { path = "crates/uds" }
+kwp = { path = "crates/kwp" }
+kline-sim = { path = "crates/kline-sim" }
+socketcan = { version = "3.6", default-features = false }
 thiserror = "2"
 uuid = "1"
 serialport = { version = "4", default-features = false }

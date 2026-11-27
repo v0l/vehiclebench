@@ -451,6 +451,21 @@ impl<L: Link> Elm<L> {
         Ok(self.protocol.as_ref().expect("just set"))
     }
 
+    pub fn select_protocol(&mut self, number: u8) -> Result<&Protocol, ElmError> {
+        self.expect_ok(&format!("ATSP{number:X}"))?;
+        let name = self
+            .command("ATDP")?
+            .first_line()
+            .map(|l| l.trim_start_matches("AUTO, ").to_string())
+            .unwrap_or_default();
+        self.protocol = Some(Protocol {
+            number,
+            name,
+            auto: false,
+        });
+        Ok(self.protocol.as_ref().expect("just set"))
+    }
+
     pub fn header_format(&self) -> HeaderFormat {
         self.protocol
             .as_ref()
