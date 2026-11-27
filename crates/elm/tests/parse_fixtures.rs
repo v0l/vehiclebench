@@ -208,6 +208,12 @@ fn missing_consecutive_frame_is_an_error_not_a_panic() {
     ];
     let err = parse_messages(&lines, HeaderFormat::Can11).unwrap_err();
     assert!(err.reason.contains("missing"), "{err}");
+    let lines: Vec<String> = ["014", "0: 49 02 01 31 44 34"]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+    let err = parse_messages(&lines, HeaderFormat::None).unwrap_err();
+    assert!(err.reason.contains("6 of 20"), "{err}");
 }
 
 #[test]

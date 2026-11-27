@@ -79,21 +79,28 @@ struct Formatted {
 }
 
 impl Formatted {
-    fn finish(self) -> Vec<u8> {
+    fn finish(self, line: &str) -> Result<Vec<u8>, FrameError> {
         let mut parts = self.parts;
         let mut out = Vec::new();
         let mut used = vec![false; parts.len()];
         let mut expect = 0u8;
         while out.len() < self.length {
             let Some(i) = (0..parts.len()).find(|&i| !used[i] && parts[i].0 == expect) else {
-                break;
+                return Err(bad(
+                    line,
+                    format!(
+                        "got {} of {} bytes, line {expect:X}: missing",
+                        out.len(),
+                        self.length
+                    ),
+                ));
             };
             used[i] = true;
             out.append(&mut parts[i].1);
             expect = (expect + 1) & 0x0F;
         }
         out.truncate(self.length);
-        out
+        Ok(out)
     }
 }
 
@@ -108,12 +115,14 @@ fn parse_unheaded(lines: &[String]) -> Result<Vec<Message>, FrameError> {
         });
         next_unknown += 1;
     };
+    let mut group_line = String::new();
     for line in lines {
         let c = compact(line);
         if is_length_line(&c) {
             if let Some(f) = current.take() {
-                push(f.finish(), &mut out);
+                push(f.finish(&group_line)?, &mut out);
             }
+            group_line = line.clone();
             current = Some(Formatted {
                 length: usize::from_str_radix(&c, 16).map_err(|_| bad(line, "bad length"))?,
                 parts: Vec::new(),
@@ -130,12 +139,12 @@ fn parse_unheaded(lines: &[String]) -> Result<Vec<Message>, FrameError> {
             continue;
         }
         if let Some(f) = current.take() {
-            push(f.finish(), &mut out);
+            push(f.finish(&group_line)?, &mut out);
         }
         push(hex_bytes(line, &c)?, &mut out);
     }
     if let Some(f) = current.take() {
-        push(f.finish(), &mut out);
+        push(f.finish(&group_line)?, &mut out);
     }
     Ok(out)
 }

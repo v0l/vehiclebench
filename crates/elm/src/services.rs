@@ -1,0 +1,161 @@
+use link::Link;
+use obd::{
+    Dtc, Reading, SERVICE_CURRENT_DATA, SERVICE_PENDING_DTCS, SERVICE_STORED_DTCS,
+    SERVICE_VEHICLE_INFO, SUPPORT_PIDS, decode_dtcs, decode_pid, decode_vin, pid_data,
+    supported_from_bitmap,
+};
+
+use crate::frames::{EcuId, Message};
+use crate::identify::{Check, CheckResult};
+use crate::reply::Fault;
+use crate::session::{Elm, ElmError};
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EcuDtcs {
+    pub ecu: EcuId,
+    pub codes: Vec<Dtc>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DtcReport {
+    pub stored: Vec<EcuDtcs>,
+    pub pending: Vec<EcuDtcs>,
+}
+
+fn group(messages: Vec<Message>) -> Vec<(EcuId, Vec<Vec<u8>>)> {
+    let mut out: Vec<(EcuId, Vec<Vec<u8>>)> = Vec::new();
+    for m in messages {
+        match out.iter_mut().find(|(e, _)| *e == m.ecu) {
+            Some((_, list)) => list.push(m.payload),
+            None => out.push((m.ecu, vec![m.payload])),
+        }
+    }
+    out
+}
+
+fn decode_err(command: &str, source: obd::DecodeError) -> ElmError {
+    ElmError::Decode {
+        command: command.to_string(),
+        source,
+    }
+}
+
+fn hex_command(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02X}")).collect()
+}
+
+impl<L: Link> Elm<L> {
+    fn request_or_empty(&mut self, bytes: &[u8]) -> Result<Vec<Message>, ElmError> {
+        match self.request(bytes) {
+            Err(ElmError::Adapter {
+                fault: Fault::NoData,
+                ..
+            }) => Ok(Vec::new()),
+            other => other,
+        }
+    }
+
+    pub fn supported_pids(&mut self) -> Result<Vec<u8>, ElmError> {
+        let mut supported = Vec::new();
+        for base in SUPPORT_PIDS {
+            if base != 0 && !supported.contains(&base) {
+                break;
+            }
+            let req = [SERVICE_CURRENT_DATA, base];
+            let messages = self.request_or_empty(&req)?;
+            if messages.is_empty() && base == 0 {
+                return Err(ElmError::Adapter {
+                    command: hex_command(&req),
+                    fault: Fault::NoData,
+                });
+            }
+            for m in messages {
+                let data = pid_data(SERVICE_CURRENT_DATA, base, &m.payload)
+                    .map_err(|e| decode_err(&hex_command(&req), e))?;
+                for pid in supported_from_bitmap(base, data) {
+                    if !supported.contains(&pid) {
+                        supported.push(pid);
+                    }
+                }
+            }
+        }
+        supported.sort_unstable();
+        Ok(supported)
+    }
+
+    pub fn read_pid(&mut self, pid: u8) -> Result<Reading, ElmError> {
+        let req = [SERVICE_CURRENT_DATA, pid];
+        let messages = self.request(&req)?;
+        let first = messages
+            .into_iter()
+            .next()
+            .ok_or_else(|| ElmError::Adapter {
+                command: hex_command(&req),
+                fault: Fault::NoData,
+            })?;
+        decode_pid(pid, &first.payload).map_err(|e| decode_err(&hex_command(&req), e))
+    }
+
+    fn dtcs(&mut self, service: u8) -> Result<Vec<EcuDtcs>, ElmError> {
+        let with_count = self.protocol().is_some_and(|p| p.is_can());
+        let messages = self.request_or_empty(&[service])?;
+        group(messages)
+            .into_iter()
+            .map(|(ecu, payloads)| {
+                let codes = decode_dtcs(service, &payloads, with_count)
+                    .map_err(|e| decode_err(&hex_command(&[service]), e))?;
+                Ok(EcuDtcs { ecu, codes })
+            })
+            .collect()
+    }
+
+    pub fn read_dtcs(&mut self) -> Result<DtcReport, ElmError> {
+        Ok(DtcReport {
+            stored: self.dtcs(SERVICE_STORED_DTCS)?,
+            pending: self.dtcs(SERVICE_PENDING_DTCS)?,
+        })
+    }
+
+    pub fn read_vin(&mut self) -> Result<String, ElmError> {
+        let req = [SERVICE_VEHICLE_INFO, 0x02];
+        let messages = self.request(&req)?;
+        let (_, payloads) =
+            group(messages)
+                .into_iter()
+                .next()
+                .ok_or_else(|| ElmError::Adapter {
+                    command: hex_command(&req),
+                    fault: Fault::NoData,
+                })?;
+        decode_vin(&payloads).map_err(|e| decode_err(&hex_command(&req), e))
+    }
+
+    pub fn check_multi_frame(&mut self) -> Check {
+        let check = match self.read_vin() {
+            Ok(vin) => Check {
+                name: "multi-frame read",
+                result: CheckResult::Pass,
+                detail: format!("0902 returned a full VIN ({} characters)", vin.len()),
+            },
+            Err(ElmError::Frame { source, .. }) => Check {
+                name: "multi-frame read",
+                result: CheckResult::Fail,
+                detail: format!("0902 came back incomplete ({})", source.reason),
+            },
+            Err(ElmError::Decode { source, .. }) => Check {
+                name: "multi-frame read",
+                result: CheckResult::Fail,
+                detail: format!("0902 came back incomplete ({source})"),
+            },
+            Err(e) => Check {
+                name: "multi-frame read",
+                result: CheckResult::Info,
+                detail: format!("could not test: {e}"),
+            },
+        };
+        if let Some(report) = self.adapter_mut() {
+            report.checks.push(check.clone());
+        }
+        check
+    }
+}
