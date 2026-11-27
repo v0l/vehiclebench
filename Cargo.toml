@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/link", "crates/elm", "crates/obd"]
+members = ["crates/link", "crates/elm", "crates/obd", "crates/elm-sim"]
 
 [workspace.package]
 version = "0.1.0"

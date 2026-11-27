@@ -1,0 +1,118 @@
+use std::time::Duration;
+
+use elm_sim::{Bus, Car, Profile, spawn};
+use link::{Link, LinkError};
+
+fn ask(link: &mut impl Link, cmd: &str) -> String {
+    link.send(format!("{cmd}\r").as_bytes()).unwrap();
+    String::from_utf8(link.read_until(b'>').unwrap()).unwrap()
+}
+
+#[test]
+fn reset_echoes_and_prints_banner() {
+    let (mut l, _sim) = spawn(Profile::genuine(), Car::default());
+    let r = ask(&mut l, "ATZ");
+    assert!(r.starts_with("ATZ"), "{r:?}");
+    assert!(r.contains("ELM327 v2.1"), "{r:?}");
+}
+
+#[test]
+fn echo_off_then_search_then_data() {
+    let (mut l, _sim) = spawn(Profile::genuine(), Car::default());
+    ask(&mut l, "ATZ");
+    assert_eq!(ask(&mut l, "ATE0"), "ATE0\r\nOK\r\n\r\n");
+    assert_eq!(ask(&mut l, "ATL0"), "OK\r\r");
+    ask(&mut l, "ATS0");
+    assert_eq!(ask(&mut l, "ATSP0"), "OK\r\r");
+    assert_eq!(ask(&mut l, "010C"), "SEARCHING...\r410C1AF8\r\r");
+    assert_eq!(ask(&mut l, "010C"), "410C1AF8\r\r");
+    assert_eq!(ask(&mut l, "ATDPN"), "A6\r\r");
+}
+
+#[test]
+fn headers_and_multi_frame_vin() {
+    let (mut l, _sim) = spawn(Profile::genuine(), Car::default());
+    ask(&mut l, "ATE0");
+    ask(&mut l, "ATL0");
+    let r = ask(&mut l, "0902");
+    assert_eq!(
+        r,
+        "SEARCHING...\r014\r0: 49 02 01 31 44 34\r1: 47 50 30 30 52 35 35\r2: 42 31 32 33 34 35 36\r\r"
+    );
+    ask(&mut l, "ATH1");
+    let r = ask(&mut l, "0902");
+    assert!(
+        r.starts_with("7E8 10 14 49 02 01 31 44 34\r7E8 21 "),
+        "{r:?}"
+    );
+}
+
+#[test]
+fn clear_is_refused_unless_allowed() {
+    let (mut l, sim) = spawn(Profile::genuine(), Car::default());
+    ask(&mut l, "ATE0");
+    ask(&mut l, "ATL0");
+    assert!(ask(&mut l, "04").contains("7F 04 22"));
+    assert_eq!(sim.car.lock().unwrap().stored.len(), 2);
+    sim.car.lock().unwrap().allow_clear = true;
+    assert!(ask(&mut l, "04").contains("44"));
+    assert!(sim.car.lock().unwrap().stored.is_empty());
+}
+
+#[test]
+fn clone_drops_consecutive_frames_and_lacks_v21_commands() {
+    let (mut l, _sim) = spawn(Profile::clone_v21(), Car::default());
+    ask(&mut l, "ATE0");
+    ask(&mut l, "ATL0");
+    assert!(ask(&mut l, "ATZ").contains("ELM327 v2.1"));
+    ask(&mut l, "ATE0");
+    ask(&mut l, "ATL0");
+    assert_eq!(ask(&mut l, "ATCTM1"), "?\r\r");
+    assert_eq!(ask(&mut l, "AT@1"), "?\r\r");
+    let r = ask(&mut l, "0902");
+    assert_eq!(r, "SEARCHING...\r014\r0: 49 02 01 31 44 34\r\r");
+}
+
+#[test]
+fn iso9141_car_legacy_lines() {
+    let car = Car {
+        bus: Bus::Iso9141,
+        ..Car::default()
+    };
+    let (mut l, _sim) = spawn(Profile::genuine(), car);
+    ask(&mut l, "ATE0");
+    ask(&mut l, "ATL0");
+    ask(&mut l, "ATSP3");
+    let r = ask(&mut l, "0902");
+    assert!(
+        r.starts_with("BUS INIT: ...OK\r49 02 01 00 00 00 31\r"),
+        "{r:?}"
+    );
+    assert!(ask(&mut l, "03").contains("43 01 33 04 20 00 00"));
+}
+
+#[test]
+fn slow_profile_delays_and_a_new_byte_stops_it() {
+    let (mut l, _sim) = spawn(Profile::slow(), Car::default());
+    ask(&mut l, "ATE0");
+    ask(&mut l, "ATL0");
+    l.set_timeout(Duration::from_millis(100));
+    l.send(b"010C\r").unwrap();
+    assert!(matches!(l.read_until(b'>'), Err(LinkError::Timeout { .. })));
+    l.send(b"\r").unwrap();
+    l.set_timeout(Duration::from_secs(2));
+    let r = String::from_utf8(l.read_until(b'>').unwrap()).unwrap();
+    assert!(r.contains("STOPPED"), "{r:?}");
+}
+
+#[test]
+fn no_car_is_unable_to_connect() {
+    let car = Car {
+        bus: Bus::Absent,
+        ..Car::default()
+    };
+    let (mut l, _sim) = spawn(Profile::genuine(), car);
+    ask(&mut l, "ATE0");
+    ask(&mut l, "ATL0");
+    assert_eq!(ask(&mut l, "0100"), "SEARCHING...\rUNABLE TO CONNECT\r\r");
+}
