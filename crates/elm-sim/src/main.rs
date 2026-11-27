@@ -27,6 +27,11 @@ struct Args {
         help = "play back a recorded session (a tests/fixtures/*.log file) instead of the scripted car"
     )]
     replay: Option<std::path::PathBuf>,
+    #[arg(
+        long,
+        help = "make engine speed, speed, load and throttle change on every read"
+    )]
+    moving: bool,
 }
 
 fn main() -> std::process::ExitCode {
@@ -78,6 +83,7 @@ fn main() -> std::process::ExitCode {
     let mut car = Car {
         bus,
         allow_clear: args.allow_clear,
+        moving: args.moving,
         ..Car::default()
     };
     if let Some(uds) = car.uds.as_mut() {

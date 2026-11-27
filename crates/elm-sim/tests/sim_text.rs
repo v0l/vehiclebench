@@ -116,3 +116,34 @@ fn no_car_is_unable_to_connect() {
     ask(&mut l, "ATL0");
     assert_eq!(ask(&mut l, "0100"), "SEARCHING...\rUNABLE TO CONNECT\r\r");
 }
+
+#[test]
+fn permanent_codes_and_calibration_info() {
+    let (mut l, _sim) = spawn(Profile::genuine(), Car::default());
+    ask(&mut l, "ATE0");
+    ask(&mut l, "ATL0");
+    assert!(ask(&mut l, "0A").contains("4A 01 04 20"));
+    assert!(ask(&mut l, "0900").contains("49 00 54 00 00 00"));
+    let r = ask(&mut l, "0904");
+    assert!(r.contains("49 04 02 53 49"), "{r:?}");
+    let r = ask(&mut l, "0906");
+    assert!(
+        r.contains("0: 49 06 02 12 34 AB\r1: CD 0F 1E 2D 3C"),
+        "{r:?}"
+    );
+}
+
+#[test]
+fn moving_car_changes_engine_speed_between_reads() {
+    let car = Car {
+        moving: true,
+        ..Car::default()
+    };
+    let (mut l, _sim) = spawn(Profile::genuine(), car);
+    ask(&mut l, "ATE0");
+    ask(&mut l, "ATL0");
+    let first = ask(&mut l, "010C");
+    let second = ask(&mut l, "010C");
+    assert_ne!(first, second);
+    assert_eq!(ask(&mut l, "0105"), "41 05 82\r\r");
+}

@@ -12,5 +12,5 @@ pub use identify::{
 };
 pub use isotp_carrier::{ElmTransport, SetupError};
 pub use reply::{Fault, Notice, Reply, parse_reply};
-pub use services::{DtcReport, EcuDtcs};
+pub use services::{DtcReport, EcuDtcs, EcuInfo};
 pub use session::{Elm, ElmError, Exchange, Protocol, Timeouts};

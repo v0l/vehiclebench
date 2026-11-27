@@ -1,7 +1,7 @@
 use std::time::{Duration, Instant};
 
 use elm::{CheckResult, Chip, EcuId, Elm, ElmError, Fault, Timeouts, Verdict};
-use elm_sim::{Bus, Car, Profile, SIM_VIN, spawn};
+use elm_sim::{Bus, Car, Profile, SIM_CALIBRATION_IDS, SIM_VIN, spawn};
 use link::{Link, pipe_links};
 use obd::Dtc;
 
@@ -58,6 +58,29 @@ fn genuine_adapter_has_no_clone_signs() {
     elm.detect_protocol().unwrap();
     assert_eq!(elm.check_multi_frame().result, CheckResult::Pass);
     assert!(!elm.adapter().unwrap().is_suspect());
+}
+
+#[test]
+fn permanent_codes_calibration_ids_and_cvns_on_can_and_kline() {
+    for bus in [Bus::Can11, Bus::Iso9141] {
+        let car = Car {
+            bus,
+            ..Car::default()
+        };
+        let (mut elm, _sim) = session(Profile::genuine(), car);
+        elm.initialize().unwrap();
+        elm.detect_protocol().unwrap();
+        let permanent = elm.read_permanent_dtcs().unwrap();
+        assert_eq!(
+            permanent[0].codes,
+            vec![Dtc::parse("P0420").unwrap()],
+            "{bus:?}"
+        );
+        let cal = elm.read_calibration_ids().unwrap();
+        assert_eq!(cal[0].values, SIM_CALIBRATION_IDS, "{bus:?}");
+        let cvn = elm.read_cvns().unwrap();
+        assert_eq!(cvn[0].values, vec!["1234ABCD", "0F1E2D3C"], "{bus:?}");
+    }
 }
 
 #[test]

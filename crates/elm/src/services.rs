@@ -1,7 +1,8 @@
 use link::Link;
 use obd::{
-    Dtc, Reading, SERVICE_CURRENT_DATA, SERVICE_PENDING_DTCS, SERVICE_STORED_DTCS,
-    SERVICE_VEHICLE_INFO, SUPPORT_PIDS, decode_dtcs, decode_pid, decode_vin, pid_data,
+    Dtc, PID_CALIBRATION_ID, PID_CVN, Reading, SERVICE_CURRENT_DATA, SERVICE_PENDING_DTCS,
+    SERVICE_PERMANENT_DTCS, SERVICE_STORED_DTCS, SERVICE_VEHICLE_INFO, SUPPORT_PIDS,
+    decode_calibration_ids, decode_cvns, decode_dtcs, decode_pid, decode_vin, pid_data,
     supported_from_bitmap,
 };
 
@@ -22,7 +23,15 @@ pub struct DtcReport {
     pub pending: Vec<EcuDtcs>,
 }
 
-fn group(messages: Vec<Message>) -> Vec<(EcuId, Vec<Vec<u8>>)> {
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EcuInfo {
+    pub ecu: EcuId,
+    pub values: Vec<String>,
+}
+
+type Grouped = Vec<(EcuId, Vec<Vec<u8>>)>;
+
+fn group(messages: Vec<Message>) -> Grouped {
     let mut out: Vec<(EcuId, Vec<Vec<u8>>)> = Vec::new();
     for m in messages {
         match out.iter_mut().find(|(e, _)| *e == m.ecu) {
@@ -114,6 +123,40 @@ impl<L: Link> Elm<L> {
             stored: self.dtcs(SERVICE_STORED_DTCS)?,
             pending: self.dtcs(SERVICE_PENDING_DTCS)?,
         })
+    }
+
+    pub fn read_permanent_dtcs(&mut self) -> Result<Vec<EcuDtcs>, ElmError> {
+        self.dtcs(SERVICE_PERMANENT_DTCS)
+    }
+
+    fn vehicle_info(&mut self, pid: u8) -> Result<Grouped, ElmError> {
+        Ok(group(self.request_or_empty(&[SERVICE_VEHICLE_INFO, pid])?))
+    }
+
+    pub fn read_calibration_ids(&mut self) -> Result<Vec<EcuInfo>, ElmError> {
+        let with_count = self.protocol().is_some_and(|p| p.is_can());
+        let command = hex_command(&[SERVICE_VEHICLE_INFO, PID_CALIBRATION_ID]);
+        self.vehicle_info(PID_CALIBRATION_ID)?
+            .into_iter()
+            .map(|(ecu, payloads)| {
+                let values = decode_calibration_ids(&payloads, with_count)
+                    .map_err(|e| decode_err(&command, e))?;
+                Ok(EcuInfo { ecu, values })
+            })
+            .collect()
+    }
+
+    pub fn read_cvns(&mut self) -> Result<Vec<EcuInfo>, ElmError> {
+        let with_count = self.protocol().is_some_and(|p| p.is_can());
+        let command = hex_command(&[SERVICE_VEHICLE_INFO, PID_CVN]);
+        self.vehicle_info(PID_CVN)?
+            .into_iter()
+            .map(|(ecu, payloads)| {
+                let values =
+                    decode_cvns(&payloads, with_count).map_err(|e| decode_err(&command, e))?;
+                Ok(EcuInfo { ecu, values })
+            })
+            .collect()
     }
 
     pub fn read_vin(&mut self) -> Result<String, ElmError> {
