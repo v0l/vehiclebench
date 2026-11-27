@@ -55,7 +55,7 @@ fn bad(line: &str, reason: impl Into<String>) -> FrameError {
 }
 
 fn hex_bytes(line: &str, hex: &str) -> Result<Vec<u8>, FrameError> {
-    if !hex.is_ascii() || hex.len() % 2 != 0 {
+    if !hex.is_ascii() || !hex.len().is_multiple_of(2) {
         return Err(bad(line, "not an even run of hex digits"));
     }
     (0..hex.len())
