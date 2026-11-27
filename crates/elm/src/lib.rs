@@ -10,5 +10,5 @@ pub use identify::{
     check_version, parse_elm_version, version_number,
 };
 pub use reply::{Fault, Notice, Reply, parse_reply};
-pub use services::{DtcReport, EcuDtcs};
+pub use services::{DtcReport, EcuDtcs, EcuInfo};
 pub use session::{Elm, ElmError, Exchange, Protocol, Timeouts};
