@@ -8,10 +8,11 @@ use link::{Link, LinkError, PipeLink, pipe_links};
 use crate::car::Car;
 use crate::engine::Engine;
 use crate::profile::Profile;
+use crate::replay::{Replay, serve_replay};
 
 pub type SharedCar = Arc<Mutex<Car>>;
 
-const IDLE_POLL: Duration = Duration::from_secs(3600);
+pub(crate) const IDLE_POLL: Duration = Duration::from_secs(3600);
 
 pub fn serve<L: Link>(mut link: L, profile: Profile, car: SharedCar) {
     let mut engine = Engine::new(profile);
@@ -95,6 +96,15 @@ pub fn spawn(profile: Profile, car: Car) -> (PipeLink, SimHandle) {
             thread: Some(thread),
         },
     )
+}
+
+pub fn spawn_replay(replay: Replay) -> (PipeLink, JoinHandle<Replay>) {
+    let (host, device) = pipe_links(&format!("replay of {}", replay.name));
+    let thread = thread::Builder::new()
+        .name("elm-replay".into())
+        .spawn(move || serve_replay(device, replay))
+        .expect("spawn replay thread");
+    (host, thread)
 }
 
 pub fn serve_tcp(

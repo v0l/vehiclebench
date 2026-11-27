@@ -1,5 +1,6 @@
 mod ble_layout;
 mod pipe;
+mod record;
 mod serial;
 mod stream;
 mod tcp;
@@ -12,6 +13,7 @@ pub use ble_layout::{
     uuid16,
 };
 pub use pipe::{PipeEnd, PipeLink, pipe, pipe_links};
+pub use record::{Recording, RecordingLink};
 pub use serial::{DEFAULT_BAUD, SerialByteStream, SerialLink, open_serial, serial_from_port};
 pub use stream::{ByteStream, DEFAULT_TIMEOUT, Link, LinkError, Received, StreamLink};
 pub use tcp::{

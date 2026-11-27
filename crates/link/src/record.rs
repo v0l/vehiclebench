@@ -1,0 +1,91 @@
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use crate::stream::{Link, LinkError};
+
+pub type Recording = Arc<Mutex<Vec<String>>>;
+
+pub struct RecordingLink<L: Link> {
+    inner: L,
+    lines: Recording,
+}
+
+fn printable_lines(bytes: &[u8]) -> Vec<String> {
+    String::from_utf8_lossy(bytes)
+        .split(['\r', '\n'])
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .map(str::to_string)
+        .collect()
+}
+
+impl<L: Link> RecordingLink<L> {
+    pub fn new(inner: L) -> (Self, Recording) {
+        let lines = Recording::default();
+        (
+            RecordingLink {
+                inner,
+                lines: lines.clone(),
+            },
+            lines,
+        )
+    }
+
+    fn push(&self, line: String) {
+        self.lines
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(line);
+    }
+}
+
+impl<L: Link> Link for RecordingLink<L> {
+    fn send(&mut self, bytes: &[u8]) -> Result<(), LinkError> {
+        for l in printable_lines(bytes) {
+            self.push(format!("> {l}"));
+        }
+        if printable_lines(bytes).is_empty() {
+            self.push(">".into());
+        }
+        self.inner.send(bytes)
+    }
+
+    fn read_until(&mut self, delimiter: u8) -> Result<Vec<u8>, LinkError> {
+        let r = self.inner.read_until(delimiter);
+        match &r {
+            Ok(bytes) => {
+                for l in printable_lines(bytes) {
+                    self.push(format!("< {l}"));
+                }
+            }
+            Err(LinkError::Timeout { partial, .. }) => {
+                for l in printable_lines(partial) {
+                    self.push(format!("< {l}"));
+                }
+                self.push("# no prompt".into());
+            }
+            Err(_) => {}
+        }
+        r
+    }
+
+    fn set_timeout(&mut self, timeout: Duration) {
+        self.inner.set_timeout(timeout)
+    }
+
+    fn timeout(&self) -> Duration {
+        self.inner.timeout()
+    }
+
+    fn discard_input(&mut self) -> Result<Vec<u8>, LinkError> {
+        self.inner.discard_input()
+    }
+
+    fn close(&mut self) -> Result<(), LinkError> {
+        self.inner.close()
+    }
+
+    fn describe(&self) -> String {
+        self.inner.describe()
+    }
+}

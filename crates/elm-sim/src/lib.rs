@@ -2,6 +2,7 @@ mod can_ecu;
 mod car;
 mod engine;
 mod profile;
+mod replay;
 mod server;
 mod uds_ecu;
 
@@ -9,7 +10,8 @@ pub use can_ecu::{CanEcuHandle, ecu_config, serve_can};
 pub use car::{Bus, Car, SIM_VIN};
 pub use engine::{Chunk, Engine};
 pub use profile::{PROFILE_NAMES, Profile, StnInfo};
-pub use server::{SharedCar, SimHandle, serve, serve_listener, serve_tcp, spawn};
+pub use replay::{Replay, ReplayEntry, serve_replay};
+pub use server::{SharedCar, SimHandle, serve, serve_listener, serve_tcp, spawn, spawn_replay};
 pub use uds_ecu::{SIM_ECU_SERIAL, SIM_SPARE_PART, SIM_SUPPLIER_SW_VERSION, SimDtc, UdsEcu};
 
 pub fn bus_by_name(name: &str) -> Option<Bus> {
