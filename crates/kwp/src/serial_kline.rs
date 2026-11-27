@@ -24,11 +24,20 @@ impl SerialKLine {
             .timeout(Duration::from_millis(10))
             .open()
             .map_err(|e| KwpError::Line(format!("could not open {path}: {e}")))?;
-        Ok(SerialKLine {
+        Ok(Self::from_port(port, path))
+    }
+
+    pub fn from_port(port: Box<dyn SerialPort>, path: &str) -> Self {
+        SerialKLine {
             port,
             path: path.to_string(),
             echoes: true,
-        })
+        }
+    }
+
+    pub fn with_echo(mut self, echoes: bool) -> Self {
+        self.echoes = echoes;
+        self
     }
 
     fn hold(&self, low: bool, time: Duration) -> Result<(), KwpError> {

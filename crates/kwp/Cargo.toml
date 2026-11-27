@@ -17,3 +17,4 @@ serialport = { workspace = true, optional = true }
 
 [dev-dependencies]
 kline-sim.workspace = true
+serialport.workspace = true
