@@ -29,7 +29,9 @@ pub struct EcuInfo {
     pub values: Vec<String>,
 }
 
-fn group(messages: Vec<Message>) -> Vec<(EcuId, Vec<Vec<u8>>)> {
+type Grouped = Vec<(EcuId, Vec<Vec<u8>>)>;
+
+fn group(messages: Vec<Message>) -> Grouped {
     let mut out: Vec<(EcuId, Vec<Vec<u8>>)> = Vec::new();
     for m in messages {
         match out.iter_mut().find(|(e, _)| *e == m.ecu) {
@@ -127,7 +129,7 @@ impl<L: Link> Elm<L> {
         self.dtcs(SERVICE_PERMANENT_DTCS)
     }
 
-    fn vehicle_info(&mut self, pid: u8) -> Result<Vec<(EcuId, Vec<Vec<u8>>)>, ElmError> {
+    fn vehicle_info(&mut self, pid: u8) -> Result<Grouped, ElmError> {
         Ok(group(self.request_or_empty(&[SERVICE_VEHICLE_INFO, pid])?))
     }
 

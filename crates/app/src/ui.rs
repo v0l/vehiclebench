@@ -96,6 +96,20 @@ fn shown_value(v: f64) -> String {
     s.trim_end_matches('0').trim_end_matches('.').to_string()
 }
 
+fn pick(ui: &mut Ui, id: &str, value: &mut u64, list: &[u64], unit: &str) {
+    let mut options = list.to_vec();
+    if !options.contains(value) {
+        options.push(*value);
+        options.sort_unstable();
+    }
+    choice(
+        ui,
+        id,
+        value,
+        options.into_iter().map(|m| (m, format!("{m} {unit}"))),
+    );
+}
+
 fn live_pid(pid: u8) -> bool {
     pid_info(pid).is_some()
 }
@@ -862,6 +876,22 @@ impl App {
             return;
         };
         let details = self.details;
+        let suspect = self.connected().is_some_and(|c| c.adapter.is_suspect());
+        let damaged = [
+            v.vin.as_ref().err(),
+            v.calibration_ids.as_ref().err(),
+            v.cvns.as_ref().err(),
+        ]
+        .into_iter()
+        .flatten()
+        .any(|p| p.summary.contains("damaged or incomplete"));
+        if suspect && damaged {
+            note(
+                ui,
+                "This adapter is probably a clone, and clones often cut long answers short. A genuine ELM327 or an STN adapter should read these.",
+                WARN,
+            );
+        }
         section(ui, "identity", "mode 09 PID 02", |ui| match &v.vin {
             Ok(vin) => {
                 Line::new()
@@ -888,7 +918,7 @@ impl App {
             Err(p) => Self::problem(ui, p, details),
         });
         section(ui, "calibration", "mode 09 PIDs 04 and 06", |ui| {
-            Self::info_list(ui, "calibration id", &v.calibration_ids, details);
+            Self::info_list(ui, "cal id", &v.calibration_ids, details);
             Self::info_list(ui, "cvn", &v.cvns, details);
         });
     }
@@ -900,11 +930,12 @@ impl App {
                 "answer timeout",
                 "How long to wait for each answer. Slow K-line cars and clones need more. A clone found at connect gets twice this.",
                 |ui| {
-                    choice(
+                    pick(
                         ui,
                         "answer timeout",
                         &mut self.timing.answer_ms,
-                        ANSWER_MS.iter().map(|m| (*m, format!("{m} ms"))),
+                        ANSWER_MS,
+                        "ms",
                     );
                 },
             );
@@ -913,11 +944,12 @@ impl App {
                 "search timeout",
                 "How long the adapter may search for the car's protocol on connect.",
                 |ui| {
-                    choice(
+                    pick(
                         ui,
                         "search timeout",
                         &mut self.timing.search_ms,
-                        SEARCH_MS.iter().map(|m| (*m, format!("{m} ms"))),
+                        SEARCH_MS,
+                        "ms",
                     );
                 },
             );
@@ -927,12 +959,7 @@ impl App {
                 "live pause",
                 "The pause between rounds of live data. Every value is read once per round.",
                 |ui| {
-                    choice(
-                        ui,
-                        "live pause",
-                        &mut self.timing.live_ms,
-                        LIVE_MS.iter().map(|m| (*m, format!("{m} ms"))),
-                    );
+                    pick(ui, "live pause", &mut self.timing.live_ms, LIVE_MS, "ms");
                 },
             );
             if before != self.timing.live_ms {
@@ -944,12 +971,7 @@ impl App {
                 "LE scan",
                 "How long to look for a Bluetooth LE adapter.",
                 |ui| {
-                    choice(
-                        ui,
-                        "LE scan",
-                        &mut self.timing.ble_scan_s,
-                        BLE_SCAN_S.iter().map(|s| (*s, format!("{s} s"))),
-                    );
+                    pick(ui, "LE scan", &mut self.timing.ble_scan_s, BLE_SCAN_S, "s");
                 },
             );
             hint(ui, "Timeouts apply from the next connect.");

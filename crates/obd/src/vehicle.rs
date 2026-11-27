@@ -52,7 +52,9 @@ pub fn decode_calibration_ids(
 pub fn decode_cvns(payloads: &[Vec<u8>], with_count: bool) -> Result<Vec<String>, DecodeError> {
     let body = info_body(PID_CVN, payloads, with_count)?;
     Ok(body
-        .chunks_exact(CVN_LEN)
+        .as_chunks::<CVN_LEN>()
+        .0
+        .iter()
         .map(|c| c.iter().map(|b| format!("{b:02X}")).collect())
         .collect())
 }
