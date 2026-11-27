@@ -221,6 +221,19 @@ fn replay_that_does_not_hold_the_request_says_so() {
 }
 
 #[test]
+fn replay_served_over_tcp() {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let replay =
+        elm_sim::Replay::load(std::path::Path::new(&fixture("uds_session_can11.log"))).unwrap();
+    std::thread::spawn(move || elm_sim::serve_replay_listener(listener, replay, true));
+    let spec = format!("tcp:127.0.0.1:{port}");
+    let o = diagbench(&["--link", &spec, "uds", "read-did", "F190", "F18C"]);
+    assert!(o.status.success(), "{}\n{}", stdout(&o), stderr(&o));
+    assert!(stdout(&o).contains("F18C ECUSerialNumber: \"SIM0000000042\""));
+}
+
+#[test]
 fn record_then_replay_round_trip() {
     let dir = std::env::temp_dir().join(format!("diagbench-rec-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();

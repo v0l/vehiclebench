@@ -141,6 +141,29 @@ pub fn serve_listener(
     Ok(())
 }
 
+pub fn serve_replay_listener(
+    listener: TcpListener,
+    replay: Replay,
+    once: bool,
+) -> std::io::Result<()> {
+    for stream in listener.incoming() {
+        let stream = stream?;
+        let peer = stream
+            .peer_addr()
+            .map(|a| a.to_string())
+            .unwrap_or_default();
+        let link = link::StreamLink::new(TcpServerStream(stream), format!("tcp client {peer}"));
+        let done = serve_replay(link, replay.clone());
+        if !done.misses.is_empty() {
+            eprintln!("elm-sim: no answer recorded for {}", done.misses.join(", "));
+        }
+        if once {
+            return Ok(());
+        }
+    }
+    Ok(())
+}
+
 struct TcpServerStream(std::net::TcpStream);
 
 impl link::ByteStream for TcpServerStream {
