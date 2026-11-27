@@ -1,0 +1,312 @@
+use std::sync::Arc;
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
+use std::thread;
+use std::time::Duration;
+
+use elm::{AdapterReport, EcuDtcs, EcuInfo, Elm, ElmError, Protocol, Timeouts};
+use elm_sim::SimHandle;
+use link::Link;
+use obd::Reading;
+
+use crate::explain::{Problem, explain, open_problem};
+use crate::target::{Target, open};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct Timing {
+    pub answer_ms: u64,
+    pub search_ms: u64,
+    pub live_ms: u64,
+    pub ble_scan_s: u64,
+}
+
+impl Default for Timing {
+    fn default() -> Self {
+        Timing {
+            answer_ms: 3000,
+            search_ms: 15000,
+            live_ms: 250,
+            ble_scan_s: 5,
+        }
+    }
+}
+
+impl Timing {
+    fn timeouts(&self) -> Timeouts {
+        Timeouts {
+            command: Duration::from_millis(self.answer_ms),
+            reset: Duration::from_millis(self.answer_ms.max(5000)),
+            search: Duration::from_millis(self.search_ms),
+            recover: Duration::from_millis(self.answer_ms.clamp(200, 1000)),
+        }
+    }
+}
+
+pub const STAGES: &[&str] = &["link", "adapter", "protocol", "long answer", "data"];
+
+pub enum Command {
+    Connect(Box<Target>, Timing),
+    Disconnect,
+    ReadCodes,
+    ReadVehicle,
+    StartLive(Vec<u8>),
+    StopLive,
+    SetLiveInterval(u64),
+}
+
+#[derive(Clone, Debug)]
+pub struct Connected {
+    pub link: String,
+    pub adapter: AdapterReport,
+    pub protocol: Protocol,
+    pub supported: Vec<u8>,
+    pub notes: Vec<String>,
+}
+
+#[derive(Clone, Debug)]
+pub struct Codes {
+    pub stored: Result<Vec<EcuDtcs>, Problem>,
+    pub pending: Result<Vec<EcuDtcs>, Problem>,
+    pub permanent: Result<Vec<EcuDtcs>, Problem>,
+}
+
+#[derive(Clone, Debug)]
+pub struct Vehicle {
+    pub vin: Result<String, Problem>,
+    pub calibration_ids: Result<Vec<EcuInfo>, Problem>,
+    pub cvns: Result<Vec<EcuInfo>, Problem>,
+}
+
+#[derive(Clone, Debug)]
+pub enum Event {
+    Stage(usize),
+    Connected(Box<Connected>),
+    ConnectFailed(Problem),
+    SupportedFailed(Problem),
+    Disconnected,
+    Codes(Box<Codes>),
+    Vehicle(Box<Vehicle>),
+    Reading(u8, Result<Reading, Problem>),
+    LiveStopped,
+}
+
+pub type Waker = Arc<dyn Fn() + Send + Sync>;
+
+pub struct Worker {
+    tx: Sender<Command>,
+    rx: Receiver<Event>,
+}
+
+impl Worker {
+    pub fn spawn(wake: Waker) -> Self {
+        let (tx, commands) = mpsc::channel();
+        let (events, rx) = mpsc::channel();
+        thread::Builder::new()
+            .name("diagbench-session".into())
+            .spawn(move || Session::new(commands, events, wake).run())
+            .expect("spawn session thread");
+        Worker { tx, rx }
+    }
+
+    pub fn send(&self, c: Command) {
+        let _ = self.tx.send(c);
+    }
+
+    pub fn poll(&self) -> Vec<Event> {
+        self.rx.try_iter().collect()
+    }
+}
+
+struct Live {
+    pids: Vec<u8>,
+    interval: Duration,
+}
+
+struct Session {
+    commands: Receiver<Command>,
+    events: Sender<Event>,
+    wake: Waker,
+    elm: Option<Elm<Box<dyn Link>>>,
+    sim: Option<SimHandle>,
+    live: Option<Live>,
+    interval: Duration,
+}
+
+fn problem_or<T>(r: Result<T, ElmError>) -> Result<T, Problem> {
+    r.map_err(|e| explain(&e))
+}
+
+impl Session {
+    fn new(commands: Receiver<Command>, events: Sender<Event>, wake: Waker) -> Self {
+        Session {
+            commands,
+            events,
+            wake,
+            elm: None,
+            sim: None,
+            live: None,
+            interval: Duration::from_millis(Timing::default().live_ms),
+        }
+    }
+
+    fn emit(&self, e: Event) {
+        let _ = self.events.send(e);
+        (self.wake)();
+    }
+
+    fn run(mut self) {
+        loop {
+            let next = match &self.live {
+                Some(l) => match self.commands.recv_timeout(l.interval) {
+                    Ok(c) => Some(c),
+                    Err(RecvTimeoutError::Timeout) => None,
+                    Err(RecvTimeoutError::Disconnected) => break,
+                },
+                None => match self.commands.recv() {
+                    Ok(c) => Some(c),
+                    Err(_) => break,
+                },
+            };
+            match next {
+                Some(c) => self.handle(c),
+                None => self.live_round(),
+            }
+        }
+        self.close();
+    }
+
+    fn handle(&mut self, c: Command) {
+        match c {
+            Command::Connect(target, timing) => self.connect(&target, timing),
+            Command::Disconnect => {
+                self.close();
+                self.emit(Event::Disconnected);
+            }
+            Command::ReadCodes => self.read_codes(),
+            Command::ReadVehicle => self.read_vehicle(),
+            Command::StartLive(pids) => {
+                if self.elm.is_some() && !pids.is_empty() {
+                    self.live = Some(Live {
+                        pids,
+                        interval: self.interval,
+                    });
+                    self.live_round();
+                } else {
+                    self.emit(Event::LiveStopped);
+                }
+            }
+            Command::StopLive => {
+                self.live = None;
+                self.emit(Event::LiveStopped);
+            }
+            Command::SetLiveInterval(ms) => {
+                self.interval = Duration::from_millis(ms.max(20));
+                if let Some(l) = &mut self.live {
+                    l.interval = self.interval;
+                }
+            }
+        }
+    }
+
+    fn close(&mut self) {
+        self.live = None;
+        if let Some(mut elm) = self.elm.take() {
+            let _ = elm.close();
+        }
+        self.sim = None;
+    }
+
+    fn connect(&mut self, target: &Target, timing: Timing) {
+        self.close();
+        self.interval = Duration::from_millis(timing.live_ms.max(20));
+        self.emit(Event::Stage(0));
+        let opened = match open(target, Duration::from_secs(timing.ble_scan_s)) {
+            Ok(o) => o,
+            Err(e) => {
+                self.emit(Event::ConnectFailed(open_problem(&e)));
+                return;
+            }
+        };
+        let mut elm = Elm::with_timeouts(opened.link, timing.timeouts());
+        self.emit(Event::Stage(1));
+        if let Err(e) = elm.initialize() {
+            let _ = elm.close();
+            self.emit(Event::ConnectFailed(explain(&e)));
+            return;
+        }
+        self.emit(Event::Stage(2));
+        let protocol = match elm.detect_protocol() {
+            Ok(p) => p.clone(),
+            Err(e) => {
+                let _ = elm.close();
+                self.emit(Event::ConnectFailed(explain(&e)));
+                return;
+            }
+        };
+        self.emit(Event::Stage(3));
+        elm.check_multi_frame();
+        self.emit(Event::Stage(4));
+        let supported = elm.supported_pids();
+        let connected = Connected {
+            link: elm.link().describe(),
+            adapter: elm.adapter().cloned().expect("initialized"),
+            protocol,
+            supported: supported.as_ref().cloned().unwrap_or_default(),
+            notes: elm.notes().to_vec(),
+        };
+        self.elm = Some(elm);
+        self.sim = opened.sim;
+        self.emit(Event::Connected(Box::new(connected)));
+        if let Err(e) = supported {
+            self.emit(Event::SupportedFailed(explain(&e)));
+        }
+    }
+
+    fn read_codes(&mut self) {
+        let Some(elm) = &mut self.elm else {
+            return;
+        };
+        let codes = match elm.read_dtcs() {
+            Ok(r) => Codes {
+                stored: Ok(r.stored),
+                pending: Ok(r.pending),
+                permanent: problem_or(elm.read_permanent_dtcs()),
+            },
+            Err(e) => {
+                let p = explain(&e);
+                Codes {
+                    stored: Err(p.clone()),
+                    pending: Err(p.clone()),
+                    permanent: Err(p),
+                }
+            }
+        };
+        self.emit(Event::Codes(Box::new(codes)));
+    }
+
+    fn read_vehicle(&mut self) {
+        let Some(elm) = &mut self.elm else {
+            return;
+        };
+        let vehicle = Vehicle {
+            vin: problem_or(elm.read_vin()),
+            calibration_ids: problem_or(elm.read_calibration_ids()),
+            cvns: problem_or(elm.read_cvns()),
+        };
+        self.emit(Event::Vehicle(Box::new(vehicle)));
+    }
+
+    fn live_round(&mut self) {
+        let (Some(elm), Some(live)) = (&mut self.elm, &self.live) else {
+            self.live = None;
+            return;
+        };
+        let mut out = Vec::new();
+        for &pid in &live.pids {
+            out.push(Event::Reading(pid, problem_or(elm.read_pid(pid))));
+        }
+        for e in out {
+            self.emit(e);
+        }
+    }
+}
