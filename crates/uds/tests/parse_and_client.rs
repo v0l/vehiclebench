@@ -40,8 +40,10 @@ fn case(name: &str) -> Case {
         .unwrap_or_else(|| panic!("no fixture {name}"))
 }
 
+type Timed = Vec<(Duration, Vec<u8>)>;
+
 struct Scripted {
-    expect: VecDeque<(Vec<u8>, Vec<(Duration, Vec<u8>)>)>,
+    expect: VecDeque<(Vec<u8>, Timed)>,
     queue: VecDeque<(Instant, Vec<u8>)>,
     sent: Vec<Vec<u8>>,
 }
@@ -68,7 +70,7 @@ impl Scripted {
         self
     }
 
-    fn on_timed(mut self, req: &[u8], answers: Vec<(Duration, Vec<u8>)>) -> Self {
+    fn on_timed(mut self, req: &[u8], answers: Timed) -> Self {
         self.expect.push_back((req.to_vec(), answers));
         self
     }
