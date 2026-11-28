@@ -15,6 +15,8 @@ use link::{
     DEFAULT_BAUD, DEFAULT_WIFI_HOST, DEFAULT_WIFI_PORT, Link, LinkError, Recording, RecordingLink,
 };
 
+use crate::j2534_cmd::J2534Spec;
+
 pub const LINK_HELP: &str = "where the adapter is: \
 sim[:PROFILE[:BUS]] (built in simulator; profiles genuine, clone, clone-v15, stn, slow, unknown; buses can11, can29, iso9141, kwp-5baud, kwp-fast, none), \
 sim-net:FILE[:PROFILE] (a simulated CAN network with several control units behind the ELM327 simulator; FILE is a network file such as data/sim/ev.toml or a shipped name petrol, ev, car29), \
@@ -26,7 +28,8 @@ tcp[:HOST[:PORT]] (Wi-Fi, default 192.168.0.10:35000), \
 serial:PATH[@BAUD] or a bare /dev path (USB, or Bluetooth classic bound to /dev/rfcommN; default 38400 baud), \
 kline:PATH (a dumb KKL cable on a USB serial port, kwp commands only, needs a build with --features kline), \
 ble:ADDRESS_OR_NAME (Bluetooth LE, needs a build with --features ble), \
-socketcan:IFACE (Linux SocketCAN such as can0 or vcan0, uds commands only, needs a build with --features socketcan)";
+socketcan:IFACE (Linux SocketCAN such as can0 or vcan0, uds commands only, needs a build with --features socketcan), \
+j2534:NAME_OR_LIBRARY[@BITRATE] (a J2534 pass-thru device by its name in `diagbench j2534 list`, or the path to its .so; j2534:sim is the built in simulator library; every command works, kwp uses the device's ISO 14230 or ISO 9141 channel)";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum LinkSpec {
@@ -41,6 +44,7 @@ pub enum LinkSpec {
     SimKline,
     SimNet { file: String, profile: String },
     SimNetCan { file: String },
+    J2534(J2534Spec),
 }
 
 impl LinkSpec {
@@ -104,6 +108,7 @@ impl LinkSpec {
                 })
             }
             "sim-kline" => Ok(LinkSpec::SimKline),
+            "j2534" | "passthru" => Ok(LinkSpec::J2534(J2534Spec::parse(rest)?)),
             "kline" | "kkl" => {
                 if rest.is_empty() {
                     return Err("kline needs a device path, for example kline:/dev/ttyUSB0".into());
@@ -159,6 +164,7 @@ pub enum Carrier {
     Elm(Box<dyn Link>),
     Can(Box<dyn CanBus>),
     Kline(Box<dyn KLine>),
+    J2534(Box<crate::j2534_cmd::Opened>),
 }
 
 pub struct Opened {
@@ -285,6 +291,24 @@ pub fn open(spec: &LinkSpec, ble_scan: Duration, sim: &SimOptions) -> Result<Ope
             Ok(Opened {
                 network: Some(runner),
                 ..can(Box::new(port))
+            })
+        }
+        LinkSpec::J2534(j) => {
+            let mut options = Vec::new();
+            if sim.allow_clear {
+                options.push("allow_clear=1".to_string());
+            }
+            if let Some(v) = sim.volts {
+                options.push(format!("volts={v}"));
+            }
+            let options = (!options.is_empty()).then(|| options.join(";"));
+            let opened = crate::j2534_cmd::open(j, options).map_err(|e| LinkError::Open {
+                target: format!("j2534 {}", j.device),
+                reason: e.to_string(),
+            })?;
+            Ok(Opened {
+                carrier: Carrier::J2534(Box::new(opened)),
+                ..elm(Box::new(link::pipe_links("unused").0))
             })
         }
     }

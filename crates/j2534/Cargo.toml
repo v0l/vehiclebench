@@ -9,6 +9,7 @@ rust-version.workspace = true
 [dependencies]
 isotp.workspace = true
 kwp.workspace = true
+elm.workspace = true
 thiserror.workspace = true
 libloading = "0.8"
 serde = { version = "1", features = ["derive"] }
@@ -17,6 +18,5 @@ toml = { version = "1", default-features = false, features = ["parse", "serde"] 
 
 [dev-dependencies]
 uds.workspace = true
-elm.workspace = true
 writes.workspace = true
 j2534-sim.workspace = true

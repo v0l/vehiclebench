@@ -12,7 +12,7 @@ use kline_sim::{KlineEcu, SimKLine};
 use kwp::{KLine, checksum, expected_len};
 
 pub const DEVICE_ID: c_ulong = 1;
-pub const OPTIONS_ENV: &str = "DIAGBENCH_J2534_SIM";
+pub const OPTIONS_ENV: &str = "DIAGBENCH_J2534_SIM_OPTIONS";
 pub const DEFAULT_NETWORK: &str = "petrol";
 pub const KLINE_BAUD: u32 = 10_400;
 pub const DEFAULT_VOLTS_MV: u32 = 12_600;

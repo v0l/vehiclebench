@@ -7,7 +7,7 @@ use crate::error::J2534Error;
 pub const SIM_NAME: &str = "sim";
 pub const SIM_FILE: &str = "libj2534_sim.so";
 pub const DIRS_ENV: &str = "DIAGBENCH_J2534_DIRS";
-pub const SIM_ENV: &str = "DIAGBENCH_J2534_SIM";
+pub const SIM_ENV: &str = "DIAGBENCH_J2534_SIM_LIBRARY";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DeviceEntry {

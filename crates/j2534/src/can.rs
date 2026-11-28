@@ -98,6 +98,10 @@ impl IsoTpChannel {
         &mut self.channel
     }
 
+    pub fn device(&self) -> &Device {
+        self.channel.device()
+    }
+
     fn flow_filter(&mut self, answers_on: CanId, sends_to: CanId) -> Result<u32, J2534Error> {
         let extended = answers_on.is_extended();
         self.channel.start_filter(

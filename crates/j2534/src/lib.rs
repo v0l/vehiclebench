@@ -4,6 +4,7 @@ mod discover;
 mod error;
 pub mod ffi;
 mod kline;
+mod obd;
 
 pub use api::{Channel, Device, Library, Message, Version};
 pub use can::{DEFAULT_CAN_BAUD, IsoTpChannel, RawCan};
@@ -15,6 +16,7 @@ pub use discover::{
 pub use error::J2534Error;
 pub use ffi::{protocol_name, status_name};
 pub use kline::{J2534Kwp, KLINE_BAUD, KlineInit, KlineOptions};
+pub use obd::{obd_protocol, open_obd};
 
 pub fn open(entry: &DeviceEntry) -> Result<Device, J2534Error> {
     let lib = Library::load(&entry.library, entry.label())?;
