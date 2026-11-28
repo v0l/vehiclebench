@@ -11,12 +11,12 @@ Licence: GPL-3.0-or-later.
 | Crate | What it does |
 |---|---|
 | `crates/link` | The `Link` trait (send bytes, read until a prompt or a timeout, set the timeout, close) and its transports: serial tty (USB and Bluetooth classic through `/dev/rfcommN`), Wi-Fi TCP, Bluetooth LE (feature `ble`), an in-memory pipe for tests, and a recording wrapper that writes a session log |
-| `crates/elm` | ELM327 and STN command layer: init sequence, reply parsing, ISO-TP reassembly of multi-frame lines, adapter identification, clone checks, protocol detection, OBD-II reads, and `ElmTransport`, ISO-TP carried through the adapter (`ATSH`, `ATCP`, `ATCRA`, `ATCAF0`, `ATFCSH`, `ATFCSD`, `ATFCSM1`, `ATR0`) |
+| `crates/elm` | ELM327 and STN command layer: init sequence, reply parsing, ISO-TP reassembly of multi-frame lines, adapter identification, clone checks, protocol detection, OBD-II reads, `ElmTransport`, ISO-TP carried through the adapter (`ATSH`, `ATCP`, `ATCRA`, `ATCAF0`, `ATFCSH`, `ATFCSD`, `ATFCSM1`, `ATR0`), and `ElmKwp`, KWP2000 through the adapter on protocols 4 and 5 (`ATSP4`/`ATSP5`, `ATIIA`, `ATSI`/`ATFI`, `ATKW`, `ATSH 81 10 F1`, `ATPC`) |
 | `crates/isotp` | ISO 15765-2: single, first, consecutive and flow control frames, block size, STmin, padding, 11 and 29 bit ids, physical and functional addressing, N_Bs and N_Cr timeouts. Runs on any `CanBus`: an in-process bus for tests, or Linux SocketCAN (feature `socketcan`) |
 | `crates/uds` | ISO 14229 client: 0x10 session control, 0x3E tester present, 0x22 read data by identifier with the standard F1xx names, 0x19 read DTC information (0x01, 0x02, 0x04, 0x06, 0x0A), 0x14 clear behind a per-ECU write guard, 0x27 seed and key with a pluggable key algorithm (none shipped), named negative response codes, 0x78 response pending |
-| `crates/kwp` | KWP2000 (ISO 14230) over K-line: frame format and checksum, 5 baud init, fast init, P1 to P4 and W1 to W5 timing, services 0x1A, 0x21, 0x18, busy and pending answers. A dumb KKL cable driver is behind feature `kline` |
+| `crates/kwp` | KWP2000 (ISO 14230) over K-line: frame format and checksum, 5 baud init, fast init, P1 to P4 and W1 to W5 timing, services 0x1A, 0x21, 0x18, busy and pending answers, and the `KwpService` trait shared with `ElmKwp`. A dumb KKL cable driver is behind feature `kline`; it times every break level it drives |
 | `crates/obd` | Generic OBD-II decoding: service 01 formulas, supported PID bitmaps, DTC bytes, VIN |
-| `crates/elm-sim` | An ELM327 simulator with a scripted OBD-II car and a UDS ECU, in process or as a TCP server (`elm-sim`), a CAN bus ECU server, and a replay mode for recorded session logs |
+| `crates/elm-sim` | An ELM327 simulator with a scripted OBD-II car, a UDS ECU on CAN and a KWP2000 ECU on K-line (buses `kwp-5baud` and `kwp-fast`, through `kline-sim`), in process or as a TCP server (`elm-sim`), a CAN bus ECU server, and a replay mode for recorded session logs |
 | `crates/kline-sim` | A simulated K-line ECU for the `kwp` tests: both inits, key bytes, P3 checks, NRC 21 and 78 |
 | `crates/cli` | The `diagbench` command line tool |
 | `crates/app` | The desktop and Android app on the egui_bench look: connect, codes, live data, vehicle, settings |
@@ -37,6 +37,8 @@ Licence: GPL-3.0-or-later.
 - `uds` takes `--tx` and `--rx` for another ECU (default 7E0 and 7E8, or 18DA10F1 and 18DAF110 on 29 bit CAN) and `--p2-ms`.
 - An NRC 0x78 answer extends the wait by P2* (taken from the session answer, at least 5 s) up to 30 s in all, and the CLI says how many came. When an ELM327 has already printed its prompt after a 0x78, the error says the adapter stopped listening, not that the ECU kept the request pending.
 - `--record FILE` writes every line sent and read; `--link replay:FILE` and `elm-sim --replay FILE` play it back.
+- `diagbench kwp ecu-id 90 91 94`: KWP2000 service 1A with the option names. `kwp local-id 01 02`: service 21, bytes as sent (local identifiers are maker specific). `kwp dtc --status 00 --group FF00`: service 18 with each status byte. `--init fast` (default) or `--init 5baud`, `--ecu 10`, `--init-address 33`. Through an ELM327 the adapter does the init on protocol 5 (`ATFI`) or 4 (`ATSI`) and the requests go physical with `ATSH 81 10 F1`; with `--link kline:/dev/ttyUSB0` (feature `kline`) diagbench drives the KKL cable itself. NRC 21 is asked again, NRC 78 is counted, a wrong init says which to try.
+- `diagbench --link kline:/dev/ttyUSB0 kwp pulse-test`: drives the 25 ms fast init pulse and the 5 baud address on the break line with no ECU, and prints how long each level was held as this computer saw it.
 
 Coverage is generic OBD-II and standard UDS only. No maker data is used, no seed to key algorithm is shipped.
 
@@ -50,14 +52,18 @@ Everything above runs in the tests against `elm-sim`, over the in-memory pipe, a
 - timing on slow K-line buses.
 - ISO-TP through an ELM327: the simulator follows the datasheet for `ATCAF0`, `ATFCSM1`, `ATCRA` and `ATR0`, but sending a multi-frame request through a real chip (first frame, wait for the flow control, consecutive frames with responses off) has not been tried. Clones may not accept `ATFCSM1` or `ATCP`.
 - UDS against any real ECU: the identifiers, status bytes and NRC handling are tested against the simulated ECU and against answers written from the public service layout, not against captures from a car. The logs in `tests/fixtures/*.log` were recorded from the simulator with `--record`.
-- KWP2000 over K-line is simulator only. `kwp::SerialKLine` (feature `kline`) bit bangs the 5 baud address and the 25 ms fast init pulse with the serial break line of a dumb KKL cable; whether a given USB serial chip holds those times is unknown. It is not in the CLI yet. KWP2000 through an ELM327 (protocols 4 and 5) is not done.
+- KWP2000 has run only against `kline-sim`, directly and through `elm-sim` on protocols 4 and 5. Unverified on hardware:
+  - the break timing of USB serial chips. `kwp pulse-test` on a pseudo terminal holds every level within 1 ms of the target, but that measures the host around `TIOCSBRK` and `TIOCCBRK`, not the wire. FTDI, CH340 and CP210x each pass break to the chip through a USB control request, and the time from that request to the line moving, and whether a chip holds a break at all for 25 ms, is unknown. It needs a scope or logic analyser on the K-line of each chip while `pulse-test` runs;
+  - the echo check and the W1 to W4 windows on a real KKL cable and ECU;
+  - the ELM327 side: what a real chip prints for `ATFI`, `ATSI` and `ATKW` is taken from the datasheet (pages 17 to 39), and what clones do with `ATIIA`, `ATFI` and a physical `ATSH 81 xx F1` header is not known. An ELM327 sends at most 7 data bytes per request and hears only what arrives before its prompt, so a slow NRC 78 answer can be missed (the error says so);
+  - any real ECU's key bytes, ECU id options, local identifiers and status bytes.
 - SocketCAN on a physical interface such as `can0` (bit rate set with `ip link set can0 type can bitrate 500000`).
 
 The parser fixtures in `crates/elm/tests/fixtures/elm327_datasheet.txt` are the worked examples from the ELM327 datasheet, with the page of each one.
 
 ## Pointing the CLI at a dongle
 
-Build it with `cargo build --release`, `cargo build --release --features ble` for Bluetooth LE (that needs `libdbus-1-dev`, `pkg-config` and a running BlueZ), or `--features socketcan` for SocketCAN.
+Build it with `cargo build --release`, `cargo build --release --features ble` for Bluetooth LE (that needs `libdbus-1-dev`, `pkg-config` and a running BlueZ), `--features socketcan` for SocketCAN, or `--features kline` for a dumb KKL cable.
 
 ```
 diagbench --link sim scan
@@ -82,12 +88,20 @@ diagbench --link /dev/ttyUSB0 uds --tx 7E1 session 3
 diagbench --link socketcan:can0 uds read-did F190
 diagbench --link sim --record session.log uds read-did F190
 diagbench --link replay:session.log uds read-did F190
+
+diagbench --link sim:genuine:kwp-fast kwp ecu-id 90 91 94
+diagbench --link sim:genuine:kwp-5baud kwp --init 5baud dtc
+diagbench --link sim-kline kwp local-id 01 02
+diagbench --link /dev/ttyUSB0 kwp --ecu 10 ecu-id
+diagbench --link kline:/dev/ttyUSB0 kwp --init 5baud dtc
+diagbench --link kline:/dev/ttyUSB0 kwp pulse-test --rounds 20
 ```
 
 - USB: the adapter is a tty, usually `/dev/ttyUSB0` or `/dev/ttyACM0`. Your user needs to be in the `dialout` (or `uucp`) group. Cheap adapters run at 38400 baud, others at 115200.
 - Bluetooth classic: pair the adapter (the PIN is usually 1234), then bind it to an rfcomm tty as above and use that path.
 - Wi-Fi: join the adapter's own network, then `tcp` uses 192.168.0.10:35000. Give the address if yours differs.
 - BLE: give the address or part of the advertised name. The service layout is found on its own.
+- KKL cable: `kline:PATH` is a USB serial K-line cable with no chip of its own, such as the FTDI, CH340 or CP210x based "VAG KKL" cables. diagbench makes the init pulses with the serial break line and checks the echo of every byte it sends. An ELM327 on a serial port is `serial:PATH` or a bare path, and does the init itself.
 
 `--verbose` prints every command and answer, `--timeout-ms` and `--search-timeout-ms` change how long to wait.
 
@@ -98,7 +112,7 @@ cargo run -p elm-sim -- --listen 127.0.0.1:35000 --profile clone --bus can11
 diagbench --link tcp:127.0.0.1:35000 scan
 ```
 
-Profiles: `genuine` (v2.1), `clone` (fake v2.1), `clone-v15`, `stn` (OBDLink MX+ style), `slow` (300 ms per answer, a new byte interrupts with `STOPPED`), `unknown` (answers everything with `ERROR`). Buses: `can11`, `can29`, `iso9141`, `none`. The car answers mode 01 (PIDs 00, 20, 40, 01, 04, 05, 0C, 0D, 0F, 11, 1C, 1F, 2F, 42), modes 03, 07 and 0A, mode 09 PIDs 00, 02, 04 and 06, and refuses mode 04 unless started with `--allow-clear`. `--moving` makes engine speed, speed, load and throttle change on every read.
+Profiles: `genuine` (v2.1), `clone` (fake v2.1), `clone-v15`, `stn` (OBDLink MX+ style), `slow` (300 ms per answer, a new byte interrupts with `STOPPED`), `unknown` (answers everything with `ERROR`). Buses: `can11`, `can29`, `iso9141`, `kwp-5baud`, `kwp-fast`, `none`. The car answers mode 01 (PIDs 00, 20, 40, 01, 04, 05, 0C, 0D, 0F, 11, 1C, 1F, 2F, 42), modes 03, 07 and 0A, mode 09 PIDs 00, 02, 04 and 06, and refuses mode 04 unless started with `--allow-clear`. `--moving` makes engine speed, speed, load and throttle change on every read.
 
 ## The app
 
@@ -120,6 +134,8 @@ The link runs on its own thread. The window never waits on the adapter, and ever
 Android: `packaging/android/build.sh` builds a debug signed APK (`ABI=x86_64` for the emulator; `RELEASE=1` needs `KEYSTORE`, `KEYSTORE_PASS`, `KEY_ALIAS`). It runs and reads the simulator on the emulator. Serial ports, Bluetooth and settings storage are not wired on Android yet, so only the simulator and Wi-Fi work there, and there is no release job in CI.
 
 On CAN the same car has a UDS ECU at 7E0 and 7E8 (18DA10F1 and 18DAF110 on `can29`): default and extended sessions (programming is refused with NRC 22), a 5 s S3 timeout back to the default session, tester present, F190, F187, F18C (answered after one NRC 78), F195, F18B and F186, four DTCs with status bytes, a snapshot and extended data for P0300 (extended data after two NRC 78), seed and key on level 01 in the extended session with a test only key (each seed byte inverted), and clear refused with NRC 22 unless `elm-sim --allow-clear` (or `diagbench --sim-allow-clear`). `--link sim-can` puts that ECU on an in-process CAN bus with no ELM327 between.
+
+On `kwp-5baud` (protocol 4, answers only the 5 baud init) and `kwp-fast` (protocol 5, answers only the fast init) the car has a KWP2000 ECU at address 10 (the `kline-sim` ECU behind the simulated adapter): key bytes 6B 8F, ECU id 90 (VIN `SIMKLINE000000001`), 91 and 94, local ids 01 and 02 (02 after one NRC 78), three codes with status bytes for service 18, and NRC 11 or 22 for writes. The adapter takes `ATFI`, `ATSI`, `ATIIA`, `ATKW`, `ATPC` and a three byte `ATSH`, puts the length in the format byte, and re-inits after 3 s without a request. `--link sim-kline` puts the same ECU on an in-process K-line with no ELM327 between, for the KKL cable path.
 
 ```
 cargo run -p elm-sim -- --listen 127.0.0.1:35000 --replay tests/fixtures/uds_session_can11.log

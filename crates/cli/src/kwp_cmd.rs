@@ -174,8 +174,8 @@ pub fn run_kwp(
                 client.set_five_baud_address(Some(args.init_address));
             }
             let init = match args.init {
-                InitArg::Fast => client.fast_init().map(|c| c.clone()),
-                InitArg::FiveBaud => client.five_baud_init().map(|c| c.clone()),
+                InitArg::Fast => client.fast_init().cloned(),
+                InitArg::FiveBaud => client.five_baud_init().cloned(),
             };
             let mut notes = pulse_notes(&client.line().timed_pulses(), verbose);
             let result = match init {
