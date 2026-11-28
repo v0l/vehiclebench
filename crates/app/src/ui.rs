@@ -942,7 +942,7 @@ impl App {
                 .size(13.0)
                 .wrapped(ui);
             Line::new()
-                .note(&format!(
+                .note(format!(
                     "This sends OBD mode 04 to control unit {ecu} only. What is lost there:"
                 ))
                 .size(11.5)
@@ -958,7 +958,7 @@ impl App {
             note(ui, format!("This function is {verified}."), tint);
             ui.add_space(4.0);
             Line::new()
-                .note(&format!("Type {ecu} to confirm."))
+                .note(format!("Type {ecu} to confirm."))
                 .size(11.5)
                 .wrapped(ui);
             let typed = field(ui, &mut d.typed, "control unit address");
