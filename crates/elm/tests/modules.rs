@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use can_net_sim::shipped::shipped;
 use can_net_sim::{Network, Runner, parse};
-use elm::{EcuId, Elm, Timeouts};
+use elm::{EcuId, Elm, ObdReads, Timeouts};
 use elm_sim::{Car, Profile, spawn, spawn_network};
 
 fn fast() -> Timeouts {

@@ -8,8 +8,8 @@ mod socketcan_bus;
 
 pub use bus::{CanBus, VirtualBus, VirtualPort};
 pub use channel::{
-    CanChannel, IsoTpConfig, OBD_FUNCTIONAL_11, OBD_FUNCTIONAL_29, Received, TESTER_ADDRESS,
-    Transport, obd_partner,
+    CanChannel, IsoTpConfig, OBD_FUNCTIONAL_11, OBD_FUNCTIONAL_29, Received, Retarget,
+    TESTER_ADDRESS, Transport, obd_partner,
 };
 pub use error::TransportError;
 pub use frame::{

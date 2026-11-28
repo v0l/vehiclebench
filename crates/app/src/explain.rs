@@ -37,10 +37,12 @@ fn link_problem(source: &LinkError) -> Problem {
     match source {
         LinkError::Open { target, reason } => {
             let hint = link_hint(reason);
-            let summary = if hint.is_empty() {
-                format!("Could not open {target}.")
-            } else {
+            let summary = if !hint.is_empty() {
                 format!("Could not open {target}. {hint}")
+            } else if reason.starts_with(|c: char| c.is_ascii_uppercase()) {
+                format!("Could not open {target}. {reason}.")
+            } else {
+                format!("Could not open {target}.")
             };
             Problem::new(summary, reason.clone())
         }
@@ -102,6 +104,10 @@ pub fn explain(e: &ElmError) -> Problem {
             e.to_string(),
         ),
         ElmError::Usage(m) => Problem::new(m.clone(), String::new()),
+        ElmError::Carrier { command, reason } => Problem::new(
+            format!("The link failed on {command}. Check the cable and that the ignition is on."),
+            reason.clone(),
+        ),
     }
 }
 
@@ -146,6 +152,9 @@ pub fn verdict_words(report: &AdapterReport) -> String {
             "No sign of a clone was found. These checks cannot prove a chip genuine.".into()
         }
         Verdict::LikelyClone { .. } => clone_warning(report).unwrap_or_default(),
+        Verdict::PassThru => {
+            "A J2534 pass-thru device. It does the CAN and K-line work itself, so there are no ELM327 clone checks.".into()
+        }
     }
 }
 
@@ -153,5 +162,10 @@ pub fn chip_words(report: &AdapterReport) -> String {
     match &report.chip {
         Chip::Elm { version } => format!("ELM327 compatible, says v{version}"),
         Chip::Stn { firmware, .. } => format!("STN chip, {firmware}"),
+        Chip::PassThru {
+            device,
+            firmware,
+            api,
+        } => format!("J2534 {device}, firmware {firmware}, API {api}"),
     }
 }

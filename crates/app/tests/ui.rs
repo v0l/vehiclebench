@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use diagbench_app::target::Target;
+use diagbench_app::target::{Kind, Target};
 use diagbench_app::ui::{App, Link, Saved, Tab};
 use diagbench_app::worker::Timing;
 use egui_kittest::Harness;
@@ -31,6 +31,7 @@ impl Rig {
             target: Target::sim(profile),
             timing,
             live: Vec::new(),
+            scrub: true,
         };
         let h = Harness::builder()
             .with_size(size)
@@ -548,6 +549,7 @@ fn on_network(network: &str, size: egui::Vec2) -> Rig {
         target: Target::sim_network(network),
         timing: fast(),
         live: Vec::new(),
+        scrub: true,
     };
     let h = Harness::builder()
         .with_size(size)
@@ -665,6 +667,201 @@ fn the_file_picker_opens_from_connect_and_lists_network_files() {
     rig.h.key_press(egui::Key::Escape);
     rig.frames(3);
     assert!(!rig.h.state().browsing());
+}
+
+fn on_j2534(size: egui::Vec2) -> Rig {
+    let saved = Saved {
+        target: Target {
+            kind: Kind::J2534,
+            j2534: "sim".into(),
+            ..Target::default()
+        },
+        timing: fast(),
+        live: Vec::new(),
+        scrub: true,
+    };
+    let h = Harness::builder()
+        .with_size(size)
+        .with_pixels_per_point(1.0)
+        .build_ui_state(|ui, app: &mut App| app.show(ui), App::new(saved));
+    let mut rig = Rig {
+        h,
+        size,
+        slowest: Duration::ZERO,
+    };
+    rig.frames(3);
+    rig
+}
+
+static ONE_J2534: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+#[test]
+fn the_record_switch_says_it_does_not_cover_a_j2534_session() {
+    let _one = ONE_J2534.lock().unwrap_or_else(|e| e.into_inner());
+    let dir = scratch("j2534");
+    let mut rig = on_j2534(DESKTOP);
+    rig.h.state_mut().dir = dir.clone();
+    rig.h.state_mut().set_record(true);
+    rig.frames(3);
+    assert!(
+        rig.sees(diagbench_app::ui::J2534_NOT_RECORDED),
+        "{}",
+        rig.text()
+    );
+    rig.connect();
+    assert!(matches!(rig.h.state().link, Link::Connected(_)));
+    rig.until("everything read", settled);
+    rig.h.state_mut().disconnect();
+    rig.frames(5);
+    std::thread::sleep(Duration::from_millis(300));
+    assert!(
+        std::fs::read_dir(&dir).map(|d| d.count()).unwrap_or(0) == 0,
+        "a J2534 session must not write a log"
+    );
+    rig.shot("j2534-record-note-desktop");
+    wait_for_the_sim_device_to_close();
+}
+
+fn wait_for_the_sim_device_to_close() {
+    let path = j2534::simulator_library().expect("the simulator library is built");
+    let lib = j2534::Library::load(path, "sim").expect("loads");
+    let start = Instant::now();
+    loop {
+        match lib.open(None) {
+            Ok(dev) => {
+                drop(dev);
+                return;
+            }
+            Err(e) if e.code_name() == Some("ERR_DEVICE_IN_USE") => {
+                assert!(
+                    start.elapsed() < Duration::from_secs(10),
+                    "the J2534 simulator stayed open after disconnect"
+                );
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            Err(e) => panic!("{e}"),
+        }
+    }
+}
+
+fn j2534_journey(size: egui::Vec2, name: &str) {
+    let _one = ONE_J2534.lock().unwrap_or_else(|e| e.into_inner());
+    wait_for_the_sim_device_to_close();
+    let mut rig = on_j2534(size);
+    let t = rig.text();
+    assert!(t.contains("J2534 pass-thru"), "{t}");
+    assert!(t.contains("sim (diagbench simulator)"), "{t}");
+    assert!(
+        t.contains("protocols: CAN, ISO15765, ISO9141, ISO14230"),
+        "{t}"
+    );
+    assert_eq!(
+        rig.overflow(),
+        None,
+        "the J2534 connect form overflows {name}"
+    );
+    rig.shot(&format!("j2534-connect-form-{name}"));
+    rig.connect();
+    assert!(rig.h.state().connected().is_some(), "{}", rig.text());
+    let t = rig.text();
+    assert!(t.contains("J2534 sim (diagbench simulator)"), "{t}");
+    assert!(t.contains("ISO 15765-4 (CAN 11/500) through J2534"), "{t}");
+    assert!(t.contains("no ELM327 clone checks"), "{t}");
+    assert!(t.contains("12.6V"), "{t}");
+    let checks = rig.h.state().connected().unwrap().adapter.checks.clone();
+    assert!(
+        checks
+            .iter()
+            .any(|c| c.name == "READ_VBATT" && c.detail == "12600 mV on pin 16"),
+        "{checks:?}"
+    );
+    assert!(!t.contains("no clone sign"), "{t}");
+    assert_eq!(
+        rig.overflow(),
+        None,
+        "the J2534 adapter card overflows {name}"
+    );
+    rig.shot(&format!("j2534-connected-{name}"));
+    rig.tab(Tab::Codes);
+    rig.until("codes", |a| a.codes.is_some() && !a.codes_busy);
+    let t = rig.text();
+    assert!(t.contains("P0301") && t.contains("P0700"), "{t}");
+    assert_eq!(rig.overflow(), None, "the codes view overflows {name}");
+    rig.shot(&format!("j2534-codes-{name}"));
+    rig.tab(Tab::Vehicle);
+    rig.until("vehicle", |a| a.vehicle.is_some() && !a.vehicle_busy);
+    let t = rig.text();
+    assert!(t.contains("SIMPETROL00000001"), "{t}");
+    assert!(t.contains("7E8") && t.contains("7E9"), "{t}");
+    rig.shot(&format!("j2534-vehicle-{name}"));
+    rig.tab(Tab::Live);
+    rig.click("start");
+    rig.until("engine speed readings", |a| {
+        a.live.history.get(&0x0C).is_some_and(|h| h.len() >= 2)
+    });
+    rig.click("stop");
+    rig.tab(Tab::Connect);
+    rig.click("disconnect");
+    rig.until("disconnect", |a| matches!(a.link, Link::Idle));
+}
+
+#[test]
+fn a_j2534_device_connects_and_reads_on_desktop() {
+    j2534_journey(DESKTOP, "desktop");
+}
+
+#[test]
+fn a_j2534_device_connects_and_reads_on_a_phone() {
+    j2534_journey(PHONE, "phone");
+}
+
+#[test]
+fn a_clear_over_j2534_is_done_from_the_ecus_reply() {
+    let _one = ONE_J2534.lock().unwrap_or_else(|e| e.into_inner());
+    wait_for_the_sim_device_to_close();
+    let mut rig = on_j2534(DESKTOP);
+    rig.h.state_mut().target.sim_accepts_clear = true;
+    rig.connect();
+    assert!(rig.h.state().connected().is_some(), "{}", rig.text());
+    rig.tab(Tab::Settings);
+    rig.click("Allow writes to the car");
+    rig.tab(Tab::Codes);
+    rig.until("codes", |a| a.codes.is_some() && !a.codes_busy);
+    rig.click("clear codes");
+    assert!(rig.h.state().clear_dialog.is_some(), "{}", rig.text());
+    type_ecu(&mut rig, "7E0");
+    rig.click("send clear");
+    rig.until("the clear reply", |a| a.clear_report.is_some());
+    let r = rig.h.state().clear_report.clone().unwrap();
+    assert!(r.done(), "{}", r.text());
+    rig.until("codes read again", |a| a.codes.is_some() && !a.codes_busy);
+    let t = rig.text();
+    assert!(!t.contains("P0301"), "{t}");
+    assert!(t.contains("P0700"), "the gearbox keeps its code:\n{t}");
+    rig.shot("j2534-cleared-desktop");
+    rig.tab(Tab::Connect);
+    rig.click("disconnect");
+    rig.until("disconnect", |a| matches!(a.link, Link::Idle));
+}
+
+#[test]
+fn a_missing_j2534_library_says_so_in_connect() {
+    let mut rig = on_j2534(PHONE);
+    rig.h.state_mut().target.j2534 = "/nonexistent/libpassthru.so".into();
+    rig.frames(2);
+    assert!(
+        !rig.h.get_by_label("connect").accesskit_node().is_disabled(),
+        "{}",
+        rig.text()
+    );
+    rig.connect();
+    let t = rig.text();
+    assert!(
+        t.contains("no J2534 library at /nonexistent/libpassthru.so"),
+        "{t}"
+    );
+    assert_eq!(rig.overflow(), None, "the error overflows a phone");
+    rig.shot("j2534-missing-phone");
 }
 
 #[test]
@@ -835,6 +1032,8 @@ fn a_recording_made_in_the_app_replays_to_the_same_codes_and_values() {
 fn the_scrub_is_on_by_default_and_a_saved_recording_has_no_vin() {
     let dir = scratch("scrub");
     let mut rig = Rig::new("genuine", fast(), DESKTOP);
+    assert!(Saved::default().scrub);
+    assert!(App::new(Saved::default()).scrub);
     assert!(rig.h.state().scrub);
     let (path, _) = recorded(&mut rig, &dir, true);
     let text = std::fs::read_to_string(path).unwrap();

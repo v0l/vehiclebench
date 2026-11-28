@@ -6,6 +6,8 @@ use elm_sim::{Car, PROFILE_NAMES, Profile, SimHandle, bus_by_name, spawn, spawn_
 use link::{DEFAULT_BAUD, DEFAULT_WIFI_HOST, DEFAULT_WIFI_PORT, Link, LinkError};
 use serde::{Deserialize, Serialize};
 
+use crate::devices::Devices;
+
 pub const SIM_BUSES: &[&str] = &["can11", "can29", "iso9141", "none"];
 pub const BAUDS: &[u32] = &[9600, 38400, 57600, 115200, 230400, 500000];
 
@@ -16,6 +18,9 @@ pub enum Kind {
     Wifi,
     Ble,
     Replay,
+    Bluetooth,
+    Usb,
+    J2534,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -33,6 +38,11 @@ pub struct Target {
     pub wifi_port: String,
     pub ble: String,
     pub replay_path: String,
+    pub bluetooth: String,
+    pub bluetooth_name: String,
+    pub usb: String,
+    pub usb_name: String,
+    pub j2534: String,
 }
 
 impl Default for Target {
@@ -50,6 +60,11 @@ impl Default for Target {
             wifi_port: DEFAULT_WIFI_PORT.to_string(),
             ble: String::new(),
             replay_path: String::new(),
+            bluetooth: String::new(),
+            bluetooth_name: String::new(),
+            usb: String::new(),
+            usb_name: String::new(),
+            j2534: String::new(),
         }
     }
 }
@@ -88,6 +103,13 @@ impl Target {
             Kind::Wifi => format!("Wi-Fi {}:{}", self.wifi_host.trim(), self.wifi_port.trim()),
             Kind::Ble => format!("Bluetooth LE {}", self.ble.trim()),
             Kind::Replay => format!("recording {}", self.replay_path.trim()),
+            Kind::Bluetooth if self.bluetooth_name.is_empty() => {
+                format!("Bluetooth {}", self.bluetooth.trim())
+            }
+            Kind::Bluetooth => format!("Bluetooth {}", self.bluetooth_name),
+            Kind::Usb if self.usb_name.is_empty() => format!("USB {}", self.usb.trim()),
+            Kind::Usb => format!("USB {} at {} baud", self.usb_name, self.baud),
+            Kind::J2534 => format!("J2534 {}", self.j2534.trim()),
         }
     }
 
@@ -109,25 +131,108 @@ impl Target {
             Kind::Wifi if self.wifi_port.trim().parse::<u16>().is_err() => {
                 Some("the port is a number from 1 to 65535, usually 35000".into())
             }
-            Kind::Ble if !link::BLE_SUPPORTED => Some(
-                "this build has no Bluetooth LE. Pair the adapter as Bluetooth classic and bind it to /dev/rfcomm0, or rebuild with the ble feature".into(),
-            ),
             Kind::Ble if self.ble.trim().is_empty() => {
                 Some("type the adapter address or part of its name".into())
             }
             Kind::Replay if self.replay_path.trim().is_empty() => {
                 Some("open a recording, a .log file made with Record or --record".into())
             }
+            Kind::Bluetooth if self.bluetooth.trim().is_empty() => {
+                Some("pick a paired adapter. Pair it in the phone's Bluetooth settings first (the PIN is usually 1234)".into())
+            }
+            Kind::Usb if self.usb.trim().is_empty() => {
+                Some("plug the adapter in through a USB OTG cable and pick it".into())
+            }
+            Kind::J2534 if !J2534_SUPPORTED => Some(
+                "J2534 pass-thru devices work in the desktop build only".into(),
+            ),
+            Kind::J2534 if self.j2534.trim().is_empty() => Some(
+                "pick a J2534 device, or type the path to its library (.so)".into(),
+            ),
             _ => None,
         }
     }
 }
 
+pub const J2534_SUPPORTED: bool = cfg!(not(target_os = "android"));
+
+pub enum Carrier {
+    Elm(Box<dyn Link>),
+    #[cfg(not(target_os = "android"))]
+    J2534(j2534::Device),
+}
+
 pub struct Opened {
-    pub link: Box<dyn Link>,
+    pub carrier: Carrier,
     pub sim: Option<SimHandle>,
     pub network: Option<Runner>,
 }
+
+fn elm(link: Box<dyn Link>) -> Opened {
+    Opened {
+        carrier: Carrier::Elm(link),
+        sim: None,
+        network: None,
+    }
+}
+
+#[cfg(not(target_os = "android"))]
+fn open_j2534(target: &Target) -> Result<Opened, LinkError> {
+    let err = |e: j2534::J2534Error| LinkError::Open {
+        target: target.describe(),
+        reason: e.to_string(),
+    };
+    let entry = j2534::resolve(target.j2534.trim()).map_err(err)?;
+    let lib = j2534::Library::load(&entry.library, entry.label()).map_err(err)?;
+    let options =
+        (entry.name == j2534::SIM_NAME && target.sim_accepts_clear).then_some("allow_clear=1");
+    let device = lib.open(options).map_err(err)?;
+    Ok(Opened {
+        carrier: Carrier::J2534(device),
+        sim: None,
+        network: None,
+    })
+}
+
+#[cfg(target_os = "android")]
+fn open_j2534(target: &Target) -> Result<Opened, LinkError> {
+    Err(LinkError::Open {
+        target: target.describe(),
+        reason: "J2534 pass-thru devices work in the desktop build only".into(),
+    })
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct J2534Entry {
+    pub name: String,
+    pub label: String,
+    pub library: String,
+    pub source: String,
+    pub protocols: Vec<String>,
+    pub problem: Option<String>,
+}
+
+#[cfg(not(target_os = "android"))]
+pub fn list_j2534() -> Vec<J2534Entry> {
+    j2534::discover()
+        .into_iter()
+        .map(|d| J2534Entry {
+            label: d.label(),
+            library: d.library.display().to_string(),
+            name: d.name,
+            source: d.source,
+            protocols: d.protocols,
+            problem: d.problem,
+        })
+        .collect()
+}
+
+#[cfg(target_os = "android")]
+pub fn list_j2534() -> Vec<J2534Entry> {
+    Vec::new()
+}
+
+pub const J2534_SIM_NAME: &str = "sim";
 
 fn open_network(target: &Target) -> Result<Opened, LinkError> {
     let spec = target.sim_network.trim();
@@ -151,13 +256,17 @@ fn open_network(target: &Target) -> Result<Opened, LinkError> {
     let runner = Runner::start(Network::new(file));
     let (link, sim) = spawn_network(profile, runner.port("diagbench app"));
     Ok(Opened {
-        link: Box::new(link),
+        carrier: Carrier::Elm(Box::new(link)),
         sim: Some(sim),
         network: Some(runner),
     })
 }
 
-pub fn open(target: &Target, ble_scan: Duration) -> Result<Opened, LinkError> {
+pub fn open(
+    target: &Target,
+    ble_scan: Duration,
+    devices: &dyn Devices,
+) -> Result<Opened, LinkError> {
     if let Some(reason) = target.problem() {
         return Err(LinkError::Open {
             target: target.describe(),
@@ -176,26 +285,27 @@ pub fn open(target: &Target, ble_scan: Duration) -> Result<Opened, LinkError> {
             };
             let (link, sim) = spawn(profile, car);
             Ok(Opened {
-                link: Box::new(link),
+                carrier: Carrier::Elm(Box::new(link)),
                 sim: Some(sim),
                 network: None,
             })
         }
-        Kind::Serial => Ok(Opened {
-            link: Box::new(link::open_serial(target.serial_path.trim(), target.baud)?),
-            sim: None,
-            network: None,
-        }),
+        Kind::Serial => Ok(elm(Box::new(link::open_serial(
+            target.serial_path.trim(),
+            target.baud,
+        )?))),
         Kind::Wifi => {
             let port = target.wifi_port.trim().parse().expect("checked by problem");
-            Ok(Opened {
-                link: Box::new(link::open_tcp(target.wifi_host.trim(), port)?),
-                sim: None,
-                network: None,
-            })
+            Ok(elm(Box::new(link::open_tcp(
+                target.wifi_host.trim(),
+                port,
+            )?)))
         }
-        Kind::Ble => open_ble(target.ble.trim(), ble_scan),
         Kind::Replay => open_replay(target),
+        Kind::Ble => plain(devices.open_ble(target.ble.trim(), ble_scan)?),
+        Kind::Bluetooth => plain(devices.open_bluetooth(target.bluetooth.trim())?),
+        Kind::Usb => plain(devices.open_usb(target.usb.trim(), target.baud)?),
+        Kind::J2534 => open_j2534(target),
     }
 }
 
@@ -207,28 +317,11 @@ fn open_replay(target: &Target) -> Result<Opened, LinkError> {
             reason,
         })?;
     let (link, _handle) = elm_sim::spawn_replay(replay);
-    Ok(Opened {
-        link: Box::new(link),
-        sim: None,
-        network: None,
-    })
+    Ok(elm(Box::new(link)))
 }
 
-#[cfg(feature = "ble")]
-fn open_ble(name: &str, scan: Duration) -> Result<Opened, LinkError> {
-    Ok(Opened {
-        link: Box::new(link::open_ble(name, scan)?),
-        sim: None,
-        network: None,
-    })
-}
-
-#[cfg(not(feature = "ble"))]
-fn open_ble(name: &str, _scan: Duration) -> Result<Opened, LinkError> {
-    Err(LinkError::Open {
-        target: format!("Bluetooth LE {name}"),
-        reason: "this build has no Bluetooth LE".into(),
-    })
+fn plain(link: Box<dyn Link>) -> Result<Opened, LinkError> {
+    Ok(elm(link))
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

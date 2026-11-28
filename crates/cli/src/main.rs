@@ -4,7 +4,7 @@ use std::thread;
 use std::time::Duration;
 
 use clap::{Parser, Subcommand};
-use elm::{AdapterReport, CheckResult, DtcReport, EcuDtcs, Elm, ElmError, Timeouts};
+use elm::{AdapterReport, CheckResult, DtcReport, EcuDtcs, Elm, ElmError, ObdReads, Timeouts};
 use isotp::CanId;
 use link::Link;
 use obd::pid_info;
@@ -16,6 +16,7 @@ macro_rules! say {
     }};
 }
 
+mod j2534_cmd;
 mod kwp_cmd;
 mod obd_cmd;
 mod sim_cmd;
@@ -135,6 +136,8 @@ enum Command {
         about = "simulated CAN networks: list the shipped ones, check a file, or run one with its traffic"
     )]
     Sim(sim_cmd::SimArgs),
+    #[command(about = "J2534 pass-thru devices: list the installed ones")]
+    J2534(j2534_cmd::J2534Args),
 }
 
 fn parse_pid(s: &str) -> Result<u8, String> {
@@ -222,17 +225,40 @@ fn run<L: Link>(
 ) -> Result<bool, ElmError> {
     say!(out, "link: {}", elm.link().describe());
     connect(elm, out)?;
+    if let Command::Scan = command {
+        let mf = elm.check_multi_frame();
+        say!(out, "  check {:<4} {}: {}", mf.result, mf.name, mf.detail);
+        if mf.result == CheckResult::Fail {
+            say!(
+                out,
+                "  note: multi-frame answers (VIN, calibration ids) may be cut short by this adapter"
+            );
+        }
+    }
+    obd_commands(
+        elm,
+        command,
+        expected,
+        |elm, ecu, confirm, out| {
+            let mut target = ObdTarget::new(elm, ecu).map_err(ElmError::Usage)?;
+            gated_write(&mut target, confirm, &Function::ObdClear, out).map_err(ElmError::Usage)
+        },
+        out,
+    )
+}
+
+type ClearFn<O> = fn(&mut O, CanId, Option<CanId>, &mut Out) -> Result<writes::Report, ElmError>;
+
+fn obd_commands<O: ObdReads>(
+    elm: &mut O,
+    command: &Command,
+    expected: &[can_net_sim::ModuleInfo],
+    clear: ClearFn<O>,
+    out: &mut Out,
+) -> Result<bool, ElmError> {
     let mut all_ok = true;
     match command {
         Command::Scan => {
-            let mf = elm.check_multi_frame();
-            say!(out, "  check {:<4} {}: {}", mf.result, mf.name, mf.detail);
-            if mf.result == CheckResult::Fail {
-                say!(
-                    out,
-                    "  note: multi-frame answers (VIN, calibration ids) may be cut short by this adapter"
-                );
-            }
             let pids = elm.supported_pids()?;
             let found = elm.find_modules()?;
             print_modules(out, &found, expected);
@@ -295,14 +321,13 @@ fn run<L: Link>(
         Command::Readiness => obd_cmd::readiness(elm, out)?,
         Command::Tests => obd_cmd::tests(elm, out)?,
         Command::Clear { ecu, confirm } => {
-            let mut target = ObdTarget::new(elm, *ecu).map_err(ElmError::Usage)?;
-            let report = gated_write(&mut target, *confirm, &Function::ObdClear, out)
-                .map_err(ElmError::Usage)?;
+            let report = clear(elm, *ecu, *confirm, out)?;
             all_ok = report.done();
         }
         Command::Uds(_) => unreachable!("uds runs through run_uds"),
         Command::Kwp(_) => unreachable!("kwp runs through run_kwp"),
         Command::Sim(_) => unreachable!("sim runs through sim_cmd"),
+        Command::J2534(_) => unreachable!("j2534 runs through j2534_cmd"),
     }
     Ok(all_ok)
 }
@@ -370,10 +395,26 @@ fn save_recording(path: &std::path::Path, lines: &link::Recording) {
     }
 }
 
+fn report_code(result: Result<bool, String>) -> ExitCode {
+    match result {
+        Ok(true) => ExitCode::SUCCESS,
+        Ok(false) => ExitCode::FAILURE,
+        Err(e) => {
+            eprintln!("error: {e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
 fn main() -> ExitCode {
     let cli = Cli::parse();
     if let Command::Sim(args) = &cli.command {
         return sim_cmd::run(args);
+    }
+    if let Command::J2534(args) = &cli.command {
+        return match args.command {
+            j2534_cmd::J2534Command::List => j2534_cmd::list(),
+        };
     }
     let link_text = match (&cli.link, &cli.sim_net, cli.sim) {
         (Some(l), _, _) => l.clone(),
@@ -429,6 +470,34 @@ fn main() -> ExitCode {
         .map(|r| r.with(|n| n.info()))
         .unwrap_or_default();
     let code = match (opened.carrier, &cli.command) {
+        (Carrier::J2534(j), Command::Uds(args)) => {
+            let report = run_uds(UdsCarrier::J2534(j), args, timeouts, &mut out);
+            if cli.verbose {
+                for e in &report.log {
+                    eprintln!("uds {}", e.replace('\n', "\nuds "));
+                }
+            }
+            report_code(report.result)
+        }
+        (Carrier::J2534(j), Command::Kwp(args)) => {
+            let report = run_kwp(KwpCarrier::J2534(j), args, timeouts, cli.verbose, &mut out);
+            if cli.verbose {
+                for e in &report.log {
+                    eprintln!("{e}");
+                }
+            }
+            for note in &report.notes {
+                eprintln!("note: {note}");
+            }
+            report_code(report.result)
+        }
+        (Carrier::J2534(j), command) => {
+            j2534_cmd::describe(&j, &mut out);
+            let result = j2534_cmd::obd(&j, timeouts.command, &mut out).and_then(|mut obd| {
+                obd_commands(&mut obd, command, &expected, j2534_cmd::clear, &mut out)
+            });
+            report_code(result.map_err(|e| e.to_string()))
+        }
         (Carrier::Can(_), Command::Kwp(_)) => {
             eprintln!(
                 "error: a SocketCAN link carries only the uds commands; kwp needs an ELM327 or a K-line cable"
@@ -439,7 +508,7 @@ fn main() -> ExitCode {
             let carrier = match carrier {
                 Carrier::Elm(l) => KwpCarrier::Elm(l),
                 Carrier::Kline(k) => KwpCarrier::Kline(k),
-                Carrier::Can(_) => unreachable!("matched above"),
+                Carrier::Can(_) | Carrier::J2534(_) => unreachable!("matched above"),
             };
             let report = run_kwp(carrier, args, timeouts, cli.verbose, &mut out);
             if cli.verbose {
@@ -469,7 +538,7 @@ fn main() -> ExitCode {
             let carrier = match carrier {
                 Carrier::Elm(l) => UdsCarrier::Elm(l),
                 Carrier::Can(b) => UdsCarrier::Can(b),
-                Carrier::Kline(_) => unreachable!("matched above"),
+                Carrier::Kline(_) | Carrier::J2534(_) => unreachable!("matched above"),
             };
             let report = run_uds(carrier, args, timeouts, &mut out);
             if cli.verbose {

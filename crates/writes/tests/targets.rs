@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use elm::{Elm, ElmTransport, Timeouts};
+use elm::{Elm, ElmTransport, ObdReads, Timeouts};
 use elm_sim::{Bus, Car, Profile, SimHandle, spawn};
 use isotp::{CanChannel, CanId, IsoTpConfig, VirtualBus};
 use uds::UdsClient;

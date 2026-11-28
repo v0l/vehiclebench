@@ -102,6 +102,7 @@ fn parse_group(s: &str) -> Result<u16, String> {
 pub enum KwpCarrier {
     Elm(Box<dyn Link>),
     Kline(Box<dyn KLine>),
+    J2534(Box<crate::j2534_cmd::Opened>),
 }
 
 pub struct KwpReport {
@@ -163,9 +164,47 @@ pub fn run_kwp(
                 log: Vec::new(),
                 notes: Vec::new(),
             },
+            KwpCarrier::J2534(_) => KwpReport {
+                result: Err("pulse-test drives the break line of a dumb K-line cable; a J2534 device makes the init pulses itself. Use --link kline:/dev/ttyUSB0".into()),
+                log: Vec::new(),
+                notes: Vec::new(),
+            },
         };
     }
     match carrier {
+        KwpCarrier::J2534(opened) => {
+            crate::j2534_cmd::describe(&opened, out);
+            let mut k = match crate::j2534_cmd::kwp(&opened, args) {
+                Ok(k) => k,
+                Err(e) => {
+                    return KwpReport {
+                        result: Err(init_hint(e, args)),
+                        log: Vec::new(),
+                        notes: Vec::new(),
+                    };
+                }
+            };
+            say!(
+                out,
+                "init: {} by the device to {:02X}, key bytes {}",
+                k.init(),
+                match args.init {
+                    InitArg::Fast => args.ecu,
+                    InitArg::FiveBaud => args.init_address,
+                },
+                k.keys().describe()
+            );
+            let mut notes = Vec::new();
+            if !k.keys().is_kwp2000() {
+                notes.push(format!(
+                    "key byte 2 is {:02X}, not 8F: this ECU may not speak KWP2000",
+                    k.keys().kb2
+                ));
+            }
+            let result = commands(&mut k, &args.command, out);
+            let log = exchange_log(k.log());
+            KwpReport { result, log, notes }
+        }
         KwpCarrier::Kline(line) => {
             say!(out, "link: {}", line.describe());
             let mut client = KwpClient::new(line, args.ecu);
@@ -206,20 +245,7 @@ pub fn run_kwp(
                 }
                 Err(e) => Err(init_hint(e, args)),
             };
-            let log = client
-                .log()
-                .iter()
-                .map(|(req, answers)| {
-                    let mut s = format!("> {}", hex(req));
-                    for a in answers {
-                        s.push_str(&format!("\n< {}", hex(a)));
-                    }
-                    if answers.is_empty() {
-                        s.push_str("\n< nothing");
-                    }
-                    s
-                })
-                .collect();
+            let log = exchange_log(client.log());
             KwpReport { result, log, notes }
         }
         KwpCarrier::Elm(link) => {
@@ -278,6 +304,21 @@ pub fn run_kwp(
             KwpReport { result, log, notes }
         }
     }
+}
+
+fn exchange_log(log: &[(Vec<u8>, Vec<Vec<u8>>)]) -> Vec<String> {
+    log.iter()
+        .map(|(req, answers)| {
+            let mut s = format!("> {}", hex(req));
+            for a in answers {
+                s.push_str(&format!("\n< {}", hex(a)));
+            }
+            if answers.is_empty() {
+                s.push_str("\n< nothing");
+            }
+            s
+        })
+        .collect()
 }
 
 fn init_hint(e: KwpError, args: &KwpArgs) -> String {

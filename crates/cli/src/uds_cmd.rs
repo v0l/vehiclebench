@@ -127,6 +127,7 @@ pub fn config_for(args: &UdsArgs, twenty_nine: bool) -> IsoTpConfig {
 pub enum UdsCarrier {
     Elm(Box<dyn Link>),
     Can(Box<dyn CanBus>),
+    J2534(Box<crate::j2534_cmd::Opened>),
 }
 
 pub struct UdsReport {
@@ -200,6 +201,28 @@ pub fn run_uds(
             let config = config_for(args, twenty_nine);
             let mut client = UdsClient::with_timing(CanChannel::new(bus, config), timing);
             let result = commands(&mut client, &args.command, writes::ecu_battery, out);
+            UdsReport {
+                result,
+                log: client.log().iter().map(|x| x.text()).collect(),
+                elm_transcript: Vec::new(),
+            }
+        }
+        UdsCarrier::J2534(opened) => {
+            crate::j2534_cmd::describe(&opened, out);
+            let twenty_nine = args.tx.is_some_and(|t| t.is_extended());
+            let config = config_for(args, twenty_nine);
+            let channel = match crate::j2534_cmd::uds_channel(&opened, &config) {
+                Ok(c) => c,
+                Err(e) => {
+                    return UdsReport {
+                        result: Err(e.to_string()),
+                        log: Vec::new(),
+                        elm_transcript: Vec::new(),
+                    };
+                }
+            };
+            let mut client = UdsClient::with_timing(channel, timing);
+            let result = commands(&mut client, &args.command, crate::j2534_cmd::battery, out);
             UdsReport {
                 result,
                 log: client.log().iter().map(|x| x.text()).collect(),

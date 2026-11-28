@@ -39,6 +39,11 @@ pub enum Chip {
         firmware: String,
         device: Option<String>,
     },
+    PassThru {
+        device: String,
+        firmware: String,
+        api: String,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -46,6 +51,7 @@ pub enum Verdict {
     Stn,
     LooksGenuine,
     LikelyClone { reasons: Vec<String> },
+    PassThru,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -62,6 +68,9 @@ impl AdapterReport {
     pub fn verdict(&self) -> Verdict {
         if matches!(self.chip, Chip::Stn { .. }) {
             return Verdict::Stn;
+        }
+        if matches!(self.chip, Chip::PassThru { .. }) {
+            return Verdict::PassThru;
         }
         let reasons: Vec<String> = self
             .checks
@@ -87,12 +96,16 @@ impl AdapterReport {
                 Some(d) => format!("{d} ({firmware})"),
                 None => firmware.clone(),
             },
+            Chip::PassThru { device, .. } => format!("J2534 {device}"),
         }
     }
 
     pub fn verdict_message(&self) -> String {
         match self.verdict() {
             Verdict::Stn => "STN chip (OBDLink family): ELM327 command set plus ST commands".into(),
+            Verdict::PassThru => {
+                "a J2534 pass-thru device: no ELM327 commands, no clone checks".into()
+            }
             Verdict::LooksGenuine => {
                 "no clone sign found (these checks cannot prove a chip genuine)".into()
             }

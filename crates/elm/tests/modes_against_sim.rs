@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use elm::{EcuId, Elm, Timeouts};
+use elm::{EcuId, Elm, ObdReads, Timeouts};
 use elm_sim::{Bus, Car, Profile, spawn};
 use obd::{Dtc, Ignition, LimitKind, MonitorId};
 

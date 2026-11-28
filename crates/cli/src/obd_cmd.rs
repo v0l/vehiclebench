@@ -1,5 +1,4 @@
-use elm::{EcuReadiness, EcuTests, Elm, ElmError, FreezeFrame};
-use link::Link;
+use elm::{EcuReadiness, EcuTests, ElmError, FreezeFrame, ObdReads};
 use obd::{LEGACY_TEST_NOTE, LimitKind, Monitor, Reading};
 
 use crate::Out;
@@ -18,7 +17,7 @@ pub fn number(v: f64) -> String {
     if t == "-0" { "0".into() } else { t.into() }
 }
 
-pub fn read_all_frames<L: Link>(elm: &mut Elm<L>) -> Result<Vec<FreezeFrame>, ElmError> {
+pub fn read_all_frames<O: ObdReads + ?Sized>(elm: &mut O) -> Result<Vec<FreezeFrame>, ElmError> {
     let mut out = Vec::new();
     for frame in 0..MAX_FRAMES {
         let got = elm.read_freeze_frames(frame)?;
@@ -39,7 +38,7 @@ fn print_frame(out: &mut Out, f: &FreezeFrame, indent: &str) {
     }
 }
 
-pub fn freeze<L: Link>(elm: &mut Elm<L>, out: &mut Out) -> Result<(), ElmError> {
+pub fn freeze<O: ObdReads + ?Sized>(elm: &mut O, out: &mut Out) -> Result<(), ElmError> {
     let stored = elm.read_dtcs()?.stored;
     let frames = read_all_frames(elm)?;
     say!(
@@ -123,7 +122,7 @@ pub fn print_readiness(out: &mut Out, list: &[EcuReadiness]) {
     }
 }
 
-pub fn readiness<L: Link>(elm: &mut Elm<L>, out: &mut Out) -> Result<(), ElmError> {
+pub fn readiness<O: ObdReads + ?Sized>(elm: &mut O, out: &mut Out) -> Result<(), ElmError> {
     let list = elm.read_readiness()?;
     say!(out, "readiness monitors (mode 01 PID 01 and 41):");
     print_readiness(out, &list);
@@ -180,7 +179,7 @@ pub fn print_tests(out: &mut Out, list: &[EcuTests]) -> usize {
     failed
 }
 
-pub fn tests<L: Link>(elm: &mut Elm<L>, out: &mut Out) -> Result<(), ElmError> {
+pub fn tests<O: ObdReads + ?Sized>(elm: &mut O, out: &mut Out) -> Result<(), ElmError> {
     let list = elm.read_tests()?;
     say!(out, "on-board monitor test results (mode 06):");
     if list.is_empty() {
