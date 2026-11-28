@@ -700,6 +700,7 @@ fn every_view_fits_a_phone() {
         (Tab::Readiness, "readiness"),
         (Tab::Tests, "tests"),
         (Tab::Live, "live"),
+        (Tab::Log, "export"),
         (Tab::Vehicle, "vehicle"),
         (Tab::Settings, "settings"),
     ] {
@@ -733,4 +734,240 @@ fn every_view_fits_a_phone() {
             rig.click("stop");
         }
     }
+}
+
+fn scratch(name: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("diagbench-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+fn settled(a: &App) -> bool {
+    a.codes.is_some()
+        && !a.codes_busy
+        && a.vehicle.is_some()
+        && !a.vehicle_busy
+        && a.readiness.is_some()
+        && !a.readiness_busy
+        && a.tests.is_some()
+        && !a.tests_busy
+}
+
+fn recorded(rig: &mut Rig, dir: &std::path::Path, scrub: bool) -> (PathBuf, Vec<f32>) {
+    {
+        let app = rig.h.state_mut();
+        app.dir = dir.to_path_buf();
+        app.scrub = scrub;
+        app.set_record(true);
+    }
+    rig.connect();
+    rig.until("everything read", settled);
+    rig.tab(Tab::Live);
+    rig.click("start");
+    rig.until("four readings", |a| {
+        a.live.history.get(&0x0C).is_some_and(|h| h.len() >= 4)
+    });
+    rig.click("stop");
+    rig.until("live to stop", |a| !a.live.running);
+    let live = rig.h.state().live.history[&0x0C][..3].to_vec();
+    rig.h.state_mut().set_record(false);
+    rig.until("the recording to be saved", |a| a.saved_note.is_some());
+    let (path, lines) = rig
+        .h
+        .state()
+        .saved_note
+        .clone()
+        .unwrap()
+        .expect("recording saved");
+    assert!(lines > 20, "{lines}");
+    (path, live)
+}
+
+fn code_list(a: &App) -> Vec<String> {
+    let c = a.codes.as_ref().unwrap();
+    let mut out = Vec::new();
+    for list in [&c.stored, &c.pending, &c.permanent] {
+        for g in list.as_ref().unwrap() {
+            for d in &g.codes {
+                out.push(d.to_string());
+            }
+        }
+    }
+    out
+}
+
+#[test]
+fn a_recording_made_in_the_app_replays_to_the_same_codes_and_values() {
+    let dir = scratch("replay");
+    let mut rig = Rig::new("genuine", fast(), DESKTOP);
+    let (path, live) = recorded(&mut rig, &dir, true);
+    let original = code_list(rig.h.state());
+    assert!(original.iter().any(|c| c == "P0420"), "{original:?}");
+
+    let mut replay = Rig::new("genuine", fast(), DESKTOP);
+    {
+        let t = &mut replay.h.state_mut().target;
+        t.kind = diagbench_app::target::Kind::Replay;
+        t.replay_path = path.display().to_string();
+    }
+    replay.h.state_mut().connect();
+    replay.until("the connect to finish", |a| {
+        matches!(a.link, Link::Connected(_) | Link::Failed(_))
+    });
+    assert!(
+        matches!(replay.h.state().link, Link::Connected(_)),
+        "{}",
+        replay.text()
+    );
+    replay.until("everything read", settled);
+    assert_eq!(code_list(replay.h.state()), original);
+    replay.tab(Tab::Live);
+    replay.click("start");
+    replay.until("three readings", |a| {
+        a.live.history.get(&0x0C).is_some_and(|h| h.len() >= 3)
+    });
+    assert_eq!(replay.h.state().live.history[&0x0C][..3], live[..]);
+    replay.shot("replay-desktop");
+}
+
+#[test]
+fn the_scrub_is_on_by_default_and_a_saved_recording_has_no_vin() {
+    let dir = scratch("scrub");
+    let mut rig = Rig::new("genuine", fast(), DESKTOP);
+    assert!(rig.h.state().scrub);
+    let (path, _) = recorded(&mut rig, &dir, true);
+    let text = std::fs::read_to_string(path).unwrap();
+    assert!(text.contains("scrubbed"), "{text}");
+    assert!(!text.contains("314434"), "{text}");
+    assert!(!text.contains("1D4GP"), "{text}");
+}
+
+#[test]
+fn turning_the_scrub_off_keeps_the_vin() {
+    let dir = scratch("keep");
+    let mut rig = Rig::new("genuine", fast(), DESKTOP);
+    let (path, _) = recorded(&mut rig, &dir, false);
+    let text = std::fs::read_to_string(path).unwrap();
+    assert!(text.contains("314434"), "{text}");
+    assert!(!text.contains("scrubbed"), "{text}");
+}
+
+#[test]
+fn the_recording_view_in_settings_fits_both_sizes() {
+    for (size, name) in [(DESKTOP, "desktop"), (PHONE, "phone")] {
+        let mut rig = Rig::new("genuine", fast(), size);
+        rig.h.state_mut().set_record(true);
+        rig.tab(Tab::Settings);
+        assert!(rig.sees("scrub VINs and serial numbers"), "{}", rig.text());
+        assert_eq!(rig.overflow(), None, "{name}");
+        rig.shot(&format!("settings-record-{name}"));
+    }
+}
+
+#[test]
+fn the_connect_page_opens_a_recording_with_the_picker() {
+    let mut rig = Rig::new("genuine", fast(), PHONE);
+    rig.h.state_mut().target.kind = diagbench_app::target::Kind::Replay;
+    rig.frames(3);
+    rig.click("open a recording");
+    rig.frames(3);
+    assert!(rig.h.state().browsing(), "{}", rig.text());
+    rig.shot("recording-picker-phone");
+}
+
+fn live_export(size: egui::Vec2, name: &str) {
+    let dir = scratch(name);
+    let mut rig = connected("genuine", size);
+    rig.tab(Tab::Live);
+    rig.click("start");
+    rig.until("readings", |a| a.samples.len() >= 3);
+    rig.click("stop");
+    rig.until("live to stop", |a| !a.live.running);
+    rig.tab(Tab::Log);
+    rig.h.state_mut().export_csv(&dir);
+    let path = rig
+        .h
+        .state()
+        .export_note
+        .clone()
+        .unwrap()
+        .expect("csv written");
+    let text = std::fs::read_to_string(path).unwrap();
+    let mut lines = text.lines();
+    assert_eq!(
+        lines.next().unwrap(),
+        "timestamp,Engine coolant temperature (C),Engine speed (rpm),Vehicle speed (km/h)"
+    );
+    let rows: Vec<&str> = lines.collect();
+    assert!(rows.len() >= 3, "{text}");
+    for r in rows {
+        let cells: Vec<&str> = r.split(',').collect();
+        assert_eq!(cells.len(), 4, "{r}");
+        assert!(
+            cells[0].len() == 24 && cells[0].ends_with('Z') && cells[0].contains('T'),
+            "{r}"
+        );
+        assert!(cells[1..].iter().all(|c| c.parse::<f64>().is_ok()), "{r}");
+    }
+    assert_eq!(rig.overflow(), None, "{name}");
+    rig.shot(&format!("live-export-{name}"));
+}
+
+#[test]
+fn live_data_exports_csv_with_units_and_timestamps_on_desktop() {
+    live_export(DESKTOP, "desktop");
+}
+
+#[test]
+fn live_data_exports_csv_with_units_and_timestamps_on_a_phone() {
+    live_export(PHONE, "phone");
+}
+
+#[test]
+fn the_export_button_opens_the_folder_browser() {
+    let mut rig = connected("genuine", DESKTOP);
+    rig.tab(Tab::Live);
+    rig.click("start");
+    rig.until("readings", |a| a.samples.len() >= 2);
+    rig.click("stop");
+    rig.until("live to stop", |a| !a.live.running);
+    rig.tab(Tab::Log);
+    rig.click("export csv");
+    rig.frames(3);
+    assert!(rig.h.state().browsing());
+}
+
+fn trip(size: egui::Vec2, name: &str) {
+    let dir = scratch(name);
+    let mut rig = connected("genuine", size);
+    rig.h.state_mut().dir = dir.clone();
+    rig.h.state_mut().trip_ms = 100;
+    rig.tab(Tab::Log);
+    rig.click("start trip");
+    rig.until("trip rows", |a| {
+        a.trip.as_ref().is_some_and(|t| t.rows >= 3)
+    });
+    let t = rig.text();
+    assert!(t.contains("rows") && t.contains("00:00:"), "{t}");
+    assert!(t.contains(" B") || t.contains("kB"), "{t}");
+    assert_eq!(rig.overflow(), None, "{name}");
+    rig.shot(&format!("trip-{name}"));
+    let before = rig.h.state().trip.as_ref().unwrap().rows;
+    rig.click("stop trip");
+    assert!(rig.h.state().trip.is_none());
+    let path = rig.h.state().trip_note.clone().unwrap().expect("saved");
+    let text = std::fs::read_to_string(path).unwrap();
+    assert!(text.lines().count() > before, "{text}");
+    assert!(text.starts_with("timestamp,Engine"), "{text}");
+}
+
+#[test]
+fn a_trip_log_shows_rows_duration_and_size_while_running_on_desktop() {
+    trip(DESKTOP, "desktop");
+}
+
+#[test]
+fn a_trip_log_shows_rows_duration_and_size_while_running_on_a_phone() {
+    trip(PHONE, "phone");
 }

@@ -1,6 +1,8 @@
 use std::collections::{BTreeMap, BTreeSet};
+use std::io::Write;
+use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
-use std::time::Duration;
+use std::time::{Duration, Instant, SystemTime};
 
 use can_net_sim::shipped::{SHIPPED, shipped};
 use egui::{Align, Layout, Stroke, Ui};
@@ -16,6 +18,7 @@ use writes::{
 };
 
 use crate::explain::{Problem, chip_words, clone_warning, verdict_words};
+use crate::export::{Sample, csv, file_stamp, header, row as csv_row};
 use crate::target::{BAUDS, Kind, Port, SIM_BUSES, Target, list_ports};
 use crate::wmi;
 use crate::worker::{Codes, Command, Connected, Event, STAGES, Timing, Vehicle, Worker};
@@ -29,6 +32,7 @@ pub enum Tab {
     Readiness,
     Tests,
     Live,
+    Log,
     Vehicle,
     Settings,
 }
@@ -39,6 +43,7 @@ pub const TABS: &[(Tab, &str)] = &[
     (Tab::Readiness, "readiness"),
     (Tab::Tests, "tests"),
     (Tab::Live, "live data"),
+    (Tab::Log, "export"),
     (Tab::Vehicle, "vehicle"),
     (Tab::Settings, "settings"),
 ];
@@ -48,6 +53,51 @@ const ANSWER_MS: &[u64] = &[100, 250, 500, 1000, 2000, 3000, 5000, 10000];
 const SEARCH_MS: &[u64] = &[2000, 5000, 10000, 15000, 30000];
 const LIVE_MS: &[u64] = &[0, 100, 250, 500, 1000, 2000];
 const BLE_SCAN_S: &[u64] = &[3, 5, 10, 20];
+const TRIP_MS: &[u64] = &[100, 500, 1000, 2000, 5000, 10000, 30000, 60000];
+const MAX_SAMPLES: usize = 5000;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Pick {
+    Network,
+    Recording,
+    ExportFolder,
+}
+
+pub struct Trip {
+    pub path: PathBuf,
+    pub pids: Vec<u8>,
+    pub started: Instant,
+    pub last: Option<Instant>,
+    pub rows: usize,
+    pub bytes: usize,
+    file: std::fs::File,
+}
+
+impl Trip {
+    pub fn elapsed(&self) -> Duration {
+        self.started.elapsed()
+    }
+}
+
+fn clock(d: Duration) -> String {
+    let s = d.as_secs();
+    format!("{:02}:{:02}:{:02}", s / 3600, s % 3600 / 60, s % 60)
+}
+
+fn size_words(bytes: usize) -> String {
+    if bytes < 1024 {
+        format!("{bytes} B")
+    } else {
+        format!("{:.1} kB", bytes as f64 / 1024.0)
+    }
+}
+
+fn data_dir() -> PathBuf {
+    let home = std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(std::env::temp_dir);
+    home.join("diagbench")
+}
 
 #[cfg(target_os = "android")]
 const TOP_INSET: i8 = 40;
@@ -120,7 +170,16 @@ pub struct App {
     pub clearing: bool,
     pub clear_report: Option<Report>,
     verified: Verified,
-    browser: Option<Browser>,
+    browser: Option<(Pick, Browser)>,
+    pub record: bool,
+    pub scrub: bool,
+    pub dir: PathBuf,
+    pub saved_note: Option<Result<(PathBuf, usize), String>>,
+    pub samples: Vec<Sample>,
+    pub export_note: Option<Result<PathBuf, String>>,
+    pub trip: Option<Trip>,
+    pub trip_ms: u64,
+    pub trip_note: Option<Result<PathBuf, String>>,
 }
 
 fn ecu_name(ecu: &EcuId) -> String {
@@ -207,6 +266,104 @@ impl App {
             clear_report: None,
             verified: Verified::shipped(),
             browser: None,
+            record: false,
+            scrub: true,
+            dir: data_dir(),
+            saved_note: None,
+            samples: Vec::new(),
+            export_note: None,
+            trip: None,
+            trip_ms: 1000,
+            trip_note: None,
+        }
+    }
+
+    pub fn set_record(&mut self, on: bool) {
+        self.record = on;
+        self.send_record();
+    }
+
+    fn send_record(&self) {
+        self.worker.send(Command::Record {
+            on: self.record,
+            scrub: self.scrub,
+            dir: self.dir.clone(),
+        });
+    }
+
+    pub fn export_csv(&mut self, dir: &std::path::Path) {
+        let pids: Vec<u8> = self.live.picked.iter().copied().collect();
+        let path = dir.join(format!("livedata-{}.csv", file_stamp(SystemTime::now())));
+        let result = std::fs::create_dir_all(dir)
+            .and_then(|_| std::fs::write(&path, csv(&pids, &self.samples)))
+            .map(|_| path.clone())
+            .map_err(|e| format!("could not write {}: {e}", path.display()));
+        self.export_note = Some(result);
+    }
+
+    pub fn start_trip(&mut self) {
+        if self.connected().is_none() || self.live.picked.is_empty() || self.trip.is_some() {
+            return;
+        }
+        let pids: Vec<u8> = self.live.picked.iter().copied().collect();
+        let path = self
+            .dir
+            .join(format!("trip-{}.csv", file_stamp(SystemTime::now())));
+        let head = format!("{}\n", header(&pids));
+        let opened = std::fs::create_dir_all(&self.dir)
+            .and_then(|_| std::fs::File::create(&path))
+            .and_then(|mut f| f.write_all(head.as_bytes()).map(|_| f));
+        match opened {
+            Ok(file) => {
+                self.trip = Some(Trip {
+                    path,
+                    pids,
+                    started: Instant::now(),
+                    last: None,
+                    rows: 0,
+                    bytes: head.len(),
+                    file,
+                });
+                self.trip_note = None;
+                if !self.live.running {
+                    self.start_live();
+                }
+            }
+            Err(e) => {
+                self.trip_note = Some(Err(format!("could not write {}: {e}", path.display())));
+            }
+        }
+    }
+
+    pub fn stop_trip(&mut self) {
+        if let Some(t) = self.trip.take() {
+            let _ = t.file.sync_all();
+            self.trip_note = Some(Ok(t.path));
+        }
+    }
+
+    fn log_trip(&mut self, s: &Sample) {
+        let Some(t) = &mut self.trip else {
+            return;
+        };
+        let due = t
+            .last
+            .is_none_or(|l| l.elapsed() >= Duration::from_millis(self.trip_ms));
+        if !due {
+            return;
+        }
+        let line = format!("{}\n", csv_row(s.at, &t.pids, &s.values));
+        match t.file.write_all(line.as_bytes()) {
+            Ok(()) => {
+                t.last = Some(Instant::now());
+                t.rows += 1;
+                t.bytes += line.len();
+            }
+            Err(e) => {
+                let path = t.path.display().to_string();
+                self.trip = None;
+                self.trip_note = Some(Err(format!("could not write {path}: {e}")));
+            }
         }
     }
 
@@ -308,6 +465,7 @@ impl App {
         self.live.running = false;
         self.live.latest.clear();
         self.live.history.clear();
+        self.samples.clear();
         self.clear_dialog = None;
         self.clear_report = None;
         self.worker
@@ -428,7 +586,18 @@ impl App {
                 }
                 self.live.latest.insert(pid, r);
             }
-            Event::LiveStopped => self.live.running = false,
+            Event::LiveStopped => {
+                self.live.running = false;
+                self.stop_trip();
+            }
+            Event::Sample(s) => {
+                self.log_trip(&s);
+                self.samples.push(s);
+                if self.samples.len() > MAX_SAMPLES {
+                    self.samples.remove(0);
+                }
+            }
+            Event::Saved(r) => self.saved_note = Some(r),
             Event::Cleared(r) => {
                 self.clearing = false;
                 let done = r.done();
@@ -495,6 +664,7 @@ impl App {
                                 Tab::Readiness => self.readiness_view(ui),
                                 Tab::Tests => self.tests_view(ui),
                                 Tab::Live => self.live_view(ui),
+                                Tab::Log => self.log_view(ui),
                                 Tab::Vehicle => self.vehicle_view(ui),
                                 Tab::Settings => self.settings_view(ui),
                             }
@@ -522,7 +692,22 @@ impl App {
                     Link::Failed(_) => ("failed", false, true),
                 };
                 lamp(ui, text, on, fault);
+                if self.record {
+                    lamp(ui, "recording", true, true);
+                }
             });
+        });
+        ui.add_space(4.0);
+        ui.horizontal(|ui| {
+            let mut on = self.record;
+            ui.checkbox(&mut on, "Record")
+                .on_hover_text("Write every line sent to and read from the adapter to a log file");
+            if on != self.record {
+                self.set_record(on);
+            }
+            if let Some(Ok((path, n))) = &self.saved_note {
+                hint(ui, &format!("saved {n} lines to {}", path.display()));
+            }
         });
         ui.add_space(4.0);
         tabs(ui, &mut self.tab, TABS);
@@ -577,6 +762,7 @@ impl App {
                         (Kind::Serial, "USB or Bluetooth serial".to_string()),
                         (Kind::Wifi, "Wi-Fi".to_string()),
                         (Kind::Ble, "Bluetooth LE".to_string()),
+                        (Kind::Replay, "recording".to_string()),
                     ],
                 );
             });
@@ -591,6 +777,30 @@ impl App {
                         field(ui, &mut self.target.wifi_port, "35000");
                     });
                     hint(ui, "Join the adapter's own Wi-Fi network first.");
+                }
+                Kind::Replay => {
+                    row(ui, "file", |ui| {
+                        ui.allocate_ui(
+                            egui::vec2((ui.available_width() - 110.0).max(120.0), KEY_H),
+                            |ui| {
+                                field(ui, &mut self.target.replay_path, "path to a recording");
+                            },
+                        );
+                        if ui
+                            .add(Key::new("open a recording").outline(VALUE).min_width(100.0))
+                            .clicked()
+                        {
+                            self.browser = Some((
+                                Pick::Recording,
+                                Browser::new("open a recording", self.dir.clone())
+                                    .suffixes(&["log", "txt"]),
+                            ));
+                        }
+                    });
+                    hint(
+                        ui,
+                        "A log made by Record or by --record. It answers like the car did, and never writes to anything.",
+                    );
                 }
                 Kind::Ble => {
                     row(ui, "name", |ui| {
@@ -683,8 +893,10 @@ impl App {
                 .add(Key::new("open file").outline(VALUE).min_width(100.0))
                 .clicked()
             {
-                self.browser =
-                    Some(Browser::new("open a network file", network_dir()).suffixes(&["toml"]));
+                self.browser = Some((
+                    Pick::Network,
+                    Browser::new("open a network file", network_dir()).suffixes(&["toml"]),
+                ));
             }
         });
         if self.target.on_network() {
@@ -737,16 +949,27 @@ impl App {
     }
 
     fn browser_view(&mut self, ctx: &egui::Context) {
-        let Some(b) = self.browser.as_mut() else {
+        let Some((pick, b)) = self.browser.as_mut() else {
             return;
         };
+        let pick = *pick;
         match b.show(ctx) {
             Picked::Browsing => {}
             Picked::File(path) => {
-                self.target.sim_network = path.display().to_string();
+                match pick {
+                    Pick::Network => self.target.sim_network = path.display().to_string(),
+                    Pick::Recording => self.target.replay_path = path.display().to_string(),
+                    Pick::ExportFolder => {}
+                }
                 self.browser = None;
             }
-            Picked::Cancelled | Picked::Folder(_) => self.browser = None,
+            Picked::Folder(dir) => {
+                if pick == Pick::ExportFolder {
+                    self.export_csv(&dir);
+                }
+                self.browser = None;
+            }
+            Picked::Cancelled => self.browser = None,
         }
     }
 
@@ -1253,6 +1476,10 @@ impl App {
             });
         });
         let picked: Vec<u8> = self.live.picked.iter().copied().collect();
+        self.live_cards(ui, picked);
+    }
+
+    fn live_cards(&mut self, ui: &mut Ui, picked: Vec<u8>) {
         for pid in picked {
             let Some(info) = pid_info(pid) else { continue };
             let latest = self.live.latest.get(&pid).cloned();
@@ -1300,6 +1527,92 @@ impl App {
                 },
             );
         }
+    }
+
+    fn log_view(&mut self, ui: &mut Ui) {
+        if self.connected().is_none() {
+            self.not_connected(ui, "export live data");
+            return;
+        }
+        self.export_section(ui);
+        self.trip_section(ui);
+    }
+
+    fn export_section(&mut self, ui: &mut Ui) {
+        section(ui, "export", "the values read so far, as CSV", |ui| {
+            hint(
+                ui,
+                &format!(
+                    "{} rows kept. One column per picked value, with its unit in the header.",
+                    self.samples.len()
+                ),
+            );
+            let ready = !self.samples.is_empty() && !self.live.picked.is_empty();
+            if ui
+                .add(
+                    Key::new("export csv")
+                        .outline(VALUE)
+                        .min_width(120.0)
+                        .enabled(ready),
+                )
+                .clicked()
+            {
+                self.browser = Some((
+                    Pick::ExportFolder,
+                    Browser::new("export to a folder", self.dir.clone()).folders(true),
+                ));
+            }
+            match &self.export_note {
+                Some(Ok(p)) => status(ui, true, &format!("saved {}", p.display())),
+                Some(Err(e)) => status(ui, false, e),
+                None => {}
+            }
+        });
+    }
+
+    fn trip_section(&mut self, ui: &mut Ui) {
+        section(
+            ui,
+            "trip log",
+            "write a row at each interval until stopped",
+            |ui| {
+                row(ui, "interval", |ui| {
+                    pick(ui, "trip interval", &mut self.trip_ms, TRIP_MS, "ms");
+                });
+                if let Some(t) = &self.trip {
+                    let text = format!(
+                        "{} rows, {}, {}",
+                        t.rows,
+                        clock(t.elapsed()),
+                        size_words(t.bytes)
+                    );
+                    status(ui, true, &format!("logging: {text}"));
+                    hint(ui, &t.path.display().to_string());
+                    ui.ctx().request_repaint_after(Duration::from_millis(250));
+                    if ui
+                        .add(Key::new("stop trip").outline(FAULT).min_width(120.0))
+                        .clicked()
+                    {
+                        self.stop_trip();
+                    }
+                } else if ui
+                    .add(
+                        Key::new("start trip")
+                            .solid(READOUT)
+                            .min_width(120.0)
+                            .enabled(!self.live.picked.is_empty()),
+                    )
+                    .clicked()
+                {
+                    self.start_trip();
+                }
+                match &self.trip_note {
+                    Some(Ok(p)) => status(ui, true, &format!("saved {}", p.display())),
+                    Some(Err(e)) => status(ui, false, e),
+                    None => {}
+                }
+            },
+        );
     }
 
     fn info_list(ui: &mut Ui, label: &str, list: &Result<Vec<EcuInfo>, Problem>, details: bool) {
@@ -1492,6 +1805,23 @@ impl App {
                     "Clear codes (OBD mode 04): {}.",
                     self.verified_status(Function::ObdClear.id(), None)
                 ),
+            );
+        });
+        section(ui, "recordings", "the Record switch in the header", |ui| {
+            let before = self.scrub;
+            switch(
+                ui,
+                "scrub",
+                &mut self.scrub,
+                "scrub VINs and serial numbers",
+                "On by default. A VIN or serial number in a recording is replaced with X before it is saved. Turn it off to keep them.",
+            );
+            if before != self.scrub && self.record {
+                self.send_record();
+            }
+            hint(
+                ui,
+                &format!("Recordings and trip logs go to {}.", self.dir.display()),
             );
         });
         section(ui, "data", "what this build ships", |ui| {

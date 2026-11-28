@@ -1,7 +1,9 @@
+use std::path::PathBuf;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use can_net_sim::{ModuleInfo, Runner};
 use elm::{
@@ -10,11 +12,12 @@ use elm::{
 };
 use elm_sim::SimHandle;
 use isotp::CanId;
-use link::Link;
+use link::{Link, Recording, RecordingLink, log_text};
 use obd::Reading;
 use writes::{Function, Gate, ObdTarget, Refusal, Report};
 
 use crate::explain::{Problem, explain, open_problem};
+use crate::export::{Sample, file_stamp};
 use crate::target::{Target, open};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -62,6 +65,7 @@ pub enum Command {
     SetLiveInterval(u64),
     AllowWrites(bool),
     Clear { ecu: CanId, typed: String },
+    Record { on: bool, scrub: bool, dir: PathBuf },
 }
 
 #[derive(Clone, Debug)]
@@ -116,6 +120,8 @@ pub enum Event {
     Reading(u8, Result<Reading, Problem>),
     LiveStopped,
     Cleared(Box<Report>),
+    Sample(Sample),
+    Saved(Result<(PathBuf, usize), String>),
 }
 
 pub type Waker = Arc<dyn Fn() + Send + Sync>;
@@ -160,6 +166,10 @@ struct Session {
     live: Option<Live>,
     interval: Duration,
     gate: Gate,
+    switch: Arc<AtomicBool>,
+    lines: Option<Recording>,
+    prefix: usize,
+    record: Option<(bool, PathBuf)>,
 }
 
 fn problem_or<T>(r: Result<T, ElmError>) -> Result<T, Problem> {
@@ -190,6 +200,10 @@ impl Session {
             live: None,
             interval: Duration::from_millis(Timing::default().live_ms),
             gate: Gate::off(),
+            switch: Arc::new(AtomicBool::new(true)),
+            lines: None,
+            prefix: 0,
+            record: None,
         }
     }
 
@@ -263,6 +277,7 @@ impl Session {
             }
             Command::AllowWrites(on) => self.gate.set_enabled(on),
             Command::Clear { ecu, typed } => self.clear(ecu, &typed),
+            Command::Record { on, scrub, dir } => self.set_record(on, scrub, dir),
         }
     }
 
@@ -282,7 +297,42 @@ impl Session {
         self.emit(Event::Cleared(Box::new(report)));
     }
 
+    fn set_record(&mut self, on: bool, scrub: bool, dir: PathBuf) {
+        if on {
+            self.record = Some((scrub, dir));
+        } else {
+            self.save_recording();
+            self.record = None;
+        }
+        if self.lines.is_some() {
+            self.switch.store(on, Ordering::Relaxed);
+        }
+    }
+
+    fn save_recording(&mut self) {
+        let (Some((scrub, dir)), Some(lines)) = (self.record.clone(), self.lines.clone()) else {
+            return;
+        };
+        let taken: Vec<String> = {
+            let mut guard = lines.lock().unwrap_or_else(|e| e.into_inner());
+            let all = guard.clone();
+            guard.truncate(self.prefix);
+            all
+        };
+        if taken.len() <= self.prefix {
+            return;
+        }
+        let path = dir.join(format!("recording-{}.log", file_stamp(SystemTime::now())));
+        let written = std::fs::create_dir_all(&dir)
+            .and_then(|_| std::fs::write(&path, log_text(&taken, scrub)))
+            .map(|_| (path.clone(), taken.len()))
+            .map_err(|e| format!("could not write {}: {e}", path.display()));
+        self.emit(Event::Saved(written));
+    }
+
     fn close(&mut self) {
+        self.save_recording();
+        self.lines = None;
         self.live = None;
         if let Some(mut elm) = self.elm.take() {
             let _ = elm.close();
@@ -304,7 +354,9 @@ impl Session {
                 return;
             }
         };
-        let mut elm = Elm::with_timeouts(opened.link, timing.timeouts());
+        self.switch.store(true, Ordering::Relaxed);
+        let (recorder, lines) = RecordingLink::with_switch(opened.link, self.switch.clone());
+        let mut elm = Elm::with_timeouts(Box::new(recorder) as Box<dyn Link>, timing.timeouts());
         self.emit(Event::Stage(1));
         if let Err(e) = elm.initialize() {
             let _ = elm.close();
@@ -331,6 +383,9 @@ impl Session {
             supported: supported.as_ref().cloned().unwrap_or_default(),
             notes: elm.notes().to_vec(),
         };
+        self.prefix = lines.lock().unwrap_or_else(|e| e.into_inner()).len();
+        self.switch.store(self.record.is_some(), Ordering::Relaxed);
+        self.lines = Some(lines);
         self.elm = Some(elm);
         self.sim = opened.sim;
         self.network = opened.network;
@@ -388,10 +443,15 @@ impl Session {
             self.live = None;
             return;
         };
+        let at = SystemTime::now();
         let mut out = Vec::new();
+        let mut values = Vec::new();
         for &pid in &live.pids {
-            out.push(Event::Reading(pid, problem_or(elm.read_pid(pid))));
+            let r = problem_or(elm.read_pid(pid));
+            values.push((pid, r.as_ref().ok().map(|r| r.value)));
+            out.push(Event::Reading(pid, r));
         }
+        out.push(Event::Sample(Sample { at, values }));
         for e in out {
             self.emit(e);
         }

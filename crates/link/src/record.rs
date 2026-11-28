@@ -1,3 +1,4 @@
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -8,6 +9,7 @@ pub type Recording = Arc<Mutex<Vec<String>>>;
 pub struct RecordingLink<L: Link> {
     inner: L,
     lines: Recording,
+    on: Arc<AtomicBool>,
 }
 
 fn printable_lines(bytes: &[u8]) -> Vec<String> {
@@ -21,17 +23,25 @@ fn printable_lines(bytes: &[u8]) -> Vec<String> {
 
 impl<L: Link> RecordingLink<L> {
     pub fn new(inner: L) -> (Self, Recording) {
+        Self::with_switch(inner, Arc::new(AtomicBool::new(true)))
+    }
+
+    pub fn with_switch(inner: L, on: Arc<AtomicBool>) -> (Self, Recording) {
         let lines = Recording::default();
         (
             RecordingLink {
                 inner,
                 lines: lines.clone(),
+                on,
             },
             lines,
         )
     }
 
     fn push(&self, line: String) {
+        if !self.on.load(Ordering::Relaxed) {
+            return;
+        }
         self.lines
             .lock()
             .unwrap_or_else(|e| e.into_inner())

@@ -15,6 +15,7 @@ pub enum Kind {
     Serial,
     Wifi,
     Ble,
+    Replay,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -31,6 +32,7 @@ pub struct Target {
     pub wifi_host: String,
     pub wifi_port: String,
     pub ble: String,
+    pub replay_path: String,
 }
 
 impl Default for Target {
@@ -47,6 +49,7 @@ impl Default for Target {
             wifi_host: DEFAULT_WIFI_HOST.into(),
             wifi_port: DEFAULT_WIFI_PORT.to_string(),
             ble: String::new(),
+            replay_path: String::new(),
         }
     }
 }
@@ -84,6 +87,7 @@ impl Target {
             Kind::Serial => format!("{} at {} baud", self.serial_path.trim(), self.baud),
             Kind::Wifi => format!("Wi-Fi {}:{}", self.wifi_host.trim(), self.wifi_port.trim()),
             Kind::Ble => format!("Bluetooth LE {}", self.ble.trim()),
+            Kind::Replay => format!("recording {}", self.replay_path.trim()),
         }
     }
 
@@ -110,6 +114,9 @@ impl Target {
             ),
             Kind::Ble if self.ble.trim().is_empty() => {
                 Some("type the adapter address or part of its name".into())
+            }
+            Kind::Replay if self.replay_path.trim().is_empty() => {
+                Some("open a recording, a .log file made with Record or --record".into())
             }
             _ => None,
         }
@@ -188,7 +195,23 @@ pub fn open(target: &Target, ble_scan: Duration) -> Result<Opened, LinkError> {
             })
         }
         Kind::Ble => open_ble(target.ble.trim(), ble_scan),
+        Kind::Replay => open_replay(target),
     }
+}
+
+fn open_replay(target: &Target) -> Result<Opened, LinkError> {
+    let path = target.replay_path.trim();
+    let replay =
+        elm_sim::Replay::load(std::path::Path::new(path)).map_err(|reason| LinkError::Open {
+            target: target.describe(),
+            reason,
+        })?;
+    let (link, _handle) = elm_sim::spawn_replay(replay);
+    Ok(Opened {
+        link: Box::new(link),
+        sim: None,
+        network: None,
+    })
 }
 
 #[cfg(feature = "ble")]
