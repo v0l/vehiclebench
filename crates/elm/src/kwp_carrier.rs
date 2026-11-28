@@ -1,8 +1,7 @@
 use std::fmt;
 
 use kwp::{
-    KWP_NRC_BUSY, KWP_NRC_PENDING, KwpError, KwpService, NEGATIVE, OBD_FUNCTIONAL_ADDRESS,
-    TESTER_ADDRESS, decode,
+    KWP_NRC_BUSY, KWP_NRC_PENDING, KeyBytes, KwpError, KwpService, NEGATIVE, TESTER_ADDRESS, decode,
 };
 use link::Link;
 
@@ -49,7 +48,7 @@ pub struct ElmKwp<L: Link> {
     elm: Elm<L>,
     ecu: u8,
     init: KwpInit,
-    keywords: Option<(u8, u8)>,
+    keywords: Option<KeyBytes>,
     pending_seen: usize,
 }
 
@@ -79,8 +78,13 @@ fn hex_bytes(line: &str) -> Option<Vec<u8>> {
 }
 
 impl<L: Link> ElmKwp<L> {
-    pub fn new(mut elm: Elm<L>, ecu: u8, init: KwpInit) -> Result<Self, Box<KwpSetupError<L>>> {
-        match Self::setup(&mut elm, ecu, init) {
+    pub fn new(
+        mut elm: Elm<L>,
+        ecu: u8,
+        init: KwpInit,
+        init_address: u8,
+    ) -> Result<Self, Box<KwpSetupError<L>>> {
+        match Self::setup(&mut elm, ecu, init, init_address) {
             Ok(keywords) => Ok(ElmKwp {
                 elm,
                 ecu,
@@ -92,17 +96,22 @@ impl<L: Link> ElmKwp<L> {
         }
     }
 
-    fn setup(elm: &mut Elm<L>, ecu: u8, init: KwpInit) -> Result<Option<(u8, u8)>, KwpError> {
+    fn setup(
+        elm: &mut Elm<L>,
+        ecu: u8,
+        init: KwpInit,
+        init_address: u8,
+    ) -> Result<Option<KeyBytes>, KwpError> {
         elm.select_protocol(init.protocol()).map_err(adapter_err)?;
         expect_ok(elm, "ATH1")?;
         if init == KwpInit::FiveBaud {
-            expect_ok(elm, &format!("ATIIA{OBD_FUNCTIONAL_ADDRESS:02X}"))?;
+            expect_ok(elm, &format!("ATIIA{init_address:02X}"))?;
         }
         let reply = elm.command(init.command()).map_err(adapter_err)?;
         match &reply.fault {
             Some(Fault::BusInitError) | Some(Fault::NoData) | Some(Fault::UnableToConnect) => {
                 return Err(KwpError::Adapter(format!(
-                    "{} answered {}: no ECU answered the {init}. Check the ignition is on and try --init {}",
+                    "{} answered {}: no ECU answered the {init}. Check the ignition is on, try --init {}, or run `diagbench scan` in case the car is on CAN",
                     init.command(),
                     reply_text(&reply),
                     match init {
@@ -127,12 +136,16 @@ impl<L: Link> ElmKwp<L> {
             .command("ATKW")
             .ok()
             .filter(|r| r.fault.is_none())
-            .and_then(|r| r.first_line().and_then(parse_keywords));
+            .and_then(|r| r.first_line().and_then(parse_keywords))
+            .map(|(kb1, kb2)| KeyBytes {
+                kb1: kb1 & 0x7F,
+                kb2,
+            });
         expect_ok(elm, &format!("ATSH81{ecu:02X}{TESTER_ADDRESS:02X}"))?;
         Ok(keywords)
     }
 
-    pub fn keywords(&self) -> Option<(u8, u8)> {
+    pub fn keywords(&self) -> Option<KeyBytes> {
         self.keywords
     }
 

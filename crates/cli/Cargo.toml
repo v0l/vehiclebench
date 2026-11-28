@@ -14,6 +14,7 @@ path = "src/main.rs"
 default = []
 ble = ["link/ble"]
 socketcan = ["isotp/socketcan"]
+kline = ["kwp/kline"]
 
 [dependencies]
 link.workspace = true
@@ -22,6 +23,8 @@ obd.workspace = true
 elm-sim.workspace = true
 isotp.workspace = true
 uds.workspace = true
+kwp.workspace = true
+kline-sim.workspace = true
 clap.workspace = true
 
 [dev-dependencies]

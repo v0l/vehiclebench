@@ -356,7 +356,8 @@ impl KLine for SimKLine {
         self.last_bus = Instant::now();
         self.state = State::Idle;
         self.frame.clear();
-        if (address != ours && address != OBD_FUNCTIONAL_ADDRESS) || support == InitSupport::FastOnly
+        if (address != ours && address != OBD_FUNCTIONAL_ADDRESS)
+            || support == InitSupport::FastOnly
         {
             return Ok(());
         }

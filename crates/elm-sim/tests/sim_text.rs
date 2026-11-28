@@ -154,9 +154,16 @@ fn kwp_fast_init_with_a_physical_header() {
     ask(&mut l, "ATH0");
     assert_eq!(ask(&mut l, "1A99"), "7F 1A 31\r\r");
     let log = sim.car.lock().unwrap().bus_log.clone();
-    assert!(log.contains(&"tester 82 10 F1 1A 91 2E".to_string()), "{log:?}");
+    assert!(
+        log.contains(&"tester 82 10 F1 1A 91 2E".to_string()),
+        "{log:?}"
+    );
     let ecu = sim.car.lock().unwrap().kline.clone().unwrap();
-    assert!(ecu.lock().unwrap().ignored.is_empty(), "{:?}", ecu.lock().unwrap().ignored);
+    assert!(
+        ecu.lock().unwrap().ignored.is_empty(),
+        "{:?}",
+        ecu.lock().unwrap().ignored
+    );
 }
 
 #[test]

@@ -31,11 +31,7 @@ impl PulsePattern {
     }
 
     pub fn slowest_call(&self) -> Duration {
-        self.pulses
-            .iter()
-            .map(|p| p.call)
-            .max()
-            .unwrap_or_default()
+        self.pulses.iter().map(|p| p.call).max().unwrap_or_default()
     }
 
     pub fn wanted_total(&self) -> Duration {

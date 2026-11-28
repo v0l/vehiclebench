@@ -14,9 +14,11 @@ macro_rules! say {
     }};
 }
 
+mod kwp_cmd;
 mod spec;
 mod uds_cmd;
 
+use kwp_cmd::{KwpArgs, KwpCarrier, run_kwp};
 use spec::{Carrier, LINK_HELP, LinkSpec, open};
 use uds_cmd::{UdsArgs, UdsCarrier, run_uds};
 
@@ -24,7 +26,7 @@ use uds_cmd::{UdsArgs, UdsCarrier, run_uds};
 #[command(
     name = "diagbench",
     version,
-    about = "Read generic OBD-II and UDS data through an ELM327 or STN adapter, or SocketCAN"
+    about = "Read generic OBD-II, UDS and KWP2000 data through an ELM327 or STN adapter, a K-line cable, or SocketCAN"
 )]
 struct Cli {
     #[arg(long, short, help = LINK_HELP, required_unless_present = "sim")]
@@ -88,6 +90,10 @@ enum Command {
     Vin,
     #[command(about = "UDS (ISO 14229) services over ISO-TP: read-did, dtc, session, clear")]
     Uds(UdsArgs),
+    #[command(
+        about = "KWP2000 (ISO 14230) over K-line, through an ELM327 (protocols 4 and 5) or a KKL cable: ecu-id, local-id, dtc, pulse-test"
+    )]
+    Kwp(KwpArgs),
 }
 
 fn parse_pid(s: &str) -> Result<u8, String> {
@@ -211,6 +217,7 @@ fn run<L: Link>(elm: &mut Elm<L>, command: &Command, out: &mut Out) -> Result<bo
             say!(out, "VIN: {vin}");
         }
         Command::Uds(_) => unreachable!("uds runs through run_uds"),
+        Command::Kwp(_) => unreachable!("kwp runs through run_kwp"),
     }
     Ok(all_ok)
 }
@@ -265,10 +272,47 @@ fn main() -> ExitCode {
     let can_ecu = opened.can_ecu.take();
     let replay = opened.replay.take();
     let code = match (opened.carrier, &cli.command) {
+        (Carrier::Can(_), Command::Kwp(_)) => {
+            eprintln!(
+                "error: a SocketCAN link carries only the uds commands; kwp needs an ELM327 or a K-line cable"
+            );
+            ExitCode::from(2)
+        }
+        (carrier, Command::Kwp(args)) => {
+            let carrier = match carrier {
+                Carrier::Elm(l) => KwpCarrier::Elm(l),
+                Carrier::Kline(k) => KwpCarrier::Kline(k),
+                Carrier::Can(_) => unreachable!("matched above"),
+            };
+            let report = run_kwp(carrier, args, timeouts, cli.verbose, &mut out);
+            if cli.verbose {
+                for e in &report.log {
+                    eprintln!("{e}");
+                }
+            }
+            for note in &report.notes {
+                eprintln!("note: {note}");
+            }
+            match report.result {
+                Ok(true) => ExitCode::SUCCESS,
+                Ok(false) => ExitCode::FAILURE,
+                Err(e) => {
+                    eprintln!("error: {e}");
+                    ExitCode::FAILURE
+                }
+            }
+        }
+        (Carrier::Kline(_), _) => {
+            eprintln!(
+                "error: a K-line cable carries only the kwp commands; scan, read-dtc, live, vin and uds need an ELM327 or STN adapter"
+            );
+            ExitCode::from(2)
+        }
         (carrier, Command::Uds(args)) => {
             let carrier = match carrier {
                 Carrier::Elm(l) => UdsCarrier::Elm(l),
                 Carrier::Can(b) => UdsCarrier::Can(b),
+                Carrier::Kline(_) => unreachable!("matched above"),
             };
             let report = run_uds(carrier, args, timeouts, &mut out);
             if cli.verbose {

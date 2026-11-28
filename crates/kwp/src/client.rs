@@ -121,12 +121,7 @@ impl<K: KLine> KwpClient<K> {
             match self.line.read_byte(self.timing.p1_max)? {
                 Some(b) if b == byte => {}
                 Some(got) => return Err(KwpError::Echo { sent: byte, got }),
-                None => {
-                    return Err(KwpError::Echo {
-                        sent: byte,
-                        got: 0xFF,
-                    });
-                }
+                None => return Err(KwpError::NoEcho { sent: byte }),
             }
         }
         Ok(())

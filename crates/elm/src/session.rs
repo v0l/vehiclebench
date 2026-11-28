@@ -9,7 +9,7 @@ use crate::identify::{
     AdapterReport, Check, CheckResult, Chip, DEVICE_DESCRIPTION_GENUINE, check_version,
     parse_elm_version, version_number,
 };
-use crate::reply::{Fault, Reply, parse_reply};
+use crate::reply::{Fault, Notice, Reply, parse_reply};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Timeouts {
@@ -117,7 +117,13 @@ impl ElmError {
 }
 
 fn answer_text(reply: &Reply) -> String {
-    let mut parts: Vec<String> = reply.lines.clone();
+    let mut parts: Vec<String> = reply
+        .notices
+        .iter()
+        .filter(|n| **n == Notice::BusInitOk)
+        .map(|_| "BUS INIT: OK".to_string())
+        .collect();
+    parts.extend(reply.lines.iter().cloned());
     if let Some(f) = &reply.fault {
         parts.push(match f {
             Fault::NotUnderstood => "?".to_string(),

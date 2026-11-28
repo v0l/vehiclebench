@@ -4,20 +4,24 @@ use std::thread::JoinHandle;
 use std::time::Duration;
 
 use elm_sim::{
-    CanEcuHandle, Car, PROFILE_NAMES, Profile, Replay, SimHandle, bus_by_name, serve_can, spawn,
-    spawn_replay,
+    BUS_NAMES, CanEcuHandle, Car, PROFILE_NAMES, Profile, Replay, SimHandle, bus_by_name,
+    serve_can, spawn, spawn_replay,
 };
 use isotp::{CanBus, IsoTpConfig, VirtualBus};
+use kline_sim::{KlineEcu, SimKLine};
+use kwp::KLine;
 use link::{
     DEFAULT_BAUD, DEFAULT_WIFI_HOST, DEFAULT_WIFI_PORT, Link, LinkError, Recording, RecordingLink,
 };
 
 pub const LINK_HELP: &str = "where the adapter is: \
-sim[:PROFILE[:BUS]] (built in simulator; profiles genuine, clone, clone-v15, stn, slow, unknown; buses can11, can29, iso9141, none), \
+sim[:PROFILE[:BUS]] (built in simulator; profiles genuine, clone, clone-v15, stn, slow, unknown; buses can11, can29, iso9141, kwp-5baud, kwp-fast, none), \
 replay:LOG (play back a recorded session, see --record), \
 sim-can (the simulated UDS ECU on an in-process CAN bus, uds commands only), \
+sim-kline (the simulated KWP2000 ECU on an in-process K-line with no ELM327 between, kwp commands only), \
 tcp[:HOST[:PORT]] (Wi-Fi, default 192.168.0.10:35000), \
 serial:PATH[@BAUD] or a bare /dev path (USB, or Bluetooth classic bound to /dev/rfcommN; default 38400 baud), \
+kline:PATH (a dumb KKL cable on a USB serial port, kwp commands only, needs a build with --features kline), \
 ble:ADDRESS_OR_NAME (Bluetooth LE, needs a build with --features ble), \
 socketcan:IFACE (Linux SocketCAN such as can0 or vcan0, uds commands only, needs a build with --features socketcan)";
 
@@ -30,6 +34,8 @@ pub enum LinkSpec {
     Replay { path: String },
     SocketCan { interface: String },
     SimCan,
+    Kline { path: String },
+    SimKline,
 }
 
 impl LinkSpec {
@@ -51,7 +57,8 @@ impl LinkSpec {
                 }
                 if bus_by_name(bus).is_none() {
                     return Err(format!(
-                        "unknown simulator bus {bus:?}, pick can11, can29, iso9141 or none"
+                        "unknown simulator bus {bus:?}, pick one of {}",
+                        BUS_NAMES.join(", ")
                     ));
                 }
                 Ok(LinkSpec::Sim {
@@ -73,6 +80,13 @@ impl LinkSpec {
             }
             "serial" | "usb" | "rfcomm" => Self::serial(rest),
             "sim-can" => Ok(LinkSpec::SimCan),
+            "sim-kline" => Ok(LinkSpec::SimKline),
+            "kline" | "kkl" => {
+                if rest.is_empty() {
+                    return Err("kline needs a device path, for example kline:/dev/ttyUSB0".into());
+                }
+                Ok(LinkSpec::Kline { path: rest.into() })
+            }
             "replay" => {
                 if rest.is_empty() {
                     return Err(
@@ -121,6 +135,7 @@ impl LinkSpec {
 pub enum Carrier {
     Elm(Box<dyn Link>),
     Can(Box<dyn CanBus>),
+    Kline(Box<dyn KLine>),
 }
 
 pub struct Opened {
@@ -144,6 +159,13 @@ fn elm(link: Box<dyn Link>) -> Opened {
 fn can(bus: Box<dyn CanBus>) -> Opened {
     Opened {
         carrier: Carrier::Can(bus),
+        ..elm(Box::new(link::pipe_links("unused").0))
+    }
+}
+
+fn kline(line: Box<dyn KLine>) -> Opened {
+    Opened {
+        carrier: Carrier::Kline(line),
         ..elm(Box::new(link::pipe_links("unused").0))
     }
 }
@@ -197,7 +219,31 @@ pub fn open(spec: &LinkSpec, ble_scan: Duration, allow_clear: bool) -> Result<Op
         LinkSpec::Serial { path, baud } => Ok(elm(Box::new(link::open_serial(path, *baud)?))),
         LinkSpec::Ble { target } => open_ble(target, ble_scan),
         LinkSpec::SocketCan { interface } => open_socketcan(interface),
+        LinkSpec::SimKline => {
+            let (line, _ecu) = SimKLine::new(KlineEcu::default());
+            Ok(kline(Box::new(line.with_idle_bus())))
+        }
+        LinkSpec::Kline { path } => open_kline(path),
     }
+}
+
+#[cfg(feature = "kline")]
+fn open_kline(path: &str) -> Result<Opened, LinkError> {
+    let line = kwp::SerialKLine::open(path).map_err(|e| LinkError::Open {
+        target: format!("kline {path}"),
+        reason: e.to_string(),
+    })?;
+    Ok(kline(Box::new(line)))
+}
+
+#[cfg(not(feature = "kline"))]
+fn open_kline(path: &str) -> Result<Opened, LinkError> {
+    Err(LinkError::Open {
+        target: format!("kline {path}"),
+        reason:
+            "this build has no K-line cable support; rebuild with `cargo build --features kline`"
+                .into(),
+    })
 }
 
 impl Opened {

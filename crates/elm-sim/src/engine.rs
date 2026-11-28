@@ -240,9 +240,7 @@ impl Engine {
                 s.formatting = true;
                 self.ok()
             }
-            "AT0" | "AT1" | "AT2" | "M0" | "M1" | "AL" | "NL" | "CFC1" | "KW0" | "KW1" => {
-                self.ok()
-            }
+            "AT0" | "AT1" | "AT2" | "M0" | "M1" | "AL" | "NL" | "CFC1" | "KW0" | "KW1" => self.ok(),
             "PC" => {
                 s.connected = None;
                 s.keywords = None;

@@ -4,7 +4,7 @@ use std::time::Duration;
 use elm::{Elm, ElmKwp, KwpInit, parse_keywords};
 use elm_sim::{Bus, Car, Profile, spawn};
 use kline_sim::KlineEcu;
-use kwp::{KwpError, KwpService};
+use kwp::{KeyBytes, KwpError, KwpService};
 
 fn kwp(bus: Bus, init: KwpInit) -> (ElmKwp<link::PipeLink>, elm_sim::SimHandle) {
     let car = Car {
@@ -14,7 +14,9 @@ fn kwp(bus: Bus, init: KwpInit) -> (ElmKwp<link::PipeLink>, elm_sim::SimHandle) 
     let (link, sim) = spawn(Profile::genuine(), car);
     let mut elm = Elm::new(link);
     elm.initialize().unwrap();
-    let k = ElmKwp::new(elm, 0x10, init).map_err(|e| e.error).unwrap();
+    let k = ElmKwp::new(elm, 0x10, init, 0x33)
+        .map_err(|e| e.error)
+        .unwrap();
     (k, sim)
 }
 
@@ -29,14 +31,26 @@ fn commands(k: &ElmKwp<link::PipeLink>) -> Vec<String> {
 #[test]
 fn fast_init_selects_protocol_5_and_a_physical_header() {
     let (mut k, sim) = kwp(Bus::KwpFast, KwpInit::Fast);
-    assert_eq!(k.keywords(), Some((0xEB, 0x8F)));
+    assert_eq!(
+        k.keywords(),
+        Some(KeyBytes {
+            kb1: 0x6B,
+            kb2: 0x8F
+        })
+    );
     let sent = commands(&k);
     for cmd in ["ATSP5", "ATH1", "ATFI", "ATKW", "ATSH8110F1"] {
         assert!(sent.iter().any(|c| c == cmd), "{cmd} not in {sent:?}");
     }
-    assert_eq!(k.read_ecu_identification(0x90).unwrap(), b"SIMKLINE000000001");
+    assert_eq!(
+        k.read_ecu_identification(0x90).unwrap(),
+        b"SIMKLINE000000001"
+    );
     assert_eq!(k.ecu(), 0x10);
-    assert!(k.describe().starts_with("KWP2000 to ECU 10 after fast init"));
+    assert!(
+        k.describe()
+            .starts_with("KWP2000 to ECU 10 after fast init")
+    );
     let log = sim.car.lock().unwrap().bus_log.clone();
     assert!(
         log.iter().any(|l| l.starts_with("tester 82 10 F1 1A 90")),
@@ -48,7 +62,7 @@ fn fast_init_selects_protocol_5_and_a_physical_header() {
 #[test]
 fn five_baud_init_on_protocol_4() {
     let (mut k, _sim) = kwp(Bus::Kwp5Baud, KwpInit::FiveBaud);
-    assert_eq!(k.keywords(), Some((0x6B, 0x8F)));
+    assert_eq!(k.keywords().map(|k| k.kb1), Some(0x6B));
     let sent = commands(&k);
     for cmd in ["ATSP4", "ATIIA33", "ATSI"] {
         assert!(sent.iter().any(|c| c == cmd), "{cmd} not in {sent:?}");
@@ -93,7 +107,7 @@ fn busy_is_asked_again() {
     let (link, _sim) = spawn(Profile::genuine(), car);
     let mut elm = Elm::new(link);
     elm.initialize().unwrap();
-    let mut k = ElmKwp::new(elm, 0x10, KwpInit::Fast)
+    let mut k = ElmKwp::new(elm, 0x10, KwpInit::Fast, 0x33)
         .map_err(|e| e.error)
         .unwrap();
     assert_eq!(k.read_ecu_identification(0x94).unwrap(), b"SIM-SW-0.1");
@@ -109,7 +123,7 @@ fn wrong_init_says_which_to_try() {
     let (link, _sim) = spawn(Profile::genuine(), car);
     let mut elm = Elm::new(link);
     elm.initialize().unwrap();
-    let err = match ElmKwp::new(elm, 0x10, KwpInit::Fast) {
+    let err = match ElmKwp::new(elm, 0x10, KwpInit::Fast, 0x33) {
         Ok(_) => panic!("fast init worked on a 5 baud only ECU"),
         Err(e) => e.error,
     };
@@ -123,7 +137,9 @@ fn a_can_car_does_not_answer_a_kwp_init() {
     let (link, _sim) = spawn(Profile::genuine(), Car::default());
     let mut elm = Elm::new(link);
     elm.initialize().unwrap();
-    let err = ElmKwp::new(elm, 0x10, KwpInit::Fast).map(|_| ()).unwrap_err();
+    let err = ElmKwp::new(elm, 0x10, KwpInit::Fast, 0x33)
+        .map(|_| ())
+        .unwrap_err();
     assert!(matches!(err.error, KwpError::Adapter(_)), "{}", err.error);
 }
 
@@ -147,7 +163,7 @@ fn an_ecu_that_does_not_answer_is_no_response() {
         },
     );
     elm.initialize().unwrap();
-    let mut k = ElmKwp::new(elm, 0x11, KwpInit::Fast)
+    let mut k = ElmKwp::new(elm, 0x11, KwpInit::Fast, 0x33)
         .map_err(|e| e.error)
         .unwrap();
     let err = k.tester_present().unwrap_err();

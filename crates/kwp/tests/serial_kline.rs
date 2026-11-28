@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use serialport::SerialPort;
 
-use kwp::{KLine, KwpError, SerialKLine, five_baud_segments};
+use kwp::{KLine, KwpClient, KwpError, SerialKLine, five_baud_segments};
 
 #[test]
 fn bytes_cross_a_pty_through_the_serial_kline() {
@@ -20,6 +20,18 @@ fn bytes_cross_a_pty_through_the_serial_kline() {
     assert_eq!(line.read_byte(Duration::from_secs(1)).unwrap(), Some(0x55));
     assert_eq!(line.read_byte(Duration::from_millis(20)).unwrap(), None);
     assert!(line.describe().contains("pty"));
+}
+
+#[test]
+fn a_cable_that_echoes_nothing_says_so() {
+    let (_master, slave) = serialport::TTYPort::pair().expect("pty pair");
+    let line = SerialKLine::from_port(Box::new(slave), "pty");
+    let mut c = KwpClient::new(line, 0x10);
+    c.init_timing.w5_min = Duration::from_millis(1);
+    let err = c.fast_init().unwrap_err();
+    assert!(matches!(err, KwpError::NoEcho { .. }), "{err}");
+    assert!(err.to_string().contains("did not echo"), "{err}");
+    assert_eq!(c.line().pulses().len(), 1);
 }
 
 #[test]
@@ -72,7 +84,10 @@ fn break_pulses_are_timed_and_reported_on_a_pty() {
     assert_eq!(addr.pulses.len(), 6);
     assert_eq!(addr.wanted_total(), Duration::from_millis(200));
     assert!(addr.worst_error() < Duration::from_millis(5), "{addr:?}");
-    assert!(wake.summary().starts_with("fast init wake up: 2 edges, 50.0 ms wanted"));
+    assert!(
+        wake.summary()
+            .starts_with("fast init wake up: 2 edges, 50.0 ms wanted")
+    );
     assert_eq!(addr.rows().len(), 6);
     assert!(line.pulses().is_empty());
 }

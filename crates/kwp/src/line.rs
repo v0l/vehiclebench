@@ -1,6 +1,7 @@
 use std::time::Duration;
 
 use crate::error::KwpError;
+use crate::pulse::PulsePattern;
 
 pub trait KLine: Send {
     fn set_baud(&mut self, baud: u32) -> Result<(), KwpError>;
@@ -11,7 +12,7 @@ pub trait KLine: Send {
     fn flush_input(&mut self) -> Result<(), KwpError>;
     fn echoes(&self) -> bool;
     fn describe(&self) -> String;
-    fn init_notes(&self) -> Vec<String> {
+    fn timed_pulses(&self) -> Vec<PulsePattern> {
         Vec::new()
     }
 }
@@ -41,7 +42,7 @@ impl<K: KLine + ?Sized> KLine for Box<K> {
     fn describe(&self) -> String {
         (**self).describe()
     }
-    fn init_notes(&self) -> Vec<String> {
-        (**self).init_notes()
+    fn timed_pulses(&self) -> Vec<PulsePattern> {
+        (**self).timed_pulses()
     }
 }

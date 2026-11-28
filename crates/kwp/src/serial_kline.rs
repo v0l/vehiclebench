@@ -151,7 +151,7 @@ impl KLine for SerialKLine {
         format!("K-line cable on {}", self.path)
     }
 
-    fn init_notes(&self) -> Vec<String> {
-        self.pulses.iter().map(PulsePattern::summary).collect()
+    fn timed_pulses(&self) -> Vec<PulsePattern> {
+        self.pulses.clone()
     }
 }

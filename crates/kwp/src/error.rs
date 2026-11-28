@@ -21,6 +21,10 @@ pub enum KwpError {
     },
     #[error("the cable echoed {got:02X} where {sent:02X} was sent; check the K-line wiring")]
     Echo { sent: u8, got: u8 },
+    #[error(
+        "the cable did not echo {sent:02X}: a KKL cable reads back what it sends. Check it is a K-line cable, or that the ECU end has 12 V on pin 16"
+    )]
+    NoEcho { sent: u8 },
     #[error("no answer to service {service:02X} within {} ms", waited.as_millis())]
     NoResponse { service: u8, waited: Duration },
     #[error("answer to service {service:02X} stopped after {got} of {need} bytes")]
