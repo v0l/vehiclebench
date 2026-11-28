@@ -1,4 +1,3 @@
-use std::collections::BTreeSet;
 use std::time::{Duration, Instant};
 
 use isotp::{CanId, Transport};
@@ -30,6 +29,8 @@ pub const GROUP_SAFETY: u32 = 0xFF_FFD0;
 
 pub const SUPPRESS_POSITIVE: u8 = 0x80;
 
+pub const WRITE_SERVICES: &[u8] = &[0x14, 0x2E, 0x2F, 0x31, 0x34, 0x35, 0x36, 0x37, 0x3D];
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Timing {
     pub p2: Duration,
@@ -44,26 +45,6 @@ impl Default for Timing {
             p2_star: Duration::from_millis(5000),
             max_pending: Duration::from_secs(30),
         }
-    }
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct WriteGuard {
-    allowed: BTreeSet<CanId>,
-}
-
-impl WriteGuard {
-    pub fn off() -> Self {
-        Self::default()
-    }
-
-    pub fn allow(mut self, ecu: CanId) -> Self {
-        self.allowed.insert(ecu);
-        self
-    }
-
-    pub fn allows(&self, ecu: CanId) -> bool {
-        self.allowed.contains(&ecu)
     }
 }
 
@@ -153,6 +134,18 @@ impl<T: Transport> UdsClient<T> {
     }
 
     pub fn request(&mut self, request: &[u8]) -> Result<Vec<u8>, UdsError> {
+        if let Some(&sid) = request.first()
+            && WRITE_SERVICES.contains(&sid)
+        {
+            return Err(UdsError::WriteNotAllowed {
+                action: format!("service {sid:02X}"),
+                ecu: self.transport.target(),
+            });
+        }
+        self.request_write(request)
+    }
+
+    pub fn request_write(&mut self, request: &[u8]) -> Result<Vec<u8>, UdsError> {
         self.log.push(UdsExchange {
             request: request.to_vec(),
             responses: Vec::new(),
@@ -352,26 +345,6 @@ impl<T: Transport> UdsClient<T> {
             detail: format!("asked for {dtc}"),
             bytes: body.to_vec(),
         })
-    }
-
-    pub fn clear_dtcs(&mut self, group: u32, guard: &WriteGuard) -> Result<(), UdsError> {
-        let ecu = self.transport.target();
-        if !guard.allows(ecu) {
-            return Err(UdsError::WriteNotAllowed {
-                action: format!("clear diagnostic information (group {group:06X})"),
-                ecu,
-            });
-        }
-        let g = group.to_be_bytes();
-        let body = self.request(&[SID_CLEAR_DTC, g[1], g[2], g[3]])?;
-        if !body.is_empty() {
-            return Err(UdsError::Malformed {
-                what: "clear DTC answer".into(),
-                detail: "a positive answer carries no data".into(),
-                bytes: body,
-            });
-        }
-        Ok(())
     }
 
     pub fn request_seed(&mut self, level: u8) -> Result<Vec<u8>, UdsError> {

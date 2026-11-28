@@ -121,7 +121,7 @@ impl<L: Link> WriteTarget for ObdTarget<'_, L> {
 
     fn send(&mut self, request: &[u8]) -> Result<Sent, String> {
         self.header(self.ecu)?;
-        let result = self.elm.request(request);
+        let result = self.elm.request_write(request);
         let restore = self.header(self.functional());
         let messages = match result {
             Ok(m) => m,
@@ -217,7 +217,7 @@ impl<T: Transport> WriteTarget for UdsTarget<'_, T> {
 
     fn send(&mut self, request: &[u8]) -> Result<Sent, String> {
         let sid = request[0];
-        match self.client.request(request) {
+        match self.client.request_write(request) {
             Ok(body) => {
                 let mut payload = vec![sid | 0x40];
                 payload.extend(body);

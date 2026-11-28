@@ -317,38 +317,43 @@ fn extended_data_with_known_record_length_splits_records() {
 }
 
 #[test]
-fn clear_is_refused_without_the_allow() {
+fn plain_requests_refuse_every_write_service_and_send_nothing() {
     let mut s = Scripted::new();
     s.expect.clear();
     let mut c = client(s);
-    let err = c.clear_dtcs(GROUP_ALL, &WriteGuard::off()).unwrap_err();
-    assert!(matches!(err, UdsError::WriteNotAllowed { .. }), "{err}");
+    for req in [
+        vec![0x14, 0xFF, 0xFF, 0xFF],
+        vec![0x2E, 0xF1, 0x99, 0x00],
+        vec![0x31, 0x01, 0x02, 0x03],
+        vec![0x2F, 0x01, 0x00, 0x03],
+    ] {
+        let err = c.request(&req).unwrap_err();
+        assert!(matches!(err, UdsError::WriteNotAllowed { .. }), "{err}");
+        assert!(err.to_string().contains("write gate"), "{err}");
+    }
     assert!(c.transport().sent.is_empty());
-    let err = c
-        .clear_dtcs(GROUP_ALL, &WriteGuard::off().allow(CanId::standard(0x7E1)))
-        .unwrap_err();
-    assert!(matches!(err, UdsError::WriteNotAllowed { .. }));
-    assert!(c.transport().sent.is_empty());
+    assert!(c.log().is_empty());
 }
 
 #[test]
-fn clear_with_the_allow_reports_the_ecu_refusal() {
+fn a_write_request_reports_the_ecu_refusal() {
     let mut c = client(Scripted::new().on(&case("clear_refused")));
-    let err = c
-        .clear_dtcs(GROUP_ALL, &WriteGuard::off().allow(ECU))
-        .unwrap_err();
+    let err = c.request_write(&[0x14, 0xFF, 0xFF, 0xFF]).unwrap_err();
     assert_eq!(err.nrc(), Some(0x22));
     assert!(err.to_string().contains("conditionsNotCorrect"));
 }
 
 #[test]
-fn clear_with_the_allow_and_a_positive_answer() {
+fn a_write_request_with_a_positive_answer() {
     let mut c = client(Scripted::new().on_timed(
         &[0x14, 0xFF, 0xFF, 0xFF],
         vec![(Duration::ZERO, vec![0x54])],
     ));
-    c.clear_dtcs(GROUP_ALL, &WriteGuard::off().allow(ECU))
-        .unwrap();
+    assert!(
+        c.request_write(&[0x14, 0xFF, 0xFF, 0xFF])
+            .unwrap()
+            .is_empty()
+    );
 }
 
 struct NotShipped;

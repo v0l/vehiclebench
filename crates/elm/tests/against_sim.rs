@@ -61,6 +61,24 @@ fn genuine_adapter_has_no_clone_signs() {
 }
 
 #[test]
+fn a_plain_request_refuses_mode_04_and_08_and_sends_nothing() {
+    let car = Car {
+        allow_clear: true,
+        ..Car::default()
+    };
+    let (mut elm, sim) = session(Profile::genuine(), car);
+    elm.initialize().unwrap();
+    elm.detect_protocol().unwrap();
+    let before = elm.transcript().len();
+    for req in [[0x04u8].as_slice(), &[0x08, 0x01]] {
+        let err = elm.request(req).unwrap_err();
+        assert!(err.to_string().contains("write gate"), "{err}");
+    }
+    assert_eq!(elm.transcript().len(), before);
+    assert_eq!(sim.car.lock().unwrap().clears, 0);
+}
+
+#[test]
 fn battery_voltage_is_read_from_atrv_as_a_number() {
     let (mut elm, _sim) = session(Profile::genuine(), Car::default());
     elm.initialize().unwrap();

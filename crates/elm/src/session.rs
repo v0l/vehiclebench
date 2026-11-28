@@ -142,6 +142,8 @@ pub struct Elm<L: Link> {
 
 const INIT_COMMANDS: &[&str] = &["ATE0", "ATL0", "ATS0", "ATH1"];
 
+pub const OBD_WRITE_SERVICES: &[u8] = &[0x04, 0x08];
+
 impl<L: Link> Elm<L> {
     pub fn new(link: L) -> Self {
         Self::with_timeouts(link, Timeouts::default())
@@ -474,6 +476,17 @@ impl<L: Link> Elm<L> {
     }
 
     pub fn request(&mut self, bytes: &[u8]) -> Result<Vec<Message>, ElmError> {
+        if let Some(&sid) = bytes.first()
+            && OBD_WRITE_SERVICES.contains(&sid)
+        {
+            return Err(ElmError::Usage(format!(
+                "mode {sid:02X} is a write to the car; writes go only through the write gate, which needs a confirmation for one control unit"
+            )));
+        }
+        self.request_write(bytes)
+    }
+
+    pub fn request_write(&mut self, bytes: &[u8]) -> Result<Vec<Message>, ElmError> {
         if self.protocol.is_none() {
             return Err(ElmError::Usage(
                 "no vehicle protocol yet, call detect_protocol first".into(),
