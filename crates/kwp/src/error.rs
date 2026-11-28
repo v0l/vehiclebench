@@ -47,6 +47,8 @@ pub enum KwpError {
     NotConnected,
     #[error("the ECU key bytes {kb1:02X} {kb2:02X} do not allow {what}")]
     KeyBytes { kb1: u8, kb2: u8, what: String },
+    #[error("adapter: {0}")]
+    Adapter(String),
 }
 
 impl KwpError {

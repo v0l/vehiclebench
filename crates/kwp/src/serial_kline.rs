@@ -1,17 +1,19 @@
 use std::io::{ErrorKind, Read, Write};
-use std::thread;
 use std::time::{Duration, Instant};
 
 use serialport::{ClearBuffer, SerialPort};
 
 use crate::error::KwpError;
 use crate::line::KLine;
-use crate::timing::KLINE_BAUD;
+use crate::pulse::{Pulse, PulsePattern, five_baud_segments, sleep_until};
+use crate::timing::{InitTiming, KLINE_BAUD};
 
 pub struct SerialKLine {
     port: Box<dyn SerialPort>,
     path: String,
     echoes: bool,
+    five_baud_bit: Duration,
+    pulses: Vec<PulsePattern>,
 }
 
 fn line_err(e: impl std::fmt::Display) -> KwpError {
@@ -32,6 +34,8 @@ impl SerialKLine {
             port,
             path: path.to_string(),
             echoes: true,
+            five_baud_bit: InitTiming::default().five_baud_bit,
+            pulses: Vec::new(),
         }
     }
 
@@ -40,13 +44,57 @@ impl SerialKLine {
         self
     }
 
-    fn hold(&self, low: bool, time: Duration) -> Result<(), KwpError> {
+    pub fn with_five_baud_bit(mut self, bit: Duration) -> Self {
+        self.five_baud_bit = bit;
+        self
+    }
+
+    pub fn pulses(&self) -> &[PulsePattern] {
+        &self.pulses
+    }
+
+    pub fn take_pulses(&mut self) -> Vec<PulsePattern> {
+        std::mem::take(&mut self.pulses)
+    }
+
+    fn set_level(&self, low: bool) -> Result<(), KwpError> {
         if low {
-            self.port.set_break().map_err(line_err)?;
+            self.port.set_break().map_err(line_err)
         } else {
-            self.port.clear_break().map_err(line_err)?;
+            self.port.clear_break().map_err(line_err)
         }
-        thread::sleep(time);
+    }
+
+    fn drive(&mut self, name: &'static str, segments: &[(bool, Duration)]) -> Result<(), KwpError> {
+        let start = Instant::now();
+        let mut due = start;
+        let mut pulses = Vec::with_capacity(segments.len());
+        let mut edges = Vec::with_capacity(segments.len() + 1);
+        for &(low, wanted) in segments {
+            sleep_until(due);
+            let edge = Instant::now();
+            self.set_level(low)?;
+            let call = edge.elapsed();
+            edges.push(edge);
+            pulses.push(Pulse {
+                low,
+                wanted,
+                held: Duration::ZERO,
+                call,
+                late: edge.saturating_duration_since(due),
+            });
+            due += wanted;
+        }
+        sleep_until(due);
+        edges.push(Instant::now());
+        for (i, p) in pulses.iter_mut().enumerate() {
+            p.held = edges[i + 1].saturating_duration_since(edges[i]);
+        }
+        self.pulses.push(PulsePattern {
+            name,
+            pulses,
+            total: start.elapsed(),
+        });
         Ok(())
     }
 }
@@ -78,18 +126,16 @@ impl KLine for SerialKLine {
     }
 
     fn send_5baud(&mut self, address: u8) -> Result<(), KwpError> {
-        let bit = Duration::from_millis(200);
-        self.hold(true, bit)?;
-        for i in 0..8 {
-            self.hold(address & (1 << i) == 0, bit)?;
-        }
-        self.hold(false, bit)?;
+        let segments = five_baud_segments(address, self.five_baud_bit);
+        self.drive("5 baud address", &segments)?;
         self.port.clear(ClearBuffer::Input).map_err(line_err)
     }
 
     fn wake_up(&mut self, low: Duration, total: Duration) -> Result<(), KwpError> {
-        self.hold(true, low)?;
-        self.hold(false, total.saturating_sub(low))?;
+        self.drive(
+            "fast init wake up",
+            &[(true, low), (false, total.saturating_sub(low))],
+        )?;
         self.port.clear(ClearBuffer::Input).map_err(line_err)
     }
 
@@ -103,5 +149,9 @@ impl KLine for SerialKLine {
 
     fn describe(&self) -> String {
         format!("K-line cable on {}", self.path)
+    }
+
+    fn init_notes(&self) -> Vec<String> {
+        self.pulses.iter().map(PulsePattern::summary).collect()
     }
 }

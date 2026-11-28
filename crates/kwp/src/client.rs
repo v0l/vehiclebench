@@ -5,6 +5,7 @@ use crate::error::KwpError;
 use crate::frame::{Addressing, KeyBytes, decode, encode, expected_len};
 use crate::line::KLine;
 use crate::nrc::{KWP_NRC_BUSY, KWP_NRC_PENDING};
+use crate::service::KwpService;
 use crate::timing::{InitTiming, KLINE_BAUD, KwpTiming};
 
 pub const SID_START_COMMUNICATION: u8 = 0x81;
@@ -322,42 +323,36 @@ impl<K: KLine> KwpClient<K> {
         }
     }
 
-    pub fn tester_present(&mut self) -> Result<(), KwpError> {
-        self.request(&[SID_TESTER_PRESENT, 0x01]).map(|_| ())
-    }
-
     pub fn needs_keep_alive(&self) -> bool {
         self.last_activity
             .is_some_and(|t| t.elapsed() + self.timing.p3_min >= self.timing.p3_max / 2)
-    }
-
-    pub fn read_ecu_identification(&mut self, option: u8) -> Result<Vec<u8>, KwpError> {
-        let body = self.request(&[SID_READ_ECU_ID, option])?;
-        self.echoed(SID_READ_ECU_ID, option, body)
-    }
-
-    pub fn read_local_identifier(&mut self, local_id: u8) -> Result<Vec<u8>, KwpError> {
-        let body = self.request(&[SID_READ_LOCAL_ID, local_id])?;
-        self.echoed(SID_READ_LOCAL_ID, local_id, body)
-    }
-
-    fn echoed(&self, service: u8, id: u8, body: Vec<u8>) -> Result<Vec<u8>, KwpError> {
-        match body.split_first() {
-            Some((&got, rest)) if got == id => Ok(rest.to_vec()),
-            _ => Err(KwpError::WrongReply { service, got: body }),
-        }
-    }
-
-    pub fn read_dtcs_by_status(&mut self, status: u8, group: u16) -> Result<Vec<KwpDtc>, KwpError> {
-        let g = group.to_be_bytes();
-        let body = self.request(&[SID_READ_DTC_BY_STATUS, status, g[0], g[1]])?;
-        parse_dtcs_by_status(&body)
     }
 
     pub fn stop_communication(&mut self) -> Result<(), KwpError> {
         let r = self.request(&[SID_STOP_COMMUNICATION]).map(|_| ());
         self.connection = None;
         r
+    }
+}
+
+impl<K: KLine> KwpService for KwpClient<K> {
+    fn request(&mut self, data: &[u8]) -> Result<Vec<u8>, KwpError> {
+        KwpClient::request(self, data)
+    }
+
+    fn ecu(&self) -> u8 {
+        self.connection
+            .as_ref()
+            .map(|c| c.ecu)
+            .unwrap_or(self.target)
+    }
+
+    fn pending_seen(&self) -> usize {
+        self.pending_seen
+    }
+
+    fn describe(&self) -> String {
+        self.line.describe()
     }
 }
 

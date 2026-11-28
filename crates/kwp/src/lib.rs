@@ -3,6 +3,8 @@ mod error;
 mod frame;
 mod line;
 mod nrc;
+mod pulse;
+mod service;
 mod timing;
 
 #[cfg(feature = "kline")]
@@ -20,6 +22,8 @@ pub use frame::{
 };
 pub use line::KLine;
 pub use nrc::{KWP_NRC_BUSY, KWP_NRC_NAMES, KWP_NRC_PENDING, kwp_nrc_name};
+pub use pulse::{Pulse, PulsePattern, five_baud_segments, sleep_until};
+pub use service::{ECU_ID_OPTIONS, KwpService, ecu_id_name};
 pub use timing::{InitTiming, KLINE_BAUD, KwpTiming};
 
 #[cfg(feature = "kline")]
