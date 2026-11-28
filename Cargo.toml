@@ -11,6 +11,7 @@ members = [
     "crates/kwp",
     "crates/kline-sim",
     "crates/writes",
+    "crates/can-net-sim",
     "crates/app",
 ]
 
@@ -31,6 +32,7 @@ uds = { path = "crates/uds" }
 kwp = { path = "crates/kwp" }
 kline-sim = { path = "crates/kline-sim" }
 writes = { path = "crates/writes" }
+can-net-sim = { path = "crates/can-net-sim" }
 socketcan = { version = "3.6", default-features = false }
 thiserror = "2"
 uuid = "1"
