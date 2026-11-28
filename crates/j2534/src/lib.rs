@@ -16,7 +16,7 @@ pub use discover::{
 pub use error::J2534Error;
 pub use ffi::{protocol_name, status_name};
 pub use kline::{J2534Kwp, KLINE_BAUD, KlineInit, KlineOptions};
-pub use obd::{obd_protocol, open_obd};
+pub use obd::{adapter_report, obd_protocol, open_obd};
 
 pub fn open(entry: &DeviceEntry) -> Result<Device, J2534Error> {
     let lib = Library::load(&entry.library, entry.label())?;

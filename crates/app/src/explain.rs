@@ -150,6 +150,9 @@ pub fn verdict_words(report: &AdapterReport) -> String {
             "No sign of a clone was found. These checks cannot prove a chip genuine.".into()
         }
         Verdict::LikelyClone { .. } => clone_warning(report).unwrap_or_default(),
+        Verdict::PassThru => {
+            "A J2534 pass-thru device. It does the CAN and K-line work itself, so there are no ELM327 clone checks.".into()
+        }
     }
 }
 
@@ -157,5 +160,10 @@ pub fn chip_words(report: &AdapterReport) -> String {
     match &report.chip {
         Chip::Elm { version } => format!("ELM327 compatible, says v{version}"),
         Chip::Stn { firmware, .. } => format!("STN chip, {firmware}"),
+        Chip::PassThru {
+            device,
+            firmware,
+            api,
+        } => format!("J2534 {device}, firmware {firmware}, API {api}"),
     }
 }

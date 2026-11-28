@@ -5,16 +5,18 @@ use std::time::Duration;
 
 use can_net_sim::{ModuleInfo, Runner};
 use elm::{
-    AdapterReport, EcuDtcs, EcuInfo, Elm, ElmError, FoundModule, ObdReads, Protocol, Timeouts,
+    AdapterReport, CanObd, CanObdTiming, EcuDtcs, EcuInfo, Elm, ElmError, FoundModule, ObdReads,
+    Protocol, Timeouts,
 };
 use elm_sim::SimHandle;
 use isotp::CanId;
+use j2534::IsoTpChannel;
 use link::Link;
 use obd::Reading;
-use writes::{Function, Gate, ObdTarget, Refusal, Report};
+use writes::{Function, Gate, ObdCanTarget, ObdTarget, Refusal, Report};
 
 use crate::explain::{Problem, explain, open_problem};
-use crate::target::{Target, open};
+use crate::target::{Carrier, Target, open};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
@@ -132,11 +134,31 @@ struct Live {
     interval: Duration,
 }
 
+enum Backend {
+    Elm(Elm<Box<dyn Link>>),
+    J2534(CanObd<IsoTpChannel>),
+}
+
+impl Backend {
+    fn reads(&mut self) -> &mut dyn ObdReads {
+        match self {
+            Backend::Elm(e) => e,
+            Backend::J2534(o) => o,
+        }
+    }
+
+    fn close(&mut self) {
+        if let Backend::Elm(e) = self {
+            let _ = e.close();
+        }
+    }
+}
+
 struct Session {
     commands: Receiver<Command>,
     events: Sender<Event>,
     wake: Waker,
-    elm: Option<Elm<Box<dyn Link>>>,
+    elm: Option<Backend>,
     sim: Option<SimHandle>,
     network: Option<Runner>,
     live: Option<Live>,
@@ -229,11 +251,17 @@ impl Session {
         let refused = |r: Refusal| Report::refused(ecu, &function, r);
         let report = match &mut self.elm {
             None => refused(Refusal::Unsupported("not connected".into())),
-            Some(elm) => match self.gate.allow(ecu, &function, typed) {
+            Some(backend) => match self.gate.allow(ecu, &function, typed) {
                 Err(r) => refused(r),
-                Ok(allow) => match ObdTarget::new(elm, ecu) {
-                    Err(e) => refused(Refusal::Unsupported(e)),
-                    Ok(mut target) => self.gate.run(&mut target, Some(&allow), &function),
+                Ok(allow) => match backend {
+                    Backend::Elm(elm) => match ObdTarget::new(elm, ecu) {
+                        Err(e) => refused(Refusal::Unsupported(e)),
+                        Ok(mut target) => self.gate.run(&mut target, Some(&allow), &function),
+                    },
+                    Backend::J2534(obd) => match ObdCanTarget::new(obd, ecu) {
+                        Err(e) => refused(Refusal::Unsupported(e)),
+                        Ok(mut target) => self.gate.run(&mut target, Some(&allow), &function),
+                    },
                 },
             },
         };
@@ -242,8 +270,8 @@ impl Session {
 
     fn close(&mut self) {
         self.live = None;
-        if let Some(mut elm) = self.elm.take() {
-            let _ = elm.close();
+        if let Some(mut backend) = self.elm.take() {
+            backend.close();
         }
         self.sim = None;
         if let Some(n) = self.network.take() {
@@ -262,7 +290,14 @@ impl Session {
                 return;
             }
         };
-        let mut elm = Elm::with_timeouts(opened.link, timing.timeouts());
+        let link = match opened.carrier {
+            Carrier::Elm(link) => link,
+            Carrier::J2534(device) => {
+                self.connect_j2534(device, timing);
+                return;
+            }
+        };
+        let mut elm = Elm::with_timeouts(link, timing.timeouts());
         self.emit(Event::Stage(1));
         if let Err(e) = elm.initialize() {
             let _ = elm.close();
@@ -289,7 +324,7 @@ impl Session {
             supported: supported.as_ref().cloned().unwrap_or_default(),
             notes: elm.notes().to_vec(),
         };
-        self.elm = Some(elm);
+        self.elm = Some(Backend::Elm(elm));
         self.sim = opened.sim;
         self.network = opened.network;
         self.emit(Event::Connected(Box::new(connected)));
@@ -298,10 +333,42 @@ impl Session {
         }
     }
 
+    fn connect_j2534(&mut self, device: j2534::Device, timing: Timing) {
+        self.emit(Event::Stage(1));
+        let adapter = j2534::adapter_report(&device);
+        self.emit(Event::Stage(2));
+        let obd_timing = CanObdTiming {
+            first: Duration::from_millis(timing.answer_ms.min(1500)),
+            ..CanObdTiming::default()
+        };
+        let mut obd = match j2534::open_obd(&device, j2534::DEFAULT_CAN_BAUD, obd_timing) {
+            Ok(o) => o,
+            Err(e) => {
+                self.emit(Event::ConnectFailed(explain(&e)));
+                return;
+            }
+        };
+        self.emit(Event::Stage(4));
+        let supported = obd.supported_pids();
+        let connected = Connected {
+            link: obd.obd_describe(),
+            adapter,
+            protocol: obd.protocol().clone(),
+            supported: supported.as_ref().cloned().unwrap_or_default(),
+            notes: Vec::new(),
+        };
+        self.elm = Some(Backend::J2534(obd));
+        self.emit(Event::Connected(Box::new(connected)));
+        if let Err(e) = supported {
+            self.emit(Event::SupportedFailed(explain(&e)));
+        }
+    }
+
     fn read_codes(&mut self) {
-        let Some(elm) = &mut self.elm else {
+        let Some(backend) = &mut self.elm else {
             return;
         };
+        let elm = backend.reads();
         let codes = match elm.read_dtcs() {
             Ok(r) => Codes {
                 stored: Ok(r.stored),
@@ -326,9 +393,10 @@ impl Session {
             .as_ref()
             .map(|n| n.with(|n| n.info()))
             .unwrap_or_default();
-        let Some(elm) = &mut self.elm else {
+        let Some(backend) = &mut self.elm else {
             return;
         };
+        let elm = backend.reads();
         let vehicle = Vehicle {
             vin: problem_or(elm.read_vin()),
             calibration_ids: problem_or(elm.read_calibration_ids()),
@@ -340,10 +408,11 @@ impl Session {
     }
 
     fn live_round(&mut self) {
-        let (Some(elm), Some(live)) = (&mut self.elm, &self.live) else {
+        let (Some(backend), Some(live)) = (&mut self.elm, &self.live) else {
             self.live = None;
             return;
         };
+        let elm = backend.reads();
         let mut out = Vec::new();
         for &pid in &live.pids {
             out.push(Event::Reading(pid, problem_or(elm.read_pid(pid))));

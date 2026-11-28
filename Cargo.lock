@@ -804,6 +804,8 @@ dependencies = [
  "elm-sim",
  "image",
  "isotp",
+ "j2534",
+ "j2534-sim",
  "link",
  "log",
  "obd",

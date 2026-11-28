@@ -24,6 +24,10 @@ fn from_env(mut saved: Saved) -> Saved {
         saved.target.wifi_host = host.to_string();
         saved.target.wifi_port = port.to_string();
     }
+    if let Ok(device) = std::env::var("DIAGBENCH_J2534") {
+        saved.target.kind = crate::target::Kind::J2534;
+        saved.target.j2534 = device;
+    }
     saved
 }
 

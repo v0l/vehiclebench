@@ -16,7 +16,7 @@ use writes::{
 };
 
 use crate::explain::{Problem, chip_words, clone_warning, verdict_words};
-use crate::target::{BAUDS, Kind, Port, SIM_BUSES, Target, list_ports};
+use crate::target::{BAUDS, Kind, Port, SIM_BUSES, Target, list_j2534, list_ports};
 use crate::wmi;
 use crate::worker::{Codes, Command, Connected, Event, STAGES, Timing, Vehicle, Worker};
 
@@ -96,6 +96,7 @@ pub struct App {
     pub target: Target,
     pub timing: Timing,
     pub ports: Vec<Port>,
+    pub j2534_devices: Vec<j2534::DeviceEntry>,
     pub link: Link,
     pub supported_problem: Option<Problem>,
     pub codes: Option<Codes>,
@@ -178,6 +179,7 @@ impl App {
             target: saved.target,
             timing: saved.timing,
             ports: list_ports(),
+            j2534_devices: list_j2534(),
             link: Link::Idle,
             supported_problem: None,
             codes: None,
@@ -535,6 +537,7 @@ impl App {
                         (Kind::Serial, "USB or Bluetooth serial".to_string()),
                         (Kind::Wifi, "Wi-Fi".to_string()),
                         (Kind::Ble, "Bluetooth LE".to_string()),
+                        (Kind::J2534, "J2534 pass-thru".to_string()),
                     ],
                 );
             });
@@ -556,6 +559,7 @@ impl App {
                     });
                     hint(ui, "The adapter's service layout is found on its own.");
                 }
+                Kind::J2534 => self.j2534_rows(ui),
             }
             if let Some(p) = self.target.problem() {
                 status(ui, false, &p);
@@ -759,6 +763,61 @@ impl App {
         );
     }
 
+    fn j2534_rows(&mut self, ui: &mut Ui) {
+        row(ui, "device", |ui| {
+            let mut options: Vec<(String, String)> = self
+                .j2534_devices
+                .iter()
+                .map(|d| (d.name.clone(), d.label()))
+                .collect();
+            if options.is_empty() {
+                options.push((String::new(), "no J2534 device found".into()));
+            }
+            let mut picked = self.target.j2534.clone();
+            ui.allocate_ui(
+                egui::vec2((ui.available_width() - 100.0).max(120.0), KEY_H),
+                |ui| {
+                    choice(ui, "j2534 device", &mut picked, options);
+                },
+            );
+            if picked != self.target.j2534 && !picked.is_empty() {
+                self.target.j2534 = picked;
+            }
+            if ui
+                .add(Key::new("refresh").outline(VALUE).min_width(90.0))
+                .clicked()
+            {
+                self.j2534_devices = list_j2534();
+            }
+        });
+        row(ui, "library", |ui| {
+            field(ui, &mut self.target.j2534, "name, or path to the .so");
+        });
+        let picked = self.target.j2534.trim();
+        if let Some(d) = self.j2534_devices.iter().find(|d| d.name == picked) {
+            hint(ui, &format!("{} ({})", d.library.display(), d.source));
+            if !d.protocols.is_empty() {
+                hint(ui, &format!("protocols: {}", d.protocols.join(", ")));
+            }
+            if let Some(p) = &d.problem {
+                status(ui, false, p);
+            }
+            if d.name == j2534::SIM_NAME {
+                switch(
+                    ui,
+                    "accepts clear",
+                    &mut self.target.sim_accepts_clear,
+                    "the car accepts a clear",
+                    "Off: the simulated car refuses mode 04. On: it clears its codes.",
+                );
+            }
+        }
+        hint(
+            ui,
+            "Devices come from ~/.passthru/*.json and /usr/share/passthru. sim is the built in J2534 simulator library on the petrol network.",
+        );
+    }
+
     fn serial_rows(&mut self, ui: &mut Ui) {
         row(ui, "port", |ui| {
             let mut options: Vec<(String, String)> = self
@@ -818,6 +877,8 @@ impl App {
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     if suspect {
                         chip(ui, "likely clone", WARN, true);
+                    } else if matches!(a.chip, elm::Chip::PassThru { .. }) {
+                        chip(ui, "J2534", OK, true);
                     } else {
                         chip(ui, "no clone sign", OK, true);
                     }

@@ -25,6 +25,7 @@ obd.workspace = true
 elm-sim.workspace = true
 can-net-sim.workspace = true
 isotp.workspace = true
+j2534.workspace = true
 writes.workspace = true
 serialport.workspace = true
 egui = "0.37"
@@ -41,5 +42,6 @@ android_logger = "0.14"
 log = "0.4"
 
 [dev-dependencies]
+j2534-sim.workspace = true
 egui_kittest = { version = "0.37", features = ["wgpu", "snapshot"] }
 image = { version = "0.25", default-features = false, features = ["png"] }

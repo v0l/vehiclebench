@@ -15,6 +15,7 @@ pub enum Kind {
     Serial,
     Wifi,
     Ble,
+    J2534,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -31,6 +32,7 @@ pub struct Target {
     pub wifi_host: String,
     pub wifi_port: String,
     pub ble: String,
+    pub j2534: String,
 }
 
 impl Default for Target {
@@ -47,6 +49,7 @@ impl Default for Target {
             wifi_host: DEFAULT_WIFI_HOST.into(),
             wifi_port: DEFAULT_WIFI_PORT.to_string(),
             ble: String::new(),
+            j2534: String::new(),
         }
     }
 }
@@ -84,6 +87,7 @@ impl Target {
             Kind::Serial => format!("{} at {} baud", self.serial_path.trim(), self.baud),
             Kind::Wifi => format!("Wi-Fi {}:{}", self.wifi_host.trim(), self.wifi_port.trim()),
             Kind::Ble => format!("Bluetooth LE {}", self.ble.trim()),
+            Kind::J2534 => format!("J2534 {}", self.j2534.trim()),
         }
     }
 
@@ -111,15 +115,52 @@ impl Target {
             Kind::Ble if self.ble.trim().is_empty() => {
                 Some("type the adapter address or part of its name".into())
             }
+            Kind::J2534 if self.j2534.trim().is_empty() => Some(
+                "pick a J2534 device, or type the path to its library (.so)".into(),
+            ),
             _ => None,
         }
     }
 }
 
+pub enum Carrier {
+    Elm(Box<dyn Link>),
+    J2534(j2534::Device),
+}
+
 pub struct Opened {
-    pub link: Box<dyn Link>,
+    pub carrier: Carrier,
     pub sim: Option<SimHandle>,
     pub network: Option<Runner>,
+}
+
+fn elm(link: Box<dyn Link>) -> Opened {
+    Opened {
+        carrier: Carrier::Elm(link),
+        sim: None,
+        network: None,
+    }
+}
+
+fn open_j2534(target: &Target) -> Result<Opened, LinkError> {
+    let err = |e: j2534::J2534Error| LinkError::Open {
+        target: target.describe(),
+        reason: e.to_string(),
+    };
+    let entry = j2534::resolve(target.j2534.trim()).map_err(err)?;
+    let lib = j2534::Library::load(&entry.library, entry.label()).map_err(err)?;
+    let options =
+        (entry.name == j2534::SIM_NAME && target.sim_accepts_clear).then_some("allow_clear=1");
+    let device = lib.open(options).map_err(err)?;
+    Ok(Opened {
+        carrier: Carrier::J2534(device),
+        sim: None,
+        network: None,
+    })
+}
+
+pub fn list_j2534() -> Vec<j2534::DeviceEntry> {
+    j2534::discover()
 }
 
 fn open_network(target: &Target) -> Result<Opened, LinkError> {
@@ -144,7 +185,7 @@ fn open_network(target: &Target) -> Result<Opened, LinkError> {
     let runner = Runner::start(Network::new(file));
     let (link, sim) = spawn_network(profile, runner.port("diagbench app"));
     Ok(Opened {
-        link: Box::new(link),
+        carrier: Carrier::Elm(Box::new(link)),
         sim: Some(sim),
         network: Some(runner),
     })
@@ -169,35 +210,30 @@ pub fn open(target: &Target, ble_scan: Duration) -> Result<Opened, LinkError> {
             };
             let (link, sim) = spawn(profile, car);
             Ok(Opened {
-                link: Box::new(link),
+                carrier: Carrier::Elm(Box::new(link)),
                 sim: Some(sim),
                 network: None,
             })
         }
-        Kind::Serial => Ok(Opened {
-            link: Box::new(link::open_serial(target.serial_path.trim(), target.baud)?),
-            sim: None,
-            network: None,
-        }),
+        Kind::Serial => Ok(elm(Box::new(link::open_serial(
+            target.serial_path.trim(),
+            target.baud,
+        )?))),
         Kind::Wifi => {
             let port = target.wifi_port.trim().parse().expect("checked by problem");
-            Ok(Opened {
-                link: Box::new(link::open_tcp(target.wifi_host.trim(), port)?),
-                sim: None,
-                network: None,
-            })
+            Ok(elm(Box::new(link::open_tcp(
+                target.wifi_host.trim(),
+                port,
+            )?)))
         }
         Kind::Ble => open_ble(target.ble.trim(), ble_scan),
+        Kind::J2534 => open_j2534(target),
     }
 }
 
 #[cfg(feature = "ble")]
 fn open_ble(name: &str, scan: Duration) -> Result<Opened, LinkError> {
-    Ok(Opened {
-        link: Box::new(link::open_ble(name, scan)?),
-        sim: None,
-        network: None,
-    })
+    Ok(elm(Box::new(link::open_ble(name, scan)?)))
 }
 
 #[cfg(not(feature = "ble"))]

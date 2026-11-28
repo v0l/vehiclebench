@@ -1,4 +1,6 @@
-use elm::{CanObd, CanObdTiming, ElmError, ObdReads, Protocol};
+use elm::{
+    AdapterReport, CanObd, CanObdTiming, Check, CheckResult, Chip, ElmError, ObdReads, Protocol,
+};
 use isotp::CanId;
 
 use crate::api::Device;
@@ -37,6 +39,56 @@ fn channel(device: &Device, extended: bool, baud: u32) -> Result<IsoTpChannel, E
         command: "PassThruConnect ISO15765".into(),
         reason: e.to_string(),
     })
+}
+
+pub fn adapter_report(device: &Device) -> AdapterReport {
+    let version = device.version();
+    let battery = device.battery_millivolts();
+    let mut checks = vec![Check {
+        name: "library",
+        result: CheckResult::Pass,
+        detail: format!(
+            "{} loaded, every PassThru function found",
+            device.library().path().display()
+        ),
+    }];
+    checks.push(match &version {
+        Ok(v) => Check {
+            name: "PassThruReadVersion",
+            result: CheckResult::Pass,
+            detail: format!("API {}, library {}", v.api, v.dll),
+        },
+        Err(e) => Check {
+            name: "PassThruReadVersion",
+            result: CheckResult::Info,
+            detail: e.to_string(),
+        },
+    });
+    checks.push(match &battery {
+        Ok(mv) => Check {
+            name: "READ_VBATT",
+            result: CheckResult::Pass,
+            detail: format!("{mv} mV on pin 16"),
+        },
+        Err(e) => Check {
+            name: "READ_VBATT",
+            result: CheckResult::Info,
+            detail: e.to_string(),
+        },
+    });
+    let version = version.unwrap_or_default();
+    AdapterReport {
+        chip: Chip::PassThru {
+            device: device.name().to_string(),
+            firmware: version.firmware.clone(),
+            api: version.api.clone(),
+        },
+        id_string: version.firmware,
+        description: Some(format!("library {}", device.library().path().display())),
+        maker: None,
+        voltage: battery.ok().map(|mv| format!("{:.1}V", mv as f32 / 1000.0)),
+        checks,
+    }
 }
 
 pub fn open_obd(
