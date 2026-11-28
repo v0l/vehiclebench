@@ -29,6 +29,9 @@ Licence: GPL-3.0-or-later.
 - `diagbench read-dtc`: stored (mode 03) and pending (mode 07) codes per ECU, on CAN and on K-line style replies.
 - `diagbench live 0C 0D 05`: service 01 values with their formulas. `--count 0` keeps reading.
 - `diagbench vin`: mode 09 PID 02, single and multi-frame.
+- `diagbench freeze`: each stored code with the freeze frame it stored (mode 02 PID 02 names the code, the frame's own PID bitmaps say what was kept), frame by frame from 0. A frame whose code is no longer stored is listed after them.
+- `diagbench readiness`: per control unit, the MIL, the stored code count, spark or compression ignition, and each monitor complete, not complete or not on this car, since the codes were cleared (mode 01 PID 01) and this drive cycle (PID 41, when supported).
+- `diagbench tests`: mode 06 results. On CAN each result is a monitor id (MID), test id, unit and scaling id, value, min and max, scaled from the unit and scaling table and marked pass or FAIL. Test ids from 80 up are maker defined and shown by number. On older protocols the answer is a test id, a component id and one limit whose kind is in the top bit of the component id; the values stay raw with a note, as their scaling is set by the maker.
 - Clone detection, from `docs/sources/elm327_adapters.md`: a version string Elm Electronics never shipped (v1.5, v2.2 and so on), `AT@1` refused, `ATCTM1` refused by a chip that claims v2.1, a multi-frame answer that comes back short. STN chips are found by `STI`. A suspect adapter is reported, not refused: the command timeout is doubled and the failing checks are printed.
 - An unknown device gives an error that lists each command sent and what came back.
 - `diagbench clear --ecu 7E0 --confirm 7E0`: OBD mode 04 to one control unit on CAN (the header is set to that ECU, not the broadcast address). It lists what is lost, says whether the function has a verified-on record, reads the battery with `ATRV` and refuses below 11.5 V or above 15.5 V, and reports "done" only on the positive reply 0x44. A negative or missing reply is "not done" with the NRC name. Without `--confirm`, or with another address, nothing is sent. K-line and J1850 clears are refused, as there a clear reaches every control unit.
@@ -125,7 +128,9 @@ cargo run --release -p diagbench-app --features ble
 ```
 
 - Connect: the built in simulator (pick its profile and bus, or a CAN network: a shipped one or a file), a USB or Bluetooth classic serial port (listed, or typed as a path, with the baud rate), a Wi-Fi address, or Bluetooth LE in a `ble` build. It shows the chip, what it says about itself, the battery voltage, the protocol and each clone check, and a clone warning in plain words.
-- Codes: stored (mode 03), pending (mode 07) and permanent (mode 0A). Each code shows what its own structure says: system, standard or maker range, and for generic powertrain codes the group (fuel and air metering, ignition or misfire and so on). No text per code is shipped: `docs/sources/dtc_crosscheck.md` found no source we may copy. Clear codes is live once settings has Allow writes to the car on (off at every start). It opens a dialog that names the control unit, lists what is lost (codes, freeze frames, readiness monitors reset), says it was never verified on a real car, and sends only after the control unit's address is typed. The result card shows the ECU's own reply, and codes are read again after a confirmed clear.
+- Codes: stored (mode 03), pending (mode 07) and permanent (mode 0A), with the freeze frame (mode 02) under each stored code that has one. Each code shows what its own structure says: system, standard or maker range, and for generic powertrain codes the group (fuel and air metering, ignition or misfire and so on). No text per code is shipped: `docs/sources/dtc_crosscheck.md` found no source we may copy. Clear codes is live once settings has Allow writes to the car on (off at every start). It opens a dialog that names the control unit, lists what is lost (codes, freeze frames, readiness monitors reset), says it was never verified on a real car, and sends only after the control unit's address is typed. The result card shows the ECU's own reply, and codes are read again after a confirmed clear.
+- Readiness: per control unit the MIL, stored code count and how many monitors are ready, then each monitor complete or not since the clear and for this drive cycle.
+- Tests: the mode 06 results per control unit with value, min, max and pass or FAIL.
 - Live data: toggle any supported PID with a formula, values with units and a rolling chart.
 - Vehicle: VIN with the maker and country where the shipped vPIC sample has its prefix, calibration ids (mode 09 PID 04), CVNs (PID 06) and every control unit that answered a scan, with the ones a network file names but that stayed silent.
 - Settings: answer and search timeouts, the live data pause, the LE scan time, raw adapter detail under each error, and the Allow writes to the car switch. Everything but the switch is kept between runs.
@@ -262,6 +267,20 @@ snapshot = "0101F40C1AF8"
 freeze = [{ pid = 0x0C, value = 1726 }]
 extended = [{ record = 1, hex = "05" }]
 
+[module.readiness]
+ignition = "spark"
+supported = ["misfire", "fuel", "components", "catalyst", "evap", "oxygen sensor"]
+incomplete = ["evap"]
+this_cycle = ["evap", "catalyst"]
+
+[[module.test]]
+mid = 0x21
+tid = 0x81
+uas = 0x96
+value = -12.5
+min = -40
+max = 50
+
 [[module.broadcast]]
 id = "0C9"
 period_ms = 10
@@ -281,6 +300,9 @@ scale = 0.25
 - ISO-TP per module: `block_size`, `st_min`, `n_as_ms`, `n_bs_ms`, `n_cr_ms`, `max_wait`, `fc_waits` (WAIT frames it sends), `drop_flow_control`, `pad` and `padding`.
 - A gateway module has `[module.gateway]` with `buses` (two names), `forward` (ids copied both ways), `delay_ms` and `diagnostics` (route the request and answer ids of the far side). `[network] tester_bus` names where the tester and the ELM327 sit.
 - `online = false` starts a module silent.
+- A DTC's `freeze` list is its OBD freeze frame: each stored code with one gets the next frame number (0, 1, ...), and mode 02 answers per frame. Each PID needs an SAE J1979 formula or a `[[module.pid]]` entry.
+- `[module.readiness]`: `ignition` (spark or compression), `supported`, `incomplete` and, for PID 41, `this_cycle` (the monitors not complete this drive cycle). Monitors: misfire, fuel, components, then catalyst, heated catalyst, evap, secondary air, ac refrigerant, oxygen sensor, oxygen heater for spark, or nmhc catalyst, nox scr, boost pressure, exhaust sensor, pm filter for compression, and egr vvt for both. Without it an engine reports the usual spark set, all complete, and other modules only components. A clear marks every non continuous monitor not complete and drops the test results.
+- `[[module.test]]`: a mode 06 result with `mid`, `tid`, `uas` (a unit and scaling id from the table in `crates/obd/src/tests06.rs`), and `value`, `min`, `max` in that unit. `sim check` refuses an unknown id or a value the id cannot carry.
 
 ### Timing model
 

@@ -58,6 +58,21 @@ fn pid_values_encode_back_to_their_bytes() {
 }
 
 #[test]
+fn datasheet_monitor_status_example() {
+    let r = decode_readiness(&hex("41 01 81 07 65 04")).unwrap();
+    assert!(r.mil);
+    assert_eq!(r.dtc_count, 1);
+    assert_eq!(r.ignition, Ignition::Spark);
+    let not: Vec<MonitorId> = r
+        .monitors
+        .iter()
+        .filter(|m| m.supported && !m.complete)
+        .map(|m| m.id)
+        .collect();
+    assert_eq!(not, vec![MonitorId::Evap]);
+}
+
+#[test]
 fn spark_monitor_map() {
     let r = decode_readiness(&hex("41 01 82 07 E5 21")).unwrap();
     assert!(r.mil);
