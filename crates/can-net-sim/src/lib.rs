@@ -4,6 +4,7 @@ pub mod module;
 pub mod net;
 pub mod network;
 pub mod rng;
+pub mod shipped;
 pub mod signal;
 pub mod tester;
 pub mod tp;

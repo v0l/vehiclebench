@@ -1,0 +1,84 @@
+[network]
+name = "car29"
+description = "An invented car on 29 bit CAN: engine, gearbox and body module with normal fixed addressing"
+seed = 3
+
+[[bus]]
+name = "main"
+bitrate = 500000
+
+[[module]]
+name = "engine"
+kind = "engine"
+request_id = "18DA10F1"
+response_id = "18DAF110"
+vin = "SIMCAN29000000001"
+calibration_ids = ["SIM29-ENG-01"]
+answer_delay_ms = 2
+
+[[module.signal]]
+name = "rpm"
+kind = "ramp"
+min = 800
+max = 2400
+period_ms = 10000
+
+[[module.pid]]
+pid = 0x0C
+signal = "rpm"
+bytes = 2
+scale = 0.25
+
+[[module.pid]]
+pid = 0x05
+value = 88
+offset = -40
+
+[[module.did]]
+id = "F187"
+text = "SIM29-ENG-PART"
+
+[[module.dtc]]
+code = "P0171"
+status = 0x2F
+
+[[module.broadcast]]
+id = "18FEF100"
+period_ms = 100
+[[module.broadcast.signal]]
+signal = "rpm"
+start_bit = 24
+length = 16
+scale = 0.125
+
+[[module]]
+name = "gearbox"
+kind = "transmission"
+request_id = "18DA18F1"
+response_id = "18DAF118"
+answer_delay_ms = 4
+
+[[module.pid]]
+pid = 0x05
+value = 65
+offset = -40
+
+[[module.did]]
+id = "F187"
+text = "SIM29-TCU-PART"
+
+[[module]]
+name = "body"
+kind = "body"
+request_id = "18DA40F1"
+response_id = "18DAF140"
+protocols = ["uds"]
+answer_delay_ms = 3
+
+[[module.did]]
+id = "F187"
+text = "SIM29-BCM-PART"
+
+[[module.dtc]]
+code = "B1000"
+status = 0x08
