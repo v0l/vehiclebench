@@ -140,7 +140,8 @@ mytrile/obd-trouble-codes and todrobbins/dtcdb are in the fault code table at th
 | fenugrec/freediag | C scantool and `libdiag`. Layers for ISO 9141, ISO 14230 (KWP2000) with fast init and 5 baud init, CAN, ELM and other adapter drivers. `doc_interfaces` holds adapter data sheets. 499 stars, last push Sep 2024 | GPL-3.0 | read (README, file list, init code) | study. The best open reference for slow init timing, not copyable into non GPL code |
 | gmenounos/kw1281test | VW KW1281 and some KW2000 tool for dumb K-line cables. Reads fault codes, actuator tests, coding. Also reads and writes cluster EEPROMs and a radio SAFE code | MIT (LICENSE.txt) | read (README, LICENSE) | study the VAG K-line framing. Skip the EEPROM and SAFE code parts |
 | jakka351/OpenJ2534 | Link list of J2534 resources, a copy of the SAE J2534 2002 PDF in the repo root, empty library and software indexes | GPL-3.0 for the repo, the PDF is a copyrighted standard | read (file list, LICENSE) | study as a link list. Do not copy the PDF |
-| NikolaKozina/j2534 | J2534-1 library for the Tactrix Openport 2.0 over libusb, Linux and Windows, last push Oct 2025 | BSD-3-Clause | read (README, LICENSE) | study. Closest thing to a vendor driver free J2534 on Linux |
+| NikolaKozina/j2534 | J2534-1 library for the Tactrix Openport 2.0 over libusb, Linux and Windows, last push Oct 2025. The header has the API, the status codes and ioctl ids; the C file has the OpenPort USB text commands (`ati`, `ata`, `ato`, `att`, `atf` and the `ar` answers) | BSD-3-Clause | read (README, LICENSE, `j2534.h`, `j2534.c` at 22ae8e8, see `docs/sources/j2534.md`) | study. Closest thing to a vendor driver free J2534 on Linux. Numbers and command names only, no code copied |
+| J2534 API and Linux discovery | The J2534-1 functions, message layout and numbers; three Linux conventions for finding libraries: `~/.passthru/*.json` (rnd-ash/OpenVehicleDiag code, txlogger docs), `/usr/share/passthru/*.json`, and `/usr/share/passthru/0404/devices/*.toml` (MCU-Innovations/opta-j2534-rs `LINUX.md`). rnd-ash/J2534-Rust holds the constants but has no licence file | GPL-3.0 (OpenVehicleDiag), none (J2534-Rust), docs | read (code and pages, see `docs/sources/j2534.md`). SAE J2534-1 itself not opened | study. Facts only: function names, numbers, file keys. `crates/j2534` and `crates/j2534-sim` are our own code |
 | rnd-ash/Macchina-J2534 | J2534 drivers for Macchina hardware, last push Sep 2022 | none found | read (file list) | study, ask before any reuse |
 | linux-can/can-utils | SocketCAN tools. The `LICENSES` folder has BSD-3-Clause and GPL-2.0-only plus a Linux syscall note, GitHub reports no single licence | mixed per file | read (LICENSES folder) | study. The ISO-TP tools are the reference for ISO-TP on Linux |
 | AustinMurphy/OBD2-Scantool | Python OBD-II scantool, last push Mar 2023 | none stated | listed | no, no licence |
@@ -181,7 +182,7 @@ No open dataset of manufacturer routine identifiers or data identifiers turned u
 
 ## What we can build with this
 
-Per-source notes and samples: `docs/sources/nhtsa_vpic.md`, `docs/sources/opendbc.md`, `docs/sources/standard_obd_uds.md`, `docs/sources/elm327_adapters.md`, `docs/sources/eu_rmi.md`, `docs/sources/dbc_repos.md`, `docs/sources/iso_checks.md`, `docs/sources/dtc_crosscheck.md`, samples in `data/samples/`.
+Per-source notes and samples: `docs/sources/nhtsa_vpic.md`, `docs/sources/opendbc.md`, `docs/sources/standard_obd_uds.md`, `docs/sources/elm327_adapters.md`, `docs/sources/eu_rmi.md`, `docs/sources/dbc_repos.md`, `docs/sources/iso_checks.md`, `docs/sources/dtc_crosscheck.md`, `docs/sources/j2534.md`, samples in `data/samples/`.
 
 ### Dongles
 
