@@ -105,6 +105,8 @@ pub enum ElmError {
     },
     #[error("{0}")]
     Usage(String),
+    #[error("{command}: {reason}")]
+    Carrier { command: String, reason: String },
 }
 
 impl ElmError {

@@ -9,7 +9,7 @@ use obd::{
 use crate::frames::{EcuId, Message};
 use crate::identify::{Check, CheckResult};
 use crate::reply::Fault;
-use crate::session::{Elm, ElmError};
+use crate::session::{Elm, ElmError, OBD_WRITE_SERVICES};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct EcuDtcs {
@@ -67,7 +67,7 @@ fn decode_err(command: &str, source: obd::DecodeError) -> ElmError {
     }
 }
 
-fn hex_command(bytes: &[u8]) -> String {
+pub fn hex_command(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02X}")).collect()
 }
 
@@ -78,9 +78,25 @@ pub fn parse_volts(text: &str) -> Option<f32> {
     (v.is_finite() && v >= 0.0).then_some(v)
 }
 
-impl<L: Link> Elm<L> {
+pub trait ObdReads {
+    fn obd_request_write(&mut self, bytes: &[u8]) -> Result<Vec<Message>, ElmError>;
+    fn obd_is_can(&self) -> bool;
+    fn battery_volts(&mut self) -> Result<f32, ElmError>;
+    fn obd_describe(&self) -> String;
+
+    fn obd_request(&mut self, bytes: &[u8]) -> Result<Vec<Message>, ElmError> {
+        if let Some(&sid) = bytes.first()
+            && OBD_WRITE_SERVICES.contains(&sid)
+        {
+            return Err(ElmError::Usage(format!(
+                "mode {sid:02X} is a write to the car; writes go only through the write gate, which needs a confirmation for one control unit"
+            )));
+        }
+        self.obd_request_write(bytes)
+    }
+
     fn request_or_empty(&mut self, bytes: &[u8]) -> Result<Vec<Message>, ElmError> {
-        match self.request(bytes) {
+        match self.obd_request(bytes) {
             Err(ElmError::Adapter {
                 fault: Fault::NoData,
                 ..
@@ -89,7 +105,7 @@ impl<L: Link> Elm<L> {
         }
     }
 
-    pub fn supported_pids(&mut self) -> Result<Vec<u8>, ElmError> {
+    fn supported_pids(&mut self) -> Result<Vec<u8>, ElmError> {
         let mut supported = Vec::new();
         for base in SUPPORT_PIDS {
             if base != 0 && !supported.contains(&base) {
@@ -117,7 +133,7 @@ impl<L: Link> Elm<L> {
         Ok(supported)
     }
 
-    pub fn find_modules(&mut self) -> Result<Vec<FoundModule>, ElmError> {
+    fn find_modules(&mut self) -> Result<Vec<FoundModule>, ElmError> {
         let mut found: Vec<FoundModule> = Vec::new();
         for m in self.request_or_empty(&[SERVICE_CURRENT_DATA, 0x00])? {
             if m.payload.first() == Some(&0x41) && !found.iter().any(|f| f.ecu == m.ecu) {
@@ -128,7 +144,7 @@ impl<L: Link> Elm<L> {
                 });
             }
         }
-        if self.protocol().is_some_and(|p| p.is_can()) {
+        if self.obd_is_can() {
             for m in self.request_or_empty(&[0x3E, 0x00])? {
                 if m.payload.first() != Some(&0x7E) {
                     continue;
@@ -147,9 +163,9 @@ impl<L: Link> Elm<L> {
         Ok(found)
     }
 
-    pub fn read_pid(&mut self, pid: u8) -> Result<Reading, ElmError> {
+    fn read_pid(&mut self, pid: u8) -> Result<Reading, ElmError> {
         let req = [SERVICE_CURRENT_DATA, pid];
-        let messages = self.request(&req)?;
+        let messages = self.obd_request(&req)?;
         let first = messages
             .into_iter()
             .next()
@@ -160,8 +176,8 @@ impl<L: Link> Elm<L> {
         decode_pid(pid, &first.payload).map_err(|e| decode_err(&hex_command(&req), e))
     }
 
-    fn dtcs(&mut self, service: u8) -> Result<Vec<EcuDtcs>, ElmError> {
-        let with_count = self.protocol().is_some_and(|p| p.is_can());
+    fn dtcs_of(&mut self, service: u8) -> Result<Vec<EcuDtcs>, ElmError> {
+        let with_count = self.obd_is_can();
         let messages = self.request_or_empty(&[service])?;
         group(messages)
             .into_iter()
@@ -173,25 +189,21 @@ impl<L: Link> Elm<L> {
             .collect()
     }
 
-    pub fn read_dtcs(&mut self) -> Result<DtcReport, ElmError> {
+    fn read_dtcs(&mut self) -> Result<DtcReport, ElmError> {
         Ok(DtcReport {
-            stored: self.dtcs(SERVICE_STORED_DTCS)?,
-            pending: self.dtcs(SERVICE_PENDING_DTCS)?,
+            stored: self.dtcs_of(SERVICE_STORED_DTCS)?,
+            pending: self.dtcs_of(SERVICE_PENDING_DTCS)?,
         })
     }
 
-    pub fn read_permanent_dtcs(&mut self) -> Result<Vec<EcuDtcs>, ElmError> {
-        self.dtcs(SERVICE_PERMANENT_DTCS)
+    fn read_permanent_dtcs(&mut self) -> Result<Vec<EcuDtcs>, ElmError> {
+        self.dtcs_of(SERVICE_PERMANENT_DTCS)
     }
 
-    fn vehicle_info(&mut self, pid: u8) -> Result<Grouped, ElmError> {
-        Ok(group(self.request_or_empty(&[SERVICE_VEHICLE_INFO, pid])?))
-    }
-
-    pub fn read_calibration_ids(&mut self) -> Result<Vec<EcuInfo>, ElmError> {
-        let with_count = self.protocol().is_some_and(|p| p.is_can());
+    fn read_calibration_ids(&mut self) -> Result<Vec<EcuInfo>, ElmError> {
+        let with_count = self.obd_is_can();
         let command = hex_command(&[SERVICE_VEHICLE_INFO, PID_CALIBRATION_ID]);
-        self.vehicle_info(PID_CALIBRATION_ID)?
+        group(self.request_or_empty(&[SERVICE_VEHICLE_INFO, PID_CALIBRATION_ID])?)
             .into_iter()
             .map(|(ecu, payloads)| {
                 let values = decode_calibration_ids(&payloads, with_count)
@@ -201,10 +213,10 @@ impl<L: Link> Elm<L> {
             .collect()
     }
 
-    pub fn read_cvns(&mut self) -> Result<Vec<EcuInfo>, ElmError> {
-        let with_count = self.protocol().is_some_and(|p| p.is_can());
+    fn read_cvns(&mut self) -> Result<Vec<EcuInfo>, ElmError> {
+        let with_count = self.obd_is_can();
         let command = hex_command(&[SERVICE_VEHICLE_INFO, PID_CVN]);
-        self.vehicle_info(PID_CVN)?
+        group(self.request_or_empty(&[SERVICE_VEHICLE_INFO, PID_CVN])?)
             .into_iter()
             .map(|(ecu, payloads)| {
                 let values =
@@ -214,9 +226,9 @@ impl<L: Link> Elm<L> {
             .collect()
     }
 
-    pub fn read_vin(&mut self) -> Result<String, ElmError> {
+    fn read_vin(&mut self) -> Result<String, ElmError> {
         let req = [SERVICE_VEHICLE_INFO, 0x02];
-        let messages = self.request(&req)?;
+        let messages = self.obd_request(&req)?;
         let (_, payloads) =
             group(messages)
                 .into_iter()
@@ -227,8 +239,18 @@ impl<L: Link> Elm<L> {
                 })?;
         decode_vin(&payloads).map_err(|e| decode_err(&hex_command(&req), e))
     }
+}
 
-    pub fn battery_volts(&mut self) -> Result<f32, ElmError> {
+impl<L: Link> ObdReads for Elm<L> {
+    fn obd_request_write(&mut self, bytes: &[u8]) -> Result<Vec<Message>, ElmError> {
+        self.request_write(bytes)
+    }
+
+    fn obd_is_can(&self) -> bool {
+        self.protocol().is_some_and(|p| p.is_can())
+    }
+
+    fn battery_volts(&mut self) -> Result<f32, ElmError> {
         let reply = self.command("ATRV")?;
         if let Some(fault) = reply.fault {
             return Err(ElmError::Adapter {
@@ -241,6 +263,12 @@ impl<L: Link> Elm<L> {
         })
     }
 
+    fn obd_describe(&self) -> String {
+        self.link().describe()
+    }
+}
+
+impl<L: Link> Elm<L> {
     pub fn check_multi_frame(&mut self) -> Check {
         let check = match self.read_vin() {
             Ok(vin) => Check {

@@ -1,3 +1,4 @@
+mod can_obd;
 mod frames;
 mod identify;
 mod isotp_carrier;
@@ -6,6 +7,7 @@ mod reply;
 mod services;
 mod session;
 
+pub use can_obd::{BatteryReader, CanObd, CanObdTiming};
 pub use frames::{EcuId, FrameError, HeaderFormat, Message, parse_messages};
 pub use identify::{
     AdapterReport, Check, CheckResult, Chip, DEVICE_DESCRIPTION_GENUINE, GENUINE_VERSIONS, Verdict,
@@ -14,5 +16,5 @@ pub use identify::{
 pub use isotp_carrier::{ElmTransport, SetupError};
 pub use kwp_carrier::{ElmKwp, KwpInit, KwpSetupError, parse_keywords};
 pub use reply::{Fault, Notice, Reply, parse_reply};
-pub use services::{DtcReport, EcuDtcs, EcuInfo, FoundModule, parse_volts};
+pub use services::{DtcReport, EcuDtcs, EcuInfo, FoundModule, ObdReads, hex_command, parse_volts};
 pub use session::{Elm, ElmError, Exchange, OBD_WRITE_SERVICES, Protocol, Timeouts};

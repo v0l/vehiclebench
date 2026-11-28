@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-use elm::{CheckResult, Chip, EcuId, Elm, ElmError, Fault, Timeouts, Verdict};
+use elm::{CheckResult, Chip, EcuId, Elm, ElmError, Fault, ObdReads, Timeouts, Verdict};
 use elm_sim::{Bus, Car, Profile, SIM_CALIBRATION_IDS, SIM_VIN, spawn};
 use link::{Link, pipe_links};
 use obd::Dtc;

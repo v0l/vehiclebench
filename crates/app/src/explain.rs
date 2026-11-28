@@ -102,6 +102,10 @@ pub fn explain(e: &ElmError) -> Problem {
             e.to_string(),
         ),
         ElmError::Usage(m) => Problem::new(m.clone(), String::new()),
+        ElmError::Carrier { command, reason } => Problem::new(
+            format!("The link failed on {command}. Check the cable and that the ignition is on."),
+            reason.clone(),
+        ),
     }
 }
 

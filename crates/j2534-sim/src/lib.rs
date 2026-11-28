@@ -23,6 +23,7 @@ const KLINE_IDLE: Duration = Duration::from_millis(300);
 pub struct Options {
     pub network: String,
     pub allow_clear: bool,
+    pub refuse_clear: bool,
     pub volts: Option<f32>,
 }
 
@@ -31,6 +32,7 @@ impl Default for Options {
         Options {
             network: DEFAULT_NETWORK.into(),
             allow_clear: false,
+            refuse_clear: false,
             volts: None,
         }
     }
@@ -44,6 +46,7 @@ impl Options {
             match key.trim() {
                 "network" => o.network = value.trim().to_string(),
                 "allow_clear" => o.allow_clear = matches!(value.trim(), "1" | "true" | "yes"),
+                "refuse_clear" => o.refuse_clear = matches!(value.trim(), "1" | "true" | "yes"),
                 "volts" => {
                     o.volts = Some(
                         value
@@ -62,6 +65,9 @@ impl Options {
         let mut s = format!("network={}", self.network);
         if self.allow_clear {
             s.push_str(";allow_clear=1");
+        }
+        if self.refuse_clear {
+            s.push_str(";refuse_clear=1");
         }
         if let Some(v) = self.volts {
             s.push_str(&format!(";volts={v}"));
@@ -185,9 +191,9 @@ fn start(options: &Options) -> Result<Runner, String> {
             .collect::<Vec<_>>()
             .join("; ")
     })?;
-    if options.allow_clear {
+    if options.allow_clear || options.refuse_clear {
         for m in &mut file.modules {
-            m.refuse_clear = false;
+            m.refuse_clear = options.refuse_clear;
         }
     }
     if let Some(v) = options.volts {

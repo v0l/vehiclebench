@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use can_net_sim::shipped::shipped;
 use can_net_sim::{Network, Runner, parse};
-use elm::{Elm, Timeouts};
+use elm::{Elm, ObdReads, Timeouts};
 use elm_sim::{Profile, spawn_network};
 use isotp::CanId;
 use writes::{Function, Gate, ObdTarget};

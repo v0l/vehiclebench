@@ -4,7 +4,9 @@ use std::thread;
 use std::time::Duration;
 
 use can_net_sim::{ModuleInfo, Runner};
-use elm::{AdapterReport, EcuDtcs, EcuInfo, Elm, ElmError, FoundModule, Protocol, Timeouts};
+use elm::{
+    AdapterReport, EcuDtcs, EcuInfo, Elm, ElmError, FoundModule, ObdReads, Protocol, Timeouts,
+};
 use elm_sim::SimHandle;
 use isotp::CanId;
 use link::Link;

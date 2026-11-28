@@ -4,7 +4,7 @@ use std::thread;
 use std::time::Duration;
 
 use clap::{Parser, Subcommand};
-use elm::{AdapterReport, CheckResult, DtcReport, EcuDtcs, Elm, ElmError, Timeouts};
+use elm::{AdapterReport, CheckResult, DtcReport, EcuDtcs, Elm, ElmError, ObdReads, Timeouts};
 use isotp::CanId;
 use link::Link;
 use obd::pid_info;

@@ -1,5 +1,5 @@
-use elm::{EcuId, Elm, ElmError, Fault, HeaderFormat};
-use isotp::{CanId, Transport};
+use elm::{CanObd, EcuId, Elm, ElmError, Fault, HeaderFormat, ObdReads};
+use isotp::{CanId, Retarget, Transport};
 use link::Link;
 use uds::{DID_ACTIVE_SESSION, UdsClient, UdsError};
 
@@ -154,6 +154,65 @@ impl<L: Link> WriteTarget for ObdTarget<'_, L> {
 }
 
 pub type Battery<T> = fn(&mut UdsClient<T>) -> Result<f32, String>;
+
+pub struct ObdCanTarget<'a, T: Retarget> {
+    obd: &'a mut CanObd<T>,
+    ecu: CanId,
+    answers_from: CanId,
+}
+
+impl<'a, T: Retarget> ObdCanTarget<'a, T> {
+    pub fn new(obd: &'a mut CanObd<T>, ecu: CanId) -> Result<Self, String> {
+        let format = obd.header_format();
+        let fits = match format {
+            HeaderFormat::Can11 => !ecu.is_extended(),
+            HeaderFormat::Can29 => ecu.is_extended(),
+            HeaderFormat::None | HeaderFormat::Legacy => false,
+        };
+        if !fits {
+            return Err(format!(
+                "{ecu} is not an address on this car's CAN bus ({})",
+                obd.protocol()
+            ));
+        }
+        let answers_from = response_id(ecu).ok_or_else(|| {
+            format!("{ecu} is not an OBD control unit address (7E0 to 7E7, or 18DAxxF1)")
+        })?;
+        Ok(ObdCanTarget {
+            obd,
+            ecu,
+            answers_from,
+        })
+    }
+}
+
+impl<T: Retarget> WriteTarget for ObdCanTarget<'_, T> {
+    fn ecu(&self) -> CanId {
+        self.ecu
+    }
+
+    fn battery_volts(&mut self) -> Result<f32, String> {
+        self.obd.battery_volts().map_err(elm_err)
+    }
+
+    fn active_session(&mut self) -> Result<u8, String> {
+        Err("OBD mode 04 has no session".into())
+    }
+
+    fn send(&mut self, request: &[u8]) -> Result<Sent, String> {
+        let answer = self
+            .obd
+            .physical_request(self.ecu, self.answers_from, request)
+            .map_err(elm_err)?;
+        Ok(match answer {
+            Some(r) => Sent::Reply {
+                from: r.from.to_string(),
+                payload: r.payload,
+            },
+            None => Sent::Nothing,
+        })
+    }
+}
 
 pub struct UdsTarget<'a, T: Transport> {
     client: &'a mut UdsClient<T>,
