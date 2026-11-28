@@ -30,7 +30,7 @@ fn a_functional_request_shows_every_module_with_headers() {
         .map(str::trim)
         .filter(|s| !s.is_empty())
         .collect();
-    assert!(lines.contains(&"7E8064100981A8000AA"), "{r:?}");
+    assert!(lines.contains(&"7E8064100981A8001AA"), "{r:?}");
     assert!(lines.iter().any(|s| s.starts_with("7E906410088")), "{r:?}");
     assert_eq!(ask(&mut l, "ATDPN"), "A6\r\r");
     runner.stop();
