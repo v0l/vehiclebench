@@ -3,9 +3,10 @@ use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
+use can_net_sim::{Network, Runner};
 use elm_sim::{
     BUS_NAMES, CanEcuHandle, Car, PROFILE_NAMES, Profile, Replay, SimHandle, bus_by_name,
-    serve_can, spawn, spawn_replay,
+    serve_can, spawn, spawn_network, spawn_replay,
 };
 use isotp::{CanBus, IsoTpConfig, VirtualBus};
 use kline_sim::{KlineEcu, SimKLine};
@@ -16,6 +17,8 @@ use link::{
 
 pub const LINK_HELP: &str = "where the adapter is: \
 sim[:PROFILE[:BUS]] (built in simulator; profiles genuine, clone, clone-v15, stn, slow, unknown; buses can11, can29, iso9141, kwp-5baud, kwp-fast, none), \
+sim-net:FILE[:PROFILE] (a simulated CAN network with several control units behind the ELM327 simulator; FILE is a network file such as data/sim/ev.toml or a shipped name petrol, ev, car29), \
+sim-net-can:FILE (the same network on an in-process CAN bus with no ELM327 between, uds commands only), \
 replay:LOG (play back a recorded session, see --record), \
 sim-can (the simulated UDS ECU on an in-process CAN bus, uds commands only), \
 sim-kline (the simulated KWP2000 ECU on an in-process K-line with no ELM327 between, kwp commands only), \
@@ -36,6 +39,8 @@ pub enum LinkSpec {
     SimCan,
     Kline { path: String },
     SimKline,
+    SimNet { file: String, profile: String },
+    SimNetCan { file: String },
 }
 
 impl LinkSpec {
@@ -80,6 +85,24 @@ impl LinkSpec {
             }
             "serial" | "usb" | "rfcomm" => Self::serial(rest),
             "sim-can" => Ok(LinkSpec::SimCan),
+            "sim-net" | "sim-net-can" => {
+                let (file, profile) = match rest.rsplit_once(':') {
+                    Some((f, p)) if Profile::by_name(p).is_some() => (f, p),
+                    _ => (rest, "genuine"),
+                };
+                if file.is_empty() {
+                    return Err(format!(
+                        "{kind} needs a network file or a shipped name, for example {kind}:petrol"
+                    ));
+                }
+                if kind == "sim-net-can" {
+                    return Ok(LinkSpec::SimNetCan { file: file.into() });
+                }
+                Ok(LinkSpec::SimNet {
+                    file: file.into(),
+                    profile: profile.into(),
+                })
+            }
             "sim-kline" => Ok(LinkSpec::SimKline),
             "kline" | "kkl" => {
                 if rest.is_empty() {
@@ -144,6 +167,7 @@ pub struct Opened {
     pub can_ecu: Option<CanEcuHandle>,
     pub replay: Option<JoinHandle<Replay>>,
     pub recording: Option<Recording>,
+    pub network: Option<Runner>,
 }
 
 fn elm(link: Box<dyn Link>) -> Opened {
@@ -153,6 +177,7 @@ fn elm(link: Box<dyn Link>) -> Opened {
         can_ecu: None,
         replay: None,
         recording: None,
+        network: None,
     }
 }
 
@@ -241,7 +266,54 @@ pub fn open(spec: &LinkSpec, ble_scan: Duration, sim: &SimOptions) -> Result<Ope
             Ok(kline(Box::new(line.with_idle_bus())))
         }
         LinkSpec::Kline { path } => open_kline(path),
+        LinkSpec::SimNet { file, profile } => {
+            let runner = start_network(file, sim)?;
+            let mut profile = Profile::by_name(profile).expect("checked in parse");
+            if let Some(v) = sim.volts {
+                profile.voltage = format!("{v:.1}V");
+            }
+            let (link, handle) = spawn_network(profile, runner.port("diagbench"));
+            Ok(Opened {
+                sim: Some(handle),
+                network: Some(runner),
+                ..elm(Box::new(link))
+            })
+        }
+        LinkSpec::SimNetCan { file } => {
+            let runner = start_network(file, sim)?;
+            let port = runner.port("diagbench");
+            Ok(Opened {
+                network: Some(runner),
+                ..can(Box::new(port))
+            })
+        }
     }
+}
+
+fn start_network(file: &str, sim: &SimOptions) -> Result<Runner, LinkError> {
+    let net = can_net_sim::shipped::resolve(file).map_err(|errors| LinkError::Open {
+        target: format!("sim-net {file}"),
+        reason: errors
+            .iter()
+            .map(ToString::to_string)
+            .collect::<Vec<_>>()
+            .join("; "),
+    })?;
+    let mut net = net;
+    if sim.allow_clear {
+        for m in &mut net.modules {
+            m.refuse_clear = false;
+        }
+    }
+    if let Some(v) = sim.volts {
+        let mv = (v * 1000.0).round().clamp(0.0, 65535.0) as u16;
+        for m in &mut net.modules {
+            for d in m.dids.iter_mut().filter(|d| d.id == "F442") {
+                d.hex = Some(format!("{mv:04X}"));
+            }
+        }
+    }
+    Ok(Runner::start(Network::new(net)))
 }
 
 #[cfg(feature = "kline")]

@@ -17,6 +17,7 @@ macro_rules! say {
 }
 
 mod kwp_cmd;
+mod sim_cmd;
 mod spec;
 mod uds_cmd;
 
@@ -31,7 +32,7 @@ use uds_cmd::{UdsArgs, UdsCarrier, run_uds};
     about = "Read generic OBD-II, UDS and KWP2000 data through an ELM327 or STN adapter, a K-line cable, or SocketCAN"
 )]
 struct Cli {
-    #[arg(long, short, help = LINK_HELP, required_unless_present = "sim")]
+    #[arg(long, short, help = LINK_HELP)]
     link: Option<String>,
     #[arg(
         long,
@@ -39,6 +40,13 @@ struct Cli {
         help = "use the built in simulator, the same as --link sim"
     )]
     sim: bool,
+    #[arg(
+        long,
+        conflicts_with_all = ["link", "sim"],
+        value_name = "FILE",
+        help = "use a simulated CAN network behind the ELM327 simulator: a file such as data/sim/ev.toml or a shipped name (petrol, ev, car29)"
+    )]
+    sim_net: Option<String>,
     #[arg(
         long,
         help = "let the simulated car accept a clear (mode 04 and UDS 14 are refused by default); the client still needs --confirm"
@@ -110,6 +118,10 @@ enum Command {
         about = "KWP2000 (ISO 14230) over K-line, through an ELM327 (protocols 4 and 5) or a KKL cable: ecu-id, local-id, dtc, pulse-test"
     )]
     Kwp(KwpArgs),
+    #[command(
+        about = "simulated CAN networks: list the shipped ones, check a file, or run one with its traffic"
+    )]
+    Sim(sim_cmd::SimArgs),
 }
 
 fn parse_pid(s: &str) -> Result<u8, String> {
@@ -162,7 +174,39 @@ fn connect<L: Link>(elm: &mut Elm<L>, out: &mut Out) -> Result<(), ElmError> {
     Ok(())
 }
 
-fn run<L: Link>(elm: &mut Elm<L>, command: &Command, out: &mut Out) -> Result<bool, ElmError> {
+fn print_modules(out: &mut Out, found: &[elm::FoundModule], expected: &[can_net_sim::ModuleInfo]) {
+    say!(out, "control units ({}):", found.len());
+    for f in found {
+        let named = expected
+            .iter()
+            .find(|m| f.ecu == elm::EcuId::Can(m.response.raw()));
+        match named {
+            Some(m) => say!(out, "  {} {} ({}), {}", f.ecu, m.name, m.kind, f.speaks()),
+            None => say!(out, "  {} {}", f.ecu, f.speaks()),
+        }
+    }
+    for m in expected {
+        if !found
+            .iter()
+            .any(|f| f.ecu == elm::EcuId::Can(m.response.raw()))
+        {
+            say!(
+                out,
+                "  missing: {} {} ({}) did not answer",
+                m.response,
+                m.name,
+                m.kind
+            );
+        }
+    }
+}
+
+fn run<L: Link>(
+    elm: &mut Elm<L>,
+    command: &Command,
+    expected: &[can_net_sim::ModuleInfo],
+    out: &mut Out,
+) -> Result<bool, ElmError> {
     say!(out, "link: {}", elm.link().describe());
     connect(elm, out)?;
     let mut all_ok = true;
@@ -177,6 +221,8 @@ fn run<L: Link>(elm: &mut Elm<L>, command: &Command, out: &mut Out) -> Result<bo
                 );
             }
             let pids = elm.supported_pids()?;
+            let found = elm.find_modules()?;
+            print_modules(out, &found, expected);
             say!(out, "supported PIDs ({}):", pids.len());
             for pid in pids {
                 match (pid % 0x20 == 0, pid_info(pid)) {
@@ -240,6 +286,7 @@ fn run<L: Link>(elm: &mut Elm<L>, command: &Command, out: &mut Out) -> Result<bo
         }
         Command::Uds(_) => unreachable!("uds runs through run_uds"),
         Command::Kwp(_) => unreachable!("kwp runs through run_kwp"),
+        Command::Sim(_) => unreachable!("sim runs through sim_cmd"),
     }
     Ok(all_ok)
 }
@@ -309,7 +356,20 @@ fn save_recording(path: &std::path::Path, lines: &link::Recording) {
 
 fn main() -> ExitCode {
     let cli = Cli::parse();
-    let link_text = cli.link.clone().unwrap_or_else(|| "sim".into());
+    if let Command::Sim(args) = &cli.command {
+        return sim_cmd::run(args);
+    }
+    let link_text = match (&cli.link, &cli.sim_net, cli.sim) {
+        (Some(l), _, _) => l.clone(),
+        (None, Some(n), _) => format!("sim-net:{n}"),
+        (None, None, true) => "sim".into(),
+        (None, None, false) => {
+            eprintln!(
+                "error: say where the adapter is with --link, or use --sim or --sim-net FILE"
+            );
+            return ExitCode::from(2);
+        }
+    };
     let spec = match LinkSpec::parse(&link_text) {
         Ok(s) => s,
         Err(e) => {
@@ -347,6 +407,11 @@ fn main() -> ExitCode {
     let sim = opened.sim.take();
     let can_ecu = opened.can_ecu.take();
     let replay = opened.replay.take();
+    let network = opened.network.take();
+    let expected = network
+        .as_ref()
+        .map(|r| r.with(|n| n.info()))
+        .unwrap_or_default();
     let code = match (opened.carrier, &cli.command) {
         (Carrier::Can(_), Command::Kwp(_)) => {
             eprintln!(
@@ -416,7 +481,7 @@ fn main() -> ExitCode {
         }
         (Carrier::Elm(link), command) => {
             let mut elm = Elm::with_timeouts(link, timeouts);
-            let result = run(&mut elm, command, &mut out);
+            let result = run(&mut elm, command, &expected, &mut out);
             if cli.verbose {
                 for e in elm.transcript() {
                     eprintln!("> {}\n< {}", e.command, e.answer);
@@ -438,6 +503,9 @@ fn main() -> ExitCode {
     };
     drop(sim);
     drop(can_ecu);
+    if let Some(n) = network {
+        n.stop();
+    }
     if let Some(r) = replay
         && let Ok(r) = r.join()
         && !r.misses.is_empty()

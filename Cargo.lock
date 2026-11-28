@@ -773,6 +773,7 @@ dependencies = [
 name = "diagbench"
 version = "0.1.0"
 dependencies = [
+ "can-net-sim",
  "clap",
  "elm",
  "elm-sim",
@@ -5048,6 +5049,7 @@ dependencies = [
 name = "writes"
 version = "0.1.0"
 dependencies = [
+ "can-net-sim",
  "elm",
  "elm-sim",
  "isotp",

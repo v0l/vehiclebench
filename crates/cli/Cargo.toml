@@ -13,7 +13,7 @@ path = "src/main.rs"
 [features]
 default = []
 ble = ["link/ble"]
-socketcan = ["isotp/socketcan"]
+socketcan = ["isotp/socketcan", "can-net-sim/socketcan"]
 kline = ["kwp/kline"]
 
 [dependencies]
@@ -26,6 +26,7 @@ uds.workspace = true
 kwp.workspace = true
 kline-sim.workspace = true
 writes.workspace = true
+can-net-sim.workspace = true
 clap.workspace = true
 
 [dev-dependencies]
