@@ -161,3 +161,47 @@ fn an_empty_file_has_no_modules() {
     let e = errors("");
     assert_eq!(e, vec!["the network has no [[module]]".to_string()]);
 }
+
+#[test]
+fn readiness_and_tests_parse_and_bad_ones_are_named() {
+    let good = format!(
+        "{SMALL}freeze = [{{ pid = 0x0C, value = 900 }}]\n[module.readiness]\nignition = \"compression\"\nsupported = [\"misfire\", \"pm filter\"]\nincomplete = [\"pm filter\"]\n[[module.test]]\nmid = 0x21\ntid = 0x81\nuas = 0x96\nvalue = -12.5\nmin = -40\nmax = 50\n"
+    );
+    let net = parse(&good).unwrap_or_else(|e| panic!("{e:?}"));
+    let m = &net.modules[0];
+    assert_eq!(m.tests.len(), 1);
+    assert_eq!(
+        m.readiness.as_ref().unwrap().setup().ignition,
+        obd::Ignition::Compression
+    );
+    let bad = good
+        .replace(
+            "\"misfire\", \"pm filter\"]",
+            "\"misfire\", \"catalyst\", \"warp\"]",
+        )
+        .replace("uas = 0x96", "uas = 0x2E")
+        .replace("pid = 0x0C, value = 900", "pid = 0x02, value = 1");
+    let e = errors(&bad);
+    assert_eq!(e.len(), 5, "{e:?}");
+    let all = e.join("\n");
+    assert!(all.contains("freeze PID 02 has no formula"), "{all}");
+    assert!(
+        all.contains("\"catalyst\" is not a monitor of a compression engine"),
+        "{all}"
+    );
+    assert!(all.contains("\"warp\" is not a monitor"), "{all}");
+    assert!(
+        all.contains("incomplete \"pm filter\" is not in supported"),
+        "{all}"
+    );
+    assert!(
+        all.contains("unit and scaling id 2E is not in the SAE J1979 table"),
+        "{all}"
+    );
+    let overflow = good.replace("value = -12.5", "value = -5000");
+    let e = errors(&overflow);
+    assert!(
+        e[0].contains("value -5000 does not fit unit and scaling id 96 (signed C)"),
+        "{e:?}"
+    );
+}

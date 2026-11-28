@@ -47,6 +47,38 @@ fn the_ev_has_five_modules_behind_a_gateway() {
 }
 
 #[test]
+fn the_petrol_engine_has_two_freeze_frames_readiness_and_tests() {
+    let file = parse(can_net_sim::shipped::shipped("petrol").unwrap().text).unwrap();
+    let mut net = Network::new(file);
+    let t = net.add_tester();
+    assert_eq!(
+        ask(&mut net, t, "engine", &[0x02, 0x02, 0x00]),
+        vec![0x42, 0x02, 0x00, 0x03, 0x01]
+    );
+    assert_eq!(
+        ask(&mut net, t, "engine", &[0x02, 0x02, 0x01]),
+        vec![0x42, 0x02, 0x01, 0x04, 0x20]
+    );
+    assert_eq!(
+        ask(&mut net, t, "engine", &[0x02, 0x0C, 0x01]),
+        vec![0x42, 0x0C, 0x01, 0x23, 0x28]
+    );
+    assert_eq!(
+        ask(&mut net, t, "engine", &[0x01, 0x01]),
+        vec![0x41, 0x01, 0x82, 0x07, 0xE5, 0x04]
+    );
+    assert_eq!(
+        ask(&mut net, t, "engine", &[0x01, 0x41]),
+        vec![0x41, 0x41, 0x00, 0x07, 0xE5, 0x25]
+    );
+    let a = ask(&mut net, t, "engine", &[0x06, 0x21]);
+    let r = obd::decode_tests(&a).unwrap();
+    assert_eq!(r.len(), 2);
+    assert!(!r[0].passed());
+    assert_eq!(r[1].value, -12.5);
+}
+
+#[test]
 fn the_29_bit_car_answers_on_29_bit_ids() {
     let file = parse(can_net_sim::shipped::shipped("car29").unwrap().text).unwrap();
     assert!(file.is_29bit());

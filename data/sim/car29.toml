@@ -41,6 +41,28 @@ text = "SIM29-ENG-PART"
 [[module.dtc]]
 code = "P0171"
 status = 0x2F
+freeze = [{ pid = 0x0C, value = 1500 }, { pid = 0x05, value = 82 }]
+
+[module.readiness]
+ignition = "compression"
+supported = ["misfire", "fuel", "components", "nmhc catalyst", "nox scr", "boost pressure", "exhaust sensor", "pm filter", "egr vvt"]
+incomplete = ["pm filter", "nox scr"]
+
+[[module.test]]
+mid = 0x85
+tid = 0x91
+uas = 0x99
+value = -3.5
+min = -10
+max = 10
+
+[[module.test]]
+mid = 0xB0
+tid = 0x92
+uas = 0x1A
+value = 18
+min = 0
+max = 25
 
 [[module.broadcast]]
 id = "18FEF100"

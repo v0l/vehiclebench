@@ -162,6 +162,9 @@ pub struct ModuleConfig {
     #[serde(rename = "broadcast")]
     pub broadcasts: Vec<BroadcastConfig>,
     pub gateway: Option<GatewayConfig>,
+    pub readiness: Option<ReadinessConfig>,
+    #[serde(rename = "test")]
+    pub tests: Vec<TestConfig>,
 }
 
 impl Default for ModuleConfig {
@@ -205,6 +208,68 @@ impl Default for ModuleConfig {
             pids: Vec::new(),
             broadcasts: Vec::new(),
             gateway: None,
+            readiness: None,
+            tests: Vec::new(),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum IgnitionConfig {
+    #[default]
+    Spark,
+    Compression,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct ReadinessConfig {
+    pub ignition: IgnitionConfig,
+    pub supported: Vec<String>,
+    pub incomplete: Vec<String>,
+    pub this_cycle: Option<Vec<String>>,
+}
+
+impl ReadinessConfig {
+    pub fn setup(&self) -> obd::MonitorSetup {
+        let ids = |list: &[String]| -> Vec<obd::MonitorId> {
+            list.iter()
+                .filter_map(|s| obd::MonitorId::from_key(s))
+                .collect()
+        };
+        obd::MonitorSetup {
+            ignition: match self.ignition {
+                IgnitionConfig::Spark => obd::Ignition::Spark,
+                IgnitionConfig::Compression => obd::Ignition::Compression,
+            },
+            supported: ids(&self.supported),
+            incomplete: ids(&self.incomplete),
+            this_cycle: self.this_cycle.as_deref().map(ids),
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct TestConfig {
+    pub mid: u8,
+    pub tid: u8,
+    pub uas: u8,
+    pub value: f64,
+    pub min: f64,
+    pub max: f64,
+}
+
+impl TestConfig {
+    pub fn spec(&self) -> obd::TestSpec {
+        obd::TestSpec {
+            mid: self.mid,
+            tid: self.tid,
+            uas: self.uas,
+            value: self.value,
+            min: self.min,
+            max: self.max,
         }
     }
 }
@@ -1016,7 +1081,26 @@ fn check_module(
                 );
             }
         }
+        for f in &d.freeze {
+            let formula = obd::pid_info(f.pid).is_some()
+                || module
+                    .pids
+                    .iter()
+                    .any(|p| p.pid == f.pid && p.hex.is_none());
+            if f.pid.is_multiple_of(0x20) || f.pid == obd::PID_FREEZE_DTC || !formula {
+                let l = c.loc.sub(m, "dtc", n, Some("freeze"));
+                c.err(
+                    l,
+                    format!(
+                        "{label}: DTC {} freeze PID {:02X} has no formula here; use a PID with an SAE J1979 formula or one listed under [[module.pid]]",
+                        d.code, f.pid
+                    ),
+                );
+            }
+        }
     }
+    check_readiness(m, &label, module, c);
+    check_tests(m, &label, module, c);
     let mut pids = BTreeSet::new();
     for (n, p) in module.pids.iter().enumerate() {
         let l = c.loc.sub(m, "pid", n, Some("pid"));
@@ -1152,6 +1236,109 @@ pub fn packed_bits(s: &PackedSignal, dlc: u8) -> Option<Vec<usize>> {
         }
     }
     Some(out)
+}
+
+fn check_readiness(m: usize, label: &str, module: &ModuleConfig, c: &mut Checker) {
+    let Some(r) = &module.readiness else {
+        return;
+    };
+    let setup = r.setup();
+    let line = c.loc.module(m, None);
+    let lists = [
+        ("supported", Some(&r.supported)),
+        ("incomplete", Some(&r.incomplete)),
+        ("this_cycle", r.this_cycle.as_ref()),
+    ];
+    for (key, list) in lists {
+        for name in list.into_iter().flatten() {
+            match obd::MonitorId::from_key(name) {
+                None => {
+                    let known: Vec<&str> = obd::ALL_MONITORS.iter().map(|m| m.key()).collect();
+                    c.err(
+                        line,
+                        format!(
+                            "{label}: readiness {key} {name:?} is not a monitor; use one of {}",
+                            known.join(", ")
+                        ),
+                    );
+                }
+                Some(id) if !setup.fits(id) => c.err(
+                    line,
+                    format!(
+                        "{label}: readiness {key} {name:?} is not a monitor of a {} engine",
+                        setup.ignition.name()
+                    ),
+                ),
+                Some(id) if key != "supported" && !setup.supported.contains(&id) => c.err(
+                    line,
+                    format!("{label}: readiness {key} {name:?} is not in supported"),
+                ),
+                Some(_) => {}
+            }
+        }
+    }
+}
+
+fn check_tests(m: usize, label: &str, module: &ModuleConfig, c: &mut Checker) {
+    let mut seen = BTreeSet::new();
+    for (n, t) in module.tests.iter().enumerate() {
+        let l = c.loc.sub(m, "test", n, Some("mid"));
+        if t.mid.is_multiple_of(0x20) {
+            c.err(
+                l,
+                format!(
+                    "{label}: test MID {:02X} is a support bitmap the simulator computes",
+                    t.mid
+                ),
+            );
+        }
+        if !seen.insert((t.mid, t.tid)) {
+            c.err(
+                l,
+                format!(
+                    "{label}: test MID {:02X} TID {:02X} is listed twice",
+                    t.mid, t.tid
+                ),
+            );
+        }
+        let l = c.loc.sub(m, "test", n, Some("uas"));
+        let Some(u) = obd::uas(t.uas) else {
+            c.err(
+                l,
+                format!(
+                    "{label}: test MID {:02X} TID {:02X} unit and scaling id {:02X} is not in the SAE J1979 table",
+                    t.mid, t.tid, t.uas
+                ),
+            );
+            continue;
+        };
+        for (key, v) in [("value", t.value), ("min", t.min), ("max", t.max)] {
+            if (u.value(u.raw(v)) - v).abs() > u.scale.abs() {
+                let l = c.loc.sub(m, "test", n, Some(key));
+                c.err(
+                    l,
+                    format!(
+                        "{label}: test MID {:02X} TID {:02X} {key} {v} does not fit unit and scaling id {:02X} ({} {})",
+                        t.mid,
+                        t.tid,
+                        t.uas,
+                        if u.signed { "signed" } else { "unsigned" },
+                        u.unit
+                    ),
+                );
+            }
+        }
+        if t.min > t.max {
+            let l = c.loc.sub(m, "test", n, Some("min"));
+            c.err(
+                l,
+                format!(
+                    "{label}: test MID {:02X} TID {:02X} min is above max",
+                    t.mid, t.tid
+                ),
+            );
+        }
+    }
 }
 
 fn check_formula(m: usize, n: usize, label: &str, p: &PidConfig, c: &mut Checker) {

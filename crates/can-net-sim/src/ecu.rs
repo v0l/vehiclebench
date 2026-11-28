@@ -97,6 +97,8 @@ pub struct Ecu {
     pub clears: u32,
     pub requests: Vec<Vec<u8>>,
     pub written: Vec<(u16, Vec<u8>)>,
+    pub monitors: Option<obd::MonitorSetup>,
+    pub tests: Vec<obd::TestSpec>,
 }
 
 fn negative(service: u8, code: u8) -> Option<Answer> {
@@ -191,6 +193,8 @@ impl Ecu {
             clears: 0,
             requests: Vec::new(),
             written: Vec::new(),
+            monitors: cfg.readiness.as_ref().map(|r| r.setup()),
+            tests: cfg.tests.iter().map(|t| t.spec()).collect(),
         }
     }
 
@@ -274,6 +278,13 @@ impl Ecu {
     fn supported_pids(&self) -> Vec<u8> {
         let mut pids: Vec<u8> = self.cfg.pids.iter().map(|p| p.pid).collect();
         pids.push(0x01);
+        if self
+            .monitors
+            .as_ref()
+            .is_some_and(|m| m.this_cycle.is_some())
+        {
+            pids.push(0x41);
+        }
         let highest = pids.iter().copied().max().unwrap_or(0);
         for base in [0x20u8, 0x40, 0x60, 0x80, 0xA0, 0xC0] {
             if highest > base {
@@ -294,9 +305,18 @@ impl Ecu {
             return Some(bitmap_from_supported(pid, &supported).to_vec());
         }
         if pid == 0x01 {
-            let count = self.dtcs.iter().filter(|d| d.confirmed()).count().min(0x7F) as u8;
-            let mil = if count > 0 { 0x80 } else { 0 };
-            return Some(vec![mil | count, 0x07, 0xE5, 0x00]);
+            let count = self.dtcs.iter().filter(|d| d.confirmed()).count();
+            return Some(match &self.monitors {
+                Some(m) => m.pid01(count > 0, count).to_vec(),
+                None => {
+                    let count = count.min(0x7F) as u8;
+                    let mil = if count > 0 { 0x80 } else { 0 };
+                    vec![mil | count, 0x07, 0xE5, 0x00]
+                }
+            });
+        }
+        if pid == 0x41 {
+            return self.monitors.as_ref()?.pid41().map(|b| b.to_vec());
         }
         let p = self.cfg.pids.iter().find(|p| p.pid == pid)?.clone();
         self.pid_value(&p, now)
@@ -311,8 +331,74 @@ impl Ecu {
         positive(out)
     }
 
-    fn freeze_dtc(&self) -> Option<&EcuDtc> {
-        self.dtcs.iter().find(|d| !d.freeze.is_empty())
+    fn freeze_dtc(&self, frame: u8) -> Option<&EcuDtc> {
+        self.dtcs
+            .iter()
+            .filter(|d| !d.freeze.is_empty())
+            .nth(usize::from(frame))
+    }
+
+    fn freeze_value(&self, pid: u8, value: f64) -> Option<Vec<u8>> {
+        match self.cfg.pids.iter().find(|x| x.pid == pid) {
+            Some(c) => Some(encode_unsigned(
+                value,
+                c.scale,
+                c.offset,
+                usize::from(c.bytes),
+            )),
+            None => obd::encode_pid_value(pid, value),
+        }
+    }
+
+    fn mode02(&self, rest: &[u8]) -> Option<Answer> {
+        let (pid, frame) = match rest {
+            [pid] => (*pid, 0),
+            [pid, frame] => (*pid, *frame),
+            _ => return None,
+        };
+        let d = self.freeze_dtc(frame)?;
+        let data = if pid.is_multiple_of(0x20) {
+            let mut pids: Vec<u8> = d.freeze.iter().map(|f| f.0).collect();
+            pids.push(0x02);
+            let highest = pids.iter().copied().max().unwrap_or(0);
+            for base in [0x20u8, 0x40, 0x60, 0x80, 0xA0, 0xC0] {
+                if highest > base {
+                    pids.push(base);
+                }
+            }
+            if pid != 0 && !pids.contains(&pid) {
+                return None;
+            }
+            bitmap_from_supported(pid, &pids).to_vec()
+        } else if pid == 0x02 {
+            d.dtc.to_bytes().to_vec()
+        } else {
+            let (_, value) = d.freeze.iter().find(|f| f.0 == pid)?;
+            self.freeze_value(pid, *value)?
+        };
+        let mut out = vec![0x42, pid, frame];
+        out.extend(data);
+        positive(out)
+    }
+
+    fn mode06(&self, rest: &[u8]) -> Option<Answer> {
+        let [mid] = rest else { return None };
+        if !mid.is_multiple_of(0x20) {
+            return positive(obd::encode_tests(*mid, &self.tests)?);
+        }
+        let mut mids: Vec<u8> = self.tests.iter().map(|t| t.mid).collect();
+        let highest = mids.iter().copied().max()?;
+        for base in [0x20u8, 0x40, 0x60, 0x80, 0xA0, 0xC0, 0xE0] {
+            if highest > base {
+                mids.push(base);
+            }
+        }
+        if *mid != 0 && !mids.contains(mid) {
+            return None;
+        }
+        let mut out = vec![0x46, *mid];
+        out.extend(bitmap_from_supported(*mid, &mids));
+        positive(out)
     }
 
     fn info(&mut self, pid: u8) -> Option<Answer> {
@@ -392,32 +478,8 @@ impl Ecu {
                     reply: out,
                 })
             }
-            0x02 => {
-                let [pid, frame] = rest else { return None };
-                if *frame != 0 {
-                    return None;
-                }
-                let d = self.freeze_dtc()?.clone();
-                let data = match *pid {
-                    0x00 => {
-                        let mut pids: Vec<u8> = d.freeze.iter().map(|f| f.0).collect();
-                        pids.push(0x02);
-                        bitmap_from_supported(0, &pids).to_vec()
-                    }
-                    0x02 => d.dtc.to_bytes().to_vec(),
-                    p => {
-                        let (_, value) = d.freeze.iter().find(|f| f.0 == p)?;
-                        let cfg = self.cfg.pids.iter().find(|x| x.pid == p);
-                        let (bytes, scale, offset) = cfg
-                            .map(|c| (usize::from(c.bytes), c.scale, c.offset))
-                            .or_else(|| obd::pid_info(p).map(|i| (i.bytes, 1.0, 0.0)))?;
-                        encode_unsigned(*value, scale, offset, bytes)
-                    }
-                };
-                let mut out = vec![0x42, *pid, 0x00];
-                out.extend(data);
-                positive(out)
-            }
+            0x02 => self.mode02(rest),
+            0x06 => self.mode06(rest),
             0x03 => self.dtc_list(0x03, EcuDtc::confirmed),
             0x07 => self.dtc_list(0x07, EcuDtc::pending),
             0x0A => self.dtc_list(0x0A, |d| d.permanent),
@@ -441,6 +503,10 @@ impl Ecu {
             d.status = 0;
             d.freeze.clear();
             d.snapshot.clear();
+        }
+        self.tests.clear();
+        if let Some(m) = &mut self.monitors {
+            m.after_clear();
         }
         self.clears += 1;
     }
