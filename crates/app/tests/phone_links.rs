@@ -477,6 +477,50 @@ fn ble_scan_lists_adapters_and_connects_through_the_vlinker_layout() {
 }
 
 #[test]
+fn a_saved_usb_adapter_that_is_unplugged_is_named_and_connect_waits() {
+    let phone = FakePhone::default();
+    let saved = Saved {
+        target: Target {
+            kind: Kind::Usb,
+            usb: "/dev/bus/usb/001/009".into(),
+            usb_name: "FT232R USB UART".into(),
+            ..Target::default()
+        },
+        timing: fast(),
+        live: Vec::new(),
+    };
+    let mut h = Harness::builder()
+        .with_size(PHONE)
+        .with_pixels_per_point(1.0)
+        .build_ui_state(
+            |ui, app: &mut App| app.show(ui),
+            App::with_devices(saved, Arc::new(phone.clone())),
+        );
+    for _ in 0..3 {
+        h.step();
+    }
+    let mut rig = Rig { h, size: PHONE };
+    assert!(
+        rig.sees("FT232R USB UART (not plugged in)"),
+        "{}",
+        rig.text()
+    );
+    assert!(
+        rig.sees("the picked USB adapter is not plugged in"),
+        "{}",
+        rig.text()
+    );
+    rig.click("connect");
+    assert!(matches!(rig.h.state().link, Link::Idle));
+    phone.state().usb = FakePhone::ready().state().usb.clone();
+    phone.state().usb[0].name = "/dev/bus/usb/001/009".into();
+    std::thread::sleep(Duration::from_millis(1100));
+    rig.frames(3);
+    assert!(!rig.sees("not plugged in"), "{}", rig.text());
+    rig.connect();
+}
+
+#[test]
 fn the_desktop_build_keeps_its_four_links_and_new_settings_round_trip() {
     let desktop = diagbench_app::devices::Desktop;
     assert_eq!(

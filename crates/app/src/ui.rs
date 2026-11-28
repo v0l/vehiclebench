@@ -305,6 +305,13 @@ impl App {
             {
                 Some("this phone has no Bluetooth: use USB or Wi-Fi".into())
             }
+            Kind::Usb
+                if self.phone.checked.is_some()
+                    && !self.target.usb.is_empty()
+                    && !self.phone.usb.iter().any(|d| d.name == self.target.usb) =>
+            {
+                Some("the picked USB adapter is not plugged in".into())
+            }
             Kind::Usb => self
                 .phone
                 .usb
@@ -1042,7 +1049,14 @@ impl App {
                 .iter()
                 .map(|d| (d.name.clone(), usb_label(d)))
                 .collect();
-            if options.is_empty() {
+            if !self.target.usb.is_empty() && !list.iter().any(|d| d.name == self.target.usb) {
+                let name = if self.target.usb_name.is_empty() {
+                    self.target.usb.clone()
+                } else {
+                    self.target.usb_name.clone()
+                };
+                options.push((self.target.usb.clone(), format!("{name} (not plugged in)")));
+            } else if options.is_empty() {
                 options.push((String::new(), "no USB adapter plugged in".into()));
             } else if self.target.usb.is_empty() {
                 options.insert(
@@ -1080,8 +1094,8 @@ impl App {
                     self.phone.checked = None;
                 }
             }
-        } else if !self.target.usb.is_empty() && !list.is_empty() {
-            status(ui, false, "the picked adapter is not plugged in");
+        } else if !self.target.usb.is_empty() {
+            note(ui, "Plug it in, or pick another adapter.", LEGEND);
         }
         row(ui, "baud", |ui| {
             choice(
