@@ -231,9 +231,10 @@ impl Module {
         let bus = self.bus;
         let b = &mut self.broadcasts[i];
         let nominal = b.phase + b.tick * b.period;
-        if b.in_queue {
+        let waiting = b.nominal.len() > usize::from(cx.on_wire(bus, b.id));
+        if waiting {
             b.stats.overruns += 1;
-            b.nominal.pop_front();
+            b.nominal.pop_back();
             cx.unqueue(bus, b.id);
         }
         b.nominal.push_back(nominal);
@@ -335,11 +336,7 @@ impl Node for Module {
             let b = &mut self.broadcasts[i];
             b.in_queue = false;
             b.stats.sent += 1;
-            let start = cx.now.saturating_sub(crate::wire::frame_nanos(
-                frame.id,
-                &frame.data,
-                cx.bitrate(self.bus),
-            )) + crate::wire::bits_to_nanos(3, cx.bitrate(self.bus));
+            let start = cx.started;
             b.stats.starts.push(start);
             if let Some(n) = b.nominal.pop_front() {
                 b.stats.slips.push(start.saturating_sub(n));

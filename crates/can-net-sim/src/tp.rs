@@ -252,7 +252,7 @@ impl Tp {
         tx.next += 1;
         tx.in_flight = Some(i);
         let mut data = tx.frames[i].clone();
-        if std::mem::take(&mut self.corrupt_next_sequence) {
+        if std::mem::take(&mut self.corrupt_next_sequence) || cx.sequence_fault(self.bus) {
             data[0] = 0x20 | ((data[0].wrapping_add(1)) & 0x0F);
         }
         self.put(cx, &data);

@@ -42,6 +42,7 @@ enum Action {
 pub struct Cx<'a> {
     pub now: Nanos,
     pub node: NodeId,
+    pub started: Nanos,
     actions: Vec<Action>,
     buses: &'a mut [Bus],
 }
@@ -72,6 +73,14 @@ impl Cx<'_> {
 
     pub fn bitrate(&self, bus: usize) -> u32 {
         self.buses[bus].bitrate
+    }
+
+    pub fn on_wire(&self, bus: usize, id: CanId) -> bool {
+        let b = &self.buses[bus];
+        b.wire.as_ref().is_some_and(|w| {
+            b.controllers[w.ctrl].node == self.node
+                && b.controllers[w.ctrl].queue[w.index].frame.id == id
+        })
     }
 
     pub fn rand(&mut self, bus: usize) -> f64 {
@@ -344,6 +353,7 @@ impl Sim {
         let mut cx = Cx {
             now: self.now,
             node: id,
+            started: self.now,
             actions: Vec::new(),
             buses: &mut self.buses,
         };
@@ -361,12 +371,17 @@ impl Sim {
     }
 
     fn call(&mut self, id: NodeId, f: impl FnOnce(&mut dyn Node, &mut Cx)) {
+        self.call_started(id, self.now, f);
+    }
+
+    fn call_started(&mut self, id: NodeId, started: Nanos, f: impl FnOnce(&mut dyn Node, &mut Cx)) {
         let Some(mut node) = self.nodes.get_mut(id).and_then(Option::take) else {
             return;
         };
         let mut cx = Cx {
             now: self.now,
             node: id,
+            started,
             actions: Vec::new(),
             buses: &mut self.buses,
         };
@@ -683,7 +698,7 @@ impl Sim {
             self.push(t, e);
         }
         if !w.corrupted {
-            self.call(sender, |n, cx| n.sent(cx, bus, &frame));
+            self.call_started(sender, w.start, |n, cx| n.sent(cx, bus, &frame));
             for r in receivers {
                 self.call(r, |n, cx| n.frame(cx, bus, &frame));
             }
