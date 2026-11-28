@@ -65,6 +65,7 @@ pub enum Refusal {
     BatteryLow { volts: f32, min: f32 },
     BatteryHigh { volts: f32, max: f32 },
     BatteryUnknown(String),
+    Unsupported(String),
 }
 
 fn hex_list(sessions: &[u8]) -> String {
@@ -120,6 +121,7 @@ impl fmt::Display for Refusal {
                 "the battery reads {volts:.1} V, above {max:.1} V; check the charger"
             ),
             Refusal::BatteryUnknown(e) => write!(f, "could not read the battery voltage: {e}"),
+            Refusal::Unsupported(e) => f.write_str(e),
         }
     }
 }
@@ -176,6 +178,17 @@ pub struct Report {
 }
 
 impl Report {
+    pub fn refused(ecu: CanId, function: &Function, refusal: Refusal) -> Self {
+        Report {
+            ecu,
+            function: function.clone(),
+            battery: None,
+            session: None,
+            sent: None,
+            outcome: Outcome::Refused(refusal),
+        }
+    }
+
     pub fn done(&self) -> bool {
         matches!(self.outcome, Outcome::Done { .. })
     }

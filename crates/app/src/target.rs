@@ -22,6 +22,7 @@ pub struct Target {
     pub sim_profile: String,
     pub sim_bus: String,
     pub sim_moving: bool,
+    pub sim_accepts_clear: bool,
     pub serial_path: String,
     pub baud: u32,
     pub wifi_host: String,
@@ -36,6 +37,7 @@ impl Default for Target {
             sim_profile: "genuine".into(),
             sim_bus: "can11".into(),
             sim_moving: true,
+            sim_accepts_clear: false,
             serial_path: String::new(),
             baud: DEFAULT_BAUD,
             wifi_host: DEFAULT_WIFI_HOST.into(),
@@ -112,6 +114,7 @@ pub fn open(target: &Target, ble_scan: Duration) -> Result<Opened, LinkError> {
             let car = Car {
                 bus: bus_by_name(&target.sim_bus).expect("checked by problem"),
                 moving: target.sim_moving,
+                allow_clear: target.sim_accepts_clear,
                 ..Car::default()
             };
             let (link, sim) = spawn(profile, car);

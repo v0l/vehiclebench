@@ -4,10 +4,14 @@ use std::time::Duration;
 
 use egui::{Align, Layout, Stroke, Ui};
 use egui_bench::prelude::*;
-use elm::{CheckResult, EcuDtcs, EcuId, EcuInfo};
+use elm::{CheckResult, EcuDtcs, EcuId, EcuInfo, HeaderFormat};
 use elm_sim::PROFILE_NAMES;
+use isotp::CanId;
 use obd::{Reading, dtc_meaning, pid_info};
 use serde::{Deserialize, Serialize};
+use writes::{
+    Function, NEVER_VERIFIED, Outcome, Report, Verified, VerifiedCar, request_id_of, same_ecu,
+};
 
 use crate::explain::{Problem, chip_words, clone_warning, verdict_words};
 use crate::target::{BAUDS, Kind, Port, SIM_BUSES, Target, list_ports};
@@ -66,6 +70,22 @@ pub struct Live {
     pub history: BTreeMap<u8, Vec<f32>>,
 }
 
+pub struct ClearDialog {
+    pub ecus: Vec<CanId>,
+    pub picked: usize,
+    pub typed: String,
+}
+
+impl ClearDialog {
+    pub fn ecu(&self) -> Option<CanId> {
+        self.ecus.get(self.picked).copied()
+    }
+
+    pub fn confirmed(&self) -> bool {
+        self.ecu().is_some_and(|e| same_ecu(&self.typed, e))
+    }
+}
+
 pub struct App {
     installed: bool,
     wake: Arc<OnceLock<egui::Context>>,
@@ -83,6 +103,11 @@ pub struct App {
     pub live: Live,
     pub details: bool,
     pub live_on_connect: bool,
+    pub allow_writes: bool,
+    pub clear_dialog: Option<ClearDialog>,
+    pub clearing: bool,
+    pub clear_report: Option<Report>,
+    verified: Verified,
 }
 
 fn ecu_name(ecu: &EcuId) -> String {
@@ -145,7 +170,76 @@ impl App {
             live,
             details: false,
             live_on_connect: false,
+            allow_writes: false,
+            clear_dialog: None,
+            clearing: false,
+            clear_report: None,
+            verified: Verified::shipped(),
         }
+    }
+
+    pub fn set_allow_writes(&mut self, on: bool) {
+        self.allow_writes = on;
+        self.worker.send(Command::AllowWrites(on));
+        if !on {
+            self.clear_dialog = None;
+        }
+    }
+
+    pub fn clear_targets(&self) -> Vec<CanId> {
+        let Some(c) = self.connected() else {
+            return Vec::new();
+        };
+        let mut ecus: Vec<CanId> = Vec::new();
+        if let Some(codes) = &self.codes {
+            for list in [&codes.stored, &codes.pending].into_iter().flatten() {
+                for g in list {
+                    if let Some(id) = request_id_of(&g.ecu)
+                        && !ecus.contains(&id)
+                    {
+                        ecus.push(id);
+                    }
+                }
+            }
+        }
+        if ecus.is_empty() {
+            match c.protocol.header_format() {
+                HeaderFormat::Can11 => ecus.push(CanId::standard(0x7E0)),
+                HeaderFormat::Can29 => ecus.push(CanId::extended(0x18DA_10F1)),
+                _ => {}
+            }
+        }
+        ecus.sort_by_key(|e| e.raw());
+        ecus
+    }
+
+    pub fn open_clear(&mut self) {
+        let ecus = self.clear_targets();
+        if !self.allow_writes || ecus.is_empty() {
+            return;
+        }
+        self.clear_dialog = Some(ClearDialog {
+            ecus,
+            picked: 0,
+            typed: String::new(),
+        });
+    }
+
+    pub fn send_clear(&mut self) {
+        let Some(d) = &self.clear_dialog else {
+            return;
+        };
+        let Some(ecu) = d.ecu() else {
+            return;
+        };
+        if !self.allow_writes || !d.confirmed() || self.clearing {
+            return;
+        }
+        let typed = d.typed.clone();
+        self.clear_dialog = None;
+        self.clearing = true;
+        self.clear_report = None;
+        self.worker.send(Command::Clear { ecu, typed });
     }
 
     pub fn saved(&self) -> Saved {
@@ -164,7 +258,10 @@ impl App {
     }
 
     pub fn busy(&self) -> bool {
-        matches!(self.link, Link::Connecting(_)) || self.codes_busy || self.vehicle_busy
+        matches!(self.link, Link::Connecting(_))
+            || self.codes_busy
+            || self.vehicle_busy
+            || self.clearing
     }
 
     pub fn connect(&mut self) {
@@ -175,6 +272,8 @@ impl App {
         self.live.running = false;
         self.live.latest.clear();
         self.live.history.clear();
+        self.clear_dialog = None;
+        self.clear_report = None;
         self.worker
             .send(Command::Connect(Box::new(self.target.clone()), self.timing));
     }
@@ -183,6 +282,7 @@ impl App {
         self.worker.send(Command::Disconnect);
         self.link = Link::Idle;
         self.live.running = false;
+        self.clear_dialog = None;
     }
 
     pub fn read_codes(&mut self) {
@@ -269,6 +369,14 @@ impl App {
                 self.live.latest.insert(pid, r);
             }
             Event::LiveStopped => self.live.running = false,
+            Event::Cleared(r) => {
+                self.clearing = false;
+                let done = r.done();
+                self.clear_report = Some(*r);
+                if done {
+                    self.read_codes();
+                }
+            }
         }
     }
 
@@ -329,6 +437,7 @@ impl App {
                         });
                 });
         });
+        self.clear_dialog_view(ui.ctx());
     }
 
     fn header(&mut self, ui: &mut Ui) {
@@ -508,6 +617,13 @@ impl App {
             "engine speed changes",
             "The simulated car changes engine speed, speed, load and throttle on every read.",
         );
+        switch(
+            ui,
+            "accepts clear",
+            &mut self.target.sim_accepts_clear,
+            "the car accepts a clear",
+            "Off: the simulated car refuses mode 04 with NRC 22, like a car with the engine running. On: it clears its codes.",
+        );
         hint(
             ui,
             "The built in ELM327 simulator. clone is a fake v2.1 chip, slow answers after 300 ms.",
@@ -666,6 +782,10 @@ impl App {
             self.not_connected(ui, "read trouble codes");
             return;
         }
+        let can_clear = self.allow_writes
+            && !self.clearing
+            && !self.codes_busy
+            && !self.clear_targets().is_empty();
         ui.horizontal_wrapped(|ui| {
             if ui
                 .add(
@@ -678,18 +798,36 @@ impl App {
             {
                 self.read_codes();
             }
-            ui.add(
-                Key::new("clear codes")
-                    .outline(FAULT)
-                    .min_width(120.0)
-                    .enabled(false),
-            )
-            .on_disabled_hover_text("Clearing is a write to the car. Writes come later.");
+            if ui
+                .add(
+                    Key::new("clear codes")
+                        .outline(FAULT)
+                        .min_width(120.0)
+                        .enabled(can_clear),
+                )
+                .on_disabled_hover_text("Turn on Allow writes to the car in settings first.")
+                .clicked()
+            {
+                self.open_clear();
+            }
         });
-        hint(
-            ui,
-            "Clearing codes is a write to the car: writes come later.",
-        );
+        if self.allow_writes {
+            hint(
+                ui,
+                "Clearing is a write to the car. It asks you to type the control unit's address first.",
+            );
+        } else {
+            hint(
+                ui,
+                "Clearing codes is a write to the car. Writes are off: turn on Allow writes to the car in settings.",
+            );
+        }
+        if self.clearing {
+            status(ui, true, "clearing: waiting for the control unit's reply");
+        }
+        if let Some(r) = self.clear_report.clone() {
+            self.clear_result(ui, &r);
+        }
         if self.codes_busy {
             status(ui, true, "reading codes");
         }
@@ -710,6 +848,154 @@ impl App {
             ui,
             "The meaning shown comes from the code's own structure: system, standard or maker range, and group. Text for each single code is not shipped, as no source we may copy holds it.",
         );
+    }
+
+    fn verified_status(&self, function: &str, ecu: Option<CanId>) -> String {
+        let make = self
+            .vehicle
+            .as_ref()
+            .and_then(|v| v.vin.as_ref().ok())
+            .and_then(|vin| wmi::lookup(vin))
+            .map(|w| w.maker);
+        let car = VerifiedCar {
+            ecu,
+            make,
+            model: None,
+        };
+        self.verified.status(function, &car)
+    }
+
+    fn clear_result(&mut self, ui: &mut Ui, r: &Report) {
+        let (tint, title) = match &r.outcome {
+            Outcome::Done { .. } => (OK, "cleared"),
+            Outcome::NotDone(_) => (FAULT, "not done"),
+            Outcome::Refused(_) => (WARN, "not sent"),
+        };
+        card(
+            ui,
+            Some(tint),
+            |ui| {
+                Line::new()
+                    .legend(&format!("clear on control unit {}", r.ecu))
+                    .elided(ui);
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    chip(ui, title, tint, true);
+                });
+            },
+            |ui| {
+                let words = match &r.outcome {
+                    Outcome::Done { reply } => format!(
+                        "Control unit {} confirmed the clear with the positive reply {}.",
+                        r.ecu,
+                        writes::hex(reply)
+                    ),
+                    Outcome::NotDone(n) => format!("Not done: {n}."),
+                    Outcome::Refused(why) => format!("Not sent: {why}."),
+                };
+                Line::new().note(&words).size(11.5).wrapped(ui);
+                if let Some(v) = r.battery {
+                    reading(ui, "battery", format!("{v:.1} V"));
+                }
+                if self.details
+                    && let Some(sent) = &r.sent
+                {
+                    reading(ui, "sent", writes::hex(sent));
+                }
+                if ui
+                    .add(Key::new("dismiss").outline(VALUE).min_width(100.0))
+                    .clicked()
+                {
+                    self.clear_report = None;
+                }
+            },
+        );
+    }
+
+    fn clear_dialog_view(&mut self, ctx: &egui::Context) {
+        let Some(mut d) = self.clear_dialog.take() else {
+            return;
+        };
+        let function = Function::ObdClear;
+        let mut send = false;
+        let mut cancel = false;
+        let modal = egui::Modal::new(egui::Id::unique("clear codes dialog")).show(ctx, |ui| {
+            ui.set_width(520.0_f32.min((ctx.content_rect().width() - 48.0).max(200.0)));
+            modal_title(ui, "clear trouble codes");
+            if d.ecus.len() > 1 {
+                row(ui, "control unit", |ui| {
+                    choice(
+                        ui,
+                        "control unit",
+                        &mut d.picked,
+                        d.ecus.iter().enumerate().map(|(i, e)| (i, e.to_string())),
+                    );
+                });
+            }
+            let ecu = d.ecu().expect("a dialog has a control unit");
+            let answers = writes::response_id(ecu)
+                .map(|r| format!(" (answers as {r})"))
+                .unwrap_or_default();
+            Line::new()
+                .legend("control unit")
+                .column(ui, LABEL_W + 8.0)
+                .measured(format!("{ecu}{answers}"))
+                .size(13.0)
+                .wrapped(ui);
+            Line::new()
+                .note(&format!(
+                    "This sends OBD mode 04 to control unit {ecu} only. What is lost there:"
+                ))
+                .size(11.5)
+                .wrapped(ui);
+            for lost in function.loses() {
+                status(ui, false, lost);
+            }
+            for kept in function.keeps() {
+                hint(ui, &format!("Kept: {kept}."));
+            }
+            let verified = self.verified_status(function.id(), Some(ecu));
+            let tint = if verified == NEVER_VERIFIED { WARN } else { OK };
+            note(ui, format!("This function is {verified}."), tint);
+            ui.add_space(4.0);
+            Line::new()
+                .note(&format!("Type {ecu} to confirm."))
+                .size(11.5)
+                .wrapped(ui);
+            let typed = field(ui, &mut d.typed, "control unit address");
+            if !d.typed.trim().is_empty() && !d.confirmed() {
+                status(ui, false, &format!("that is not {ecu}"));
+            }
+            let enter = typed.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+            footer(ui, |ui| {
+                if ui
+                    .add(
+                        Key::new("send clear")
+                            .solid(FAULT)
+                            .min_width(120.0)
+                            .enabled(d.confirmed()),
+                    )
+                    .clicked()
+                {
+                    send = true;
+                }
+                if ui
+                    .add(Key::new("cancel").outline(VALUE).min_width(100.0))
+                    .clicked()
+                {
+                    cancel = true;
+                }
+            });
+            if enter && d.confirmed() {
+                send = true;
+            }
+        });
+        if cancel || (modal.should_close() && !send) {
+            return;
+        }
+        self.clear_dialog = Some(d);
+        if send {
+            self.send_clear();
+        }
     }
 
     fn live_view(&mut self, ui: &mut Ui) {
@@ -991,10 +1277,32 @@ impl App {
             );
         });
         section(ui, "writes", "clearing codes and tests", |ui| {
-            status(ui, true, "off: this build never writes to the car");
+            let mut on = self.allow_writes;
+            switch(
+                ui,
+                "writes",
+                &mut on,
+                "Allow writes to the car",
+                "Off by default and off again at every start. Even when on, each write asks you to type the control unit's address, and the battery must read 11.5 V or more.",
+            );
+            if on != self.allow_writes {
+                self.set_allow_writes(on);
+            }
+            if self.allow_writes {
+                status(
+                    ui,
+                    false,
+                    "on: clearing codes can be sent, after a confirmation per control unit",
+                );
+            } else {
+                status(ui, true, "off: nothing is written to the car");
+            }
             hint(
                 ui,
-                "Clearing codes and bi directional tests come in a later version, off by default and confirmed per control unit.",
+                &format!(
+                    "Clear codes (OBD mode 04): {}.",
+                    self.verified_status(Function::ObdClear.id(), None)
+                ),
             );
         });
         section(ui, "data", "what this build ships", |ui| {
