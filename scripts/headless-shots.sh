@@ -19,7 +19,7 @@ cleanup() {
 trap cleanup EXIT
 printf 'xwayland disable\noutput HEADLESS-1 resolution %s\ndefault_border none\n' "$SIZE" > "$rt/config"
 E="env -i HOME=$rt PATH=$PATH XDG_RUNTIME_DIR=$rt"
-target/release/elm-sim --listen "127.0.0.1:$PORT" --profile "$PROFILE" --moving >"$rt/sim.log" 2>&1 &
+target/release/elm-sim --listen "127.0.0.1:$PORT" --profile "$PROFILE" --moving ${NETWORK:+--network "$NETWORK"} >"$rt/sim.log" 2>&1 &
 pids+=($!)
 $E WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 sway -c "$rt/config" >"$rt/sway.log" 2>&1 &
 pids+=($!)
@@ -29,7 +29,7 @@ $E WAYLAND_DISPLAY=wayland-1 DIAGBENCH_WIFI="127.0.0.1:$PORT" DIAGBENCH_CONNECT=
 app=$!
 pids+=("$app")
 sleep "${WAIT:-4}"
-name="$OUT/$PROFILE-${TAB// /-}-$SIZE"
+name="$OUT/$PROFILE${NETWORK:+-$(basename "$NETWORK" .toml)}-${TAB// /-}-$SIZE"
 $E WAYLAND_DISPLAY=wayland-1 grim "$name-a.png"
 sleep 1
 $E WAYLAND_DISPLAY=wayland-1 grim "$name-b.png"
