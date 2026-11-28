@@ -66,7 +66,7 @@ fn an_isotp_channel_reads_a_did_through_the_realtime_network() {
 #[test]
 fn the_control_protocol_drives_the_network() {
     let runner = petrol();
-    let mut net_cmd = |l: &str| control::answer(&runner, l);
+    let net_cmd = |l: &str| control::answer(&runner, l);
     assert!(net_cmd("modules").contains("ok gearbox transmission powertrain 7E1 7E9 online"));
     assert_eq!(net_cmd("set engine rpm 2500"), "ok engine rpm = 2500");
     assert!(net_cmd("set engine boost 1").starts_with("error engine has no signal \"boost\""));
