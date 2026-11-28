@@ -11,6 +11,7 @@ use link::Link;
 use obd::Reading;
 use writes::{Function, Gate, ObdTarget, Refusal, Report};
 
+use crate::devices::SharedDevices;
 use crate::explain::{Problem, explain, open_problem};
 use crate::target::{Target, open};
 
@@ -106,12 +107,12 @@ pub struct Worker {
 }
 
 impl Worker {
-    pub fn spawn(wake: Waker) -> Self {
+    pub fn spawn(wake: Waker, devices: SharedDevices) -> Self {
         let (tx, commands) = mpsc::channel();
         let (events, rx) = mpsc::channel();
         thread::Builder::new()
             .name("diagbench-session".into())
-            .spawn(move || Session::new(commands, events, wake).run())
+            .spawn(move || Session::new(commands, events, wake, devices).run())
             .expect("spawn session thread");
         Worker { tx, rx }
     }
@@ -140,6 +141,7 @@ struct Session {
     live: Option<Live>,
     interval: Duration,
     gate: Gate,
+    devices: SharedDevices,
 }
 
 fn problem_or<T>(r: Result<T, ElmError>) -> Result<T, Problem> {
@@ -147,11 +149,17 @@ fn problem_or<T>(r: Result<T, ElmError>) -> Result<T, Problem> {
 }
 
 impl Session {
-    fn new(commands: Receiver<Command>, events: Sender<Event>, wake: Waker) -> Self {
+    fn new(
+        commands: Receiver<Command>,
+        events: Sender<Event>,
+        wake: Waker,
+        devices: SharedDevices,
+    ) -> Self {
         Session {
             commands,
             events,
             wake,
+            devices,
             elm: None,
             sim: None,
             network: None,
@@ -253,7 +261,11 @@ impl Session {
         self.close();
         self.interval = Duration::from_millis(timing.live_ms.max(20));
         self.emit(Event::Stage(0));
-        let opened = match open(target, Duration::from_secs(timing.ble_scan_s)) {
+        let opened = match open(
+            target,
+            Duration::from_secs(timing.ble_scan_s),
+            self.devices.as_ref(),
+        ) {
             Ok(o) => o,
             Err(e) => {
                 self.emit(Event::ConnectFailed(open_problem(&e)));

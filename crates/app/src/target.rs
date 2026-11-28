@@ -6,6 +6,8 @@ use elm_sim::{Car, PROFILE_NAMES, Profile, SimHandle, bus_by_name, spawn, spawn_
 use link::{DEFAULT_BAUD, DEFAULT_WIFI_HOST, DEFAULT_WIFI_PORT, Link, LinkError};
 use serde::{Deserialize, Serialize};
 
+use crate::devices::Devices;
+
 pub const SIM_BUSES: &[&str] = &["can11", "can29", "iso9141", "none"];
 pub const BAUDS: &[u32] = &[9600, 38400, 57600, 115200, 230400, 500000];
 
@@ -15,6 +17,8 @@ pub enum Kind {
     Serial,
     Wifi,
     Ble,
+    Bluetooth,
+    Usb,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -31,6 +35,10 @@ pub struct Target {
     pub wifi_host: String,
     pub wifi_port: String,
     pub ble: String,
+    pub bluetooth: String,
+    pub bluetooth_name: String,
+    pub usb: String,
+    pub usb_name: String,
 }
 
 impl Default for Target {
@@ -47,6 +55,10 @@ impl Default for Target {
             wifi_host: DEFAULT_WIFI_HOST.into(),
             wifi_port: DEFAULT_WIFI_PORT.to_string(),
             ble: String::new(),
+            bluetooth: String::new(),
+            bluetooth_name: String::new(),
+            usb: String::new(),
+            usb_name: String::new(),
         }
     }
 }
@@ -84,6 +96,12 @@ impl Target {
             Kind::Serial => format!("{} at {} baud", self.serial_path.trim(), self.baud),
             Kind::Wifi => format!("Wi-Fi {}:{}", self.wifi_host.trim(), self.wifi_port.trim()),
             Kind::Ble => format!("Bluetooth LE {}", self.ble.trim()),
+            Kind::Bluetooth if self.bluetooth_name.is_empty() => {
+                format!("Bluetooth {}", self.bluetooth.trim())
+            }
+            Kind::Bluetooth => format!("Bluetooth {}", self.bluetooth_name),
+            Kind::Usb if self.usb_name.is_empty() => format!("USB {}", self.usb.trim()),
+            Kind::Usb => format!("USB {} at {} baud", self.usb_name, self.baud),
         }
     }
 
@@ -105,11 +123,14 @@ impl Target {
             Kind::Wifi if self.wifi_port.trim().parse::<u16>().is_err() => {
                 Some("the port is a number from 1 to 65535, usually 35000".into())
             }
-            Kind::Ble if !link::BLE_SUPPORTED => Some(
-                "this build has no Bluetooth LE. Pair the adapter as Bluetooth classic and bind it to /dev/rfcomm0, or rebuild with the ble feature".into(),
-            ),
             Kind::Ble if self.ble.trim().is_empty() => {
                 Some("type the adapter address or part of its name".into())
+            }
+            Kind::Bluetooth if self.bluetooth.trim().is_empty() => {
+                Some("pick a paired adapter. Pair it in the phone's Bluetooth settings first (the PIN is usually 1234)".into())
+            }
+            Kind::Usb if self.usb.trim().is_empty() => {
+                Some("plug the adapter in through a USB OTG cable and pick it".into())
             }
             _ => None,
         }
@@ -150,7 +171,11 @@ fn open_network(target: &Target) -> Result<Opened, LinkError> {
     })
 }
 
-pub fn open(target: &Target, ble_scan: Duration) -> Result<Opened, LinkError> {
+pub fn open(
+    target: &Target,
+    ble_scan: Duration,
+    devices: &dyn Devices,
+) -> Result<Opened, LinkError> {
     if let Some(reason) = target.problem() {
         return Err(LinkError::Open {
             target: target.describe(),
@@ -187,24 +212,17 @@ pub fn open(target: &Target, ble_scan: Duration) -> Result<Opened, LinkError> {
                 network: None,
             })
         }
-        Kind::Ble => open_ble(target.ble.trim(), ble_scan),
+        Kind::Ble => plain(devices.open_ble(target.ble.trim(), ble_scan)?),
+        Kind::Bluetooth => plain(devices.open_bluetooth(target.bluetooth.trim())?),
+        Kind::Usb => plain(devices.open_usb(target.usb.trim(), target.baud)?),
     }
 }
 
-#[cfg(feature = "ble")]
-fn open_ble(name: &str, scan: Duration) -> Result<Opened, LinkError> {
+fn plain(link: Box<dyn Link>) -> Result<Opened, LinkError> {
     Ok(Opened {
-        link: Box::new(link::open_ble(name, scan)?),
+        link,
         sim: None,
         network: None,
-    })
-}
-
-#[cfg(not(feature = "ble"))]
-fn open_ble(name: &str, _scan: Duration) -> Result<Opened, LinkError> {
-    Err(LinkError::Open {
-        target: format!("Bluetooth LE {name}"),
-        reason: "this build has no Bluetooth LE".into(),
     })
 }
 
