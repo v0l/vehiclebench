@@ -1,6 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::mpsc;
 use std::sync::{Arc, OnceLock};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use can_net_sim::shipped::{SHIPPED, shipped};
 use egui::{Align, Layout, Stroke, Ui};
@@ -9,13 +10,16 @@ use egui_bench::prelude::*;
 use elm::{CheckResult, EcuDtcs, EcuId, EcuInfo, EcuReadiness, EcuTests, HeaderFormat};
 use elm_sim::PROFILE_NAMES;
 use isotp::CanId;
+use link::{BluetoothState, BtDevice, UsbDeviceInfo};
 use obd::{Reading, dtc_meaning, pid_info};
 use serde::{Deserialize, Serialize};
 use writes::{
     Function, NEVER_VERIFIED, Outcome, Report, Verified, VerifiedCar, request_id_of, same_ecu,
 };
 
+use crate::devices::{self, SharedDevices, bt_label, usb_label};
 use crate::explain::{Problem, chip_words, clone_warning, verdict_words};
+use crate::store::Store;
 use crate::target::{BAUDS, Kind, Port, SIM_BUSES, Target, list_ports};
 use crate::wmi;
 use crate::worker::{Codes, Command, Connected, Event, STAGES, Timing, Vehicle, Worker};
@@ -121,7 +125,36 @@ pub struct App {
     pub clear_report: Option<Report>,
     verified: Verified,
     browser: Option<Browser>,
+    devices: SharedDevices,
+    pub phone: PhoneDevices,
+    store: Option<Store>,
 }
+
+pub struct PhoneDevices {
+    pub bluetooth: BluetoothState,
+    pub paired: Result<Vec<BtDevice>, String>,
+    pub usb: Vec<UsbDeviceInfo>,
+    pub seen: Option<Result<Vec<BtDevice>, String>>,
+    scan: Option<mpsc::Receiver<Result<Vec<BtDevice>, String>>>,
+    checked: Option<Instant>,
+    asked: bool,
+}
+
+impl Default for PhoneDevices {
+    fn default() -> Self {
+        PhoneDevices {
+            bluetooth: BluetoothState::NoAdapter,
+            paired: Ok(Vec::new()),
+            usb: Vec::new(),
+            seen: None,
+            scan: None,
+            checked: None,
+            asked: false,
+        }
+    }
+}
+
+const DEVICE_REFRESH: Duration = Duration::from_secs(1);
 
 fn ecu_name(ecu: &EcuId) -> String {
     match ecu {
@@ -167,15 +200,33 @@ fn live_pid(pid: u8) -> bool {
     pid_info(pid).is_some()
 }
 
+pub fn kind_name(k: Kind) -> &'static str {
+    match k {
+        Kind::Sim => "simulator",
+        Kind::Serial => "USB or Bluetooth serial",
+        Kind::Wifi => "Wi-Fi",
+        Kind::Ble => "Bluetooth LE",
+        Kind::Bluetooth => "Bluetooth classic",
+        Kind::Usb => "USB",
+    }
+}
+
 impl App {
     pub fn new(saved: Saved) -> Self {
+        Self::with_devices(saved, devices::platform())
+    }
+
+    pub fn with_devices(saved: Saved, devices: SharedDevices) -> Self {
         let wake: Arc<OnceLock<egui::Context>> = Arc::new(OnceLock::new());
         let w = wake.clone();
-        let worker = Worker::spawn(Arc::new(move || {
-            if let Some(ctx) = w.get() {
-                ctx.request_repaint();
-            }
-        }));
+        let worker = Worker::spawn(
+            Arc::new(move || {
+                if let Some(ctx) = w.get() {
+                    ctx.request_repaint();
+                }
+            }),
+            devices.clone(),
+        );
         let live = Live {
             picked: saved.live.into_iter().collect(),
             ..Live::default()
@@ -207,6 +258,121 @@ impl App {
             clear_report: None,
             verified: Verified::shipped(),
             browser: None,
+            devices,
+            phone: PhoneDevices::default(),
+            store: None,
+        }
+    }
+
+    pub fn with_store(mut self, store: Store) -> Self {
+        self.store = Some(store);
+        self
+    }
+
+    fn keep_settings(&mut self) {
+        let saved = self.saved();
+        if let Some(s) = self.store.as_mut()
+            && let Err(e) = s.keep(&saved)
+        {
+            log::warn!("could not keep settings in {}: {e}", s.path().display());
+        }
+    }
+
+    pub fn refresh_devices(&mut self) {
+        let d = &self.devices;
+        self.phone.bluetooth = d.bluetooth();
+        self.phone.paired = d.paired();
+        self.phone.usb = d.usb();
+        self.phone.checked = Some(Instant::now());
+    }
+
+    fn refresh_devices_now_and_then(&mut self) {
+        let wanted = matches!(self.target.kind, Kind::Bluetooth | Kind::Usb | Kind::Ble)
+            && self.tab == Tab::Connect;
+        let stale = self
+            .phone
+            .checked
+            .is_none_or(|t| t.elapsed() >= DEVICE_REFRESH);
+        if wanted && stale {
+            self.refresh_devices();
+        }
+        if wanted
+            && matches!(self.target.kind, Kind::Bluetooth | Kind::Ble)
+            && self.phone.bluetooth == BluetoothState::Denied
+            && !self.phone.asked
+        {
+            self.phone.asked = true;
+            self.devices.ask_bluetooth();
+        }
+    }
+
+    pub fn link_problem(&self) -> Option<String> {
+        match self.target.kind {
+            Kind::Ble => self.devices.ble_missing(),
+            _ => None,
+        }
+        .or_else(|| match self.target.kind {
+            Kind::Bluetooth | Kind::Ble
+                if self.devices.lists_ble()
+                    && self.phone.checked.is_some()
+                    && self.phone.bluetooth == BluetoothState::NoAdapter =>
+            {
+                Some("this phone has no Bluetooth: use USB or Wi-Fi".into())
+            }
+            Kind::Usb
+                if self.phone.checked.is_some()
+                    && !self.target.usb.is_empty()
+                    && !self.phone.usb.iter().any(|d| d.name == self.target.usb) =>
+            {
+                Some("the picked USB adapter is not plugged in".into())
+            }
+            Kind::Usb => self
+                .phone
+                .usb
+                .iter()
+                .find(|d| d.name == self.target.usb)
+                .filter(|d| link::chip_for(d.vid, d.pid, d.cdc).is_none())
+                .map(|_| "pick a USB serial adapter".to_string()),
+            _ => None,
+        })
+        .or_else(|| self.target.problem())
+    }
+
+    pub fn start_ble_scan(&mut self) {
+        if self.phone.scan.is_some() {
+            return;
+        }
+        let (tx, rx) = mpsc::channel();
+        let devices = self.devices.clone();
+        let scan = Duration::from_secs(self.timing.ble_scan_s);
+        let wake = self.wake.clone();
+        std::thread::Builder::new()
+            .name("diagbench-ble-scan".into())
+            .spawn(move || {
+                let _ = tx.send(devices.ble_scan(scan));
+                if let Some(ctx) = wake.get() {
+                    ctx.request_repaint();
+                }
+            })
+            .expect("spawn scan thread");
+        self.phone.scan = Some(rx);
+    }
+
+    pub fn scanning(&self) -> bool {
+        self.phone.scan.is_some()
+    }
+
+    fn poll_scan(&mut self) {
+        let Some(rx) = &self.phone.scan else {
+            return;
+        };
+        match rx.try_recv() {
+            Ok(r) => {
+                self.phone.seen = Some(r);
+                self.phone.scan = None;
+            }
+            Err(mpsc::TryRecvError::Empty) => {}
+            Err(mpsc::TryRecvError::Disconnected) => self.phone.scan = None,
         }
     }
 
@@ -455,6 +621,8 @@ impl App {
             self.installed = true;
         }
         self.pump();
+        self.poll_scan();
+        self.refresh_devices_now_and_then();
         if self.live.running {
             ui.ctx()
                 .request_repaint_after(Duration::from_millis(self.timing.live_ms.max(50)));
@@ -503,6 +671,10 @@ impl App {
         });
         self.clear_dialog_view(ui.ctx());
         self.browser_view(ui.ctx());
+        self.keep_settings();
+        if matches!(self.target.kind, Kind::Bluetooth | Kind::Usb) && self.tab == Tab::Connect {
+            ui.ctx().request_repaint_after(DEVICE_REFRESH);
+        }
     }
 
     fn header(&mut self, ui: &mut Ui) {
@@ -568,21 +740,19 @@ impl App {
         let connecting = matches!(self.link, Link::Connecting(_));
         section(ui, "adapter link", "how the adapter is reached", |ui| {
             row(ui, "link", |ui| {
+                let kinds = self.devices.kinds();
                 choice(
                     ui,
                     "link",
                     &mut self.target.kind,
-                    [
-                        (Kind::Sim, "simulator".to_string()),
-                        (Kind::Serial, "USB or Bluetooth serial".to_string()),
-                        (Kind::Wifi, "Wi-Fi".to_string()),
-                        (Kind::Ble, "Bluetooth LE".to_string()),
-                    ],
+                    kinds.into_iter().map(|k| (k, kind_name(k).to_string())),
                 );
             });
             match self.target.kind {
                 Kind::Sim => self.sim_rows(ui),
                 Kind::Serial => self.serial_rows(ui),
+                Kind::Bluetooth => self.bluetooth_rows(ui),
+                Kind::Usb => self.usb_rows(ui),
                 Kind::Wifi => {
                     row(ui, "address", |ui| {
                         field(ui, &mut self.target.wifi_host, "192.168.0.10");
@@ -592,19 +762,15 @@ impl App {
                     });
                     hint(ui, "Join the adapter's own Wi-Fi network first.");
                 }
-                Kind::Ble => {
-                    row(ui, "name", |ui| {
-                        field(ui, &mut self.target.ble, "address or part of the name");
-                    });
-                    hint(ui, "The adapter's service layout is found on its own.");
-                }
+                Kind::Ble => self.ble_rows(ui),
             }
-            if let Some(p) = self.target.problem() {
-                status(ui, false, &p);
+            let problem = self.link_problem();
+            if let Some(p) = &problem {
+                status(ui, false, p);
             }
             ui.add_space(4.0);
             ui.horizontal_wrapped(|ui| {
-                let ready = self.target.problem().is_none() && !connecting;
+                let ready = problem.is_none() && !connecting;
                 if ui
                     .add(
                         Key::new("connect")
@@ -847,6 +1013,192 @@ impl App {
             ui,
             "Bluetooth classic: pair the adapter (PIN 1234), then sudo rfcomm bind 0 ADDRESS 1 and pick /dev/rfcomm0. Cheap adapters run at 38400 baud.",
         );
+    }
+
+    fn bluetooth_state_rows(&mut self, ui: &mut Ui) -> bool {
+        let (text, key) = match self.phone.bluetooth {
+            BluetoothState::Ready => return true,
+            BluetoothState::NoAdapter => ("this phone has no Bluetooth", None),
+            BluetoothState::Denied => (
+                "Diagbench may not use Bluetooth yet. Allow Nearby devices to list and connect adapters.",
+                Some("allow Bluetooth"),
+            ),
+            BluetoothState::Off => ("Bluetooth is off", Some("turn Bluetooth on")),
+        };
+        status(ui, false, text);
+        if let Some(label) = key
+            && ui
+                .add(Key::new(label).outline(VALUE).min_width(160.0))
+                .clicked()
+        {
+            self.devices.ask_bluetooth();
+            self.phone.checked = None;
+        }
+        false
+    }
+
+    fn bluetooth_rows(&mut self, ui: &mut Ui) {
+        let ready = self.bluetooth_state_rows(ui);
+        let paired = match &self.phone.paired {
+            Ok(p) => p.clone(),
+            Err(e) => {
+                status(ui, false, &format!("could not list paired adapters: {e}"));
+                Vec::new()
+            }
+        };
+        row(ui, "adapter", |ui| {
+            let mut options: Vec<(String, String)> = paired
+                .iter()
+                .map(|d| (d.address.clone(), bt_label(d)))
+                .collect();
+            let current = self.target.bluetooth.trim().to_string();
+            if !current.is_empty() && !paired.iter().any(|d| d.address == current) {
+                options.push((current.clone(), self.target.describe()));
+            }
+            if options.is_empty() {
+                options.push((String::new(), "no paired adapters".into()));
+            } else if current.is_empty() {
+                options.insert(
+                    0,
+                    (
+                        String::new(),
+                        format!("pick one of {} paired", paired.len()),
+                    ),
+                );
+            }
+            let mut picked = current;
+            choice(ui, "paired adapter", &mut picked, options);
+            if !picked.is_empty() {
+                self.target.bluetooth = picked;
+            }
+            if let Some(d) = paired.iter().find(|d| d.address == self.target.bluetooth) {
+                self.target.bluetooth_name = d.name.clone();
+            }
+        });
+        if ready && paired.is_empty() {
+            note(ui, "No adapter is paired with this phone yet.", LEGEND);
+        }
+        hint(
+            ui,
+            "Pair the adapter in the phone's Bluetooth settings first (the PIN is usually 1234 or 0000), then pick it here. Diagbench talks to it over the serial port profile.",
+        );
+    }
+
+    fn usb_rows(&mut self, ui: &mut Ui) {
+        let list = self.phone.usb.clone();
+        row(ui, "adapter", |ui| {
+            let mut options: Vec<(String, String)> = list
+                .iter()
+                .map(|d| (d.name.clone(), usb_label(d)))
+                .collect();
+            if !self.target.usb.is_empty() && !list.iter().any(|d| d.name == self.target.usb) {
+                let name = if self.target.usb_name.is_empty() {
+                    self.target.usb.clone()
+                } else {
+                    self.target.usb_name.clone()
+                };
+                options.push((self.target.usb.clone(), format!("{name} (not plugged in)")));
+            } else if options.is_empty() {
+                options.push((String::new(), "no USB adapter plugged in".into()));
+            } else if self.target.usb.is_empty() {
+                options.insert(
+                    0,
+                    (
+                        String::new(),
+                        format!("pick one of {} plugged in", list.len()),
+                    ),
+                );
+            }
+            let mut picked = self.target.usb.clone();
+            choice(ui, "usb adapter", &mut picked, options);
+            if !picked.is_empty() {
+                self.target.usb = picked;
+            }
+            if let Some(d) = list.iter().find(|d| d.name == self.target.usb) {
+                self.target.usb_name = if d.product.is_empty() {
+                    usb_label(d)
+                } else {
+                    d.product.clone()
+                };
+            }
+        });
+        if let Some(d) = list.iter().find(|d| d.name == self.target.usb) {
+            if link::chip_for(d.vid, d.pid, d.cdc).is_none() {
+                note(ui, link::unknown_chip_reason(d.vid, d.pid), LEGEND);
+            } else if !d.allowed {
+                status(ui, false, "Diagbench may not use this USB device yet");
+                let name = d.name.clone();
+                if ui
+                    .add(Key::new("allow USB").outline(VALUE).min_width(160.0))
+                    .clicked()
+                {
+                    self.devices.ask_usb(&name);
+                    self.phone.checked = None;
+                }
+            }
+        } else if !self.target.usb.is_empty() {
+            note(ui, "Plug it in, or pick another adapter.", LEGEND);
+        }
+        row(ui, "baud", |ui| {
+            choice(
+                ui,
+                "baud",
+                &mut self.target.baud,
+                BAUDS.iter().map(|b| (*b, b.to_string())),
+            );
+        });
+        hint(
+            ui,
+            "Plug the adapter in through a USB OTG cable. CDC ACM, FTDI, CH340 and CP210x chips work. Cheap adapters run at 38400 baud.",
+        );
+    }
+
+    fn ble_rows(&mut self, ui: &mut Ui) {
+        if self.devices.lists_ble() {
+            let ready = self.bluetooth_state_rows(ui);
+            let scanning = self.scanning();
+            ui.horizontal_wrapped(|ui| {
+                let label = if scanning { "scanning" } else { "scan" };
+                if ui
+                    .add(
+                        Key::new(label)
+                            .outline(VALUE)
+                            .min_width(100.0)
+                            .enabled(!scanning && ready),
+                    )
+                    .clicked()
+                {
+                    self.start_ble_scan();
+                }
+            });
+            match self.phone.seen.clone() {
+                None => {}
+                Some(Err(e)) => status(ui, false, &format!("the scan failed: {e}")),
+                Some(Ok(seen)) if seen.is_empty() => {
+                    note(ui, "No Bluetooth LE adapter answered the scan.", LEGEND)
+                }
+                Some(Ok(seen)) => {
+                    row(ui, "found", |ui| {
+                        let mut options: Vec<(String, String)> = seen
+                            .iter()
+                            .map(|d| (d.address.clone(), bt_label(d)))
+                            .collect();
+                        let mut picked = self.target.ble.trim().to_string();
+                        if !seen.iter().any(|d| d.address == picked) {
+                            options.insert(0, (picked.clone(), "pick one".into()));
+                        }
+                        choice(ui, "found adapter", &mut picked, options);
+                        if !picked.is_empty() {
+                            self.target.ble = picked;
+                        }
+                    });
+                }
+            }
+        }
+        row(ui, "name", |ui| {
+            field(ui, &mut self.target.ble, "address or part of the name");
+        });
+        hint(ui, "The adapter's service layout is found on its own.");
     }
 
     fn adapter_cards(&mut self, ui: &mut Ui, c: &Connected) {

@@ -10,7 +10,7 @@ Licence: GPL-3.0-or-later.
 
 | Crate | What it does |
 |---|---|
-| `crates/link` | The `Link` trait (send bytes, read until a prompt or a timeout, set the timeout, close) and its transports: serial tty (USB and Bluetooth classic through `/dev/rfcommN`), Wi-Fi TCP, Bluetooth LE (feature `ble`), an in-memory pipe for tests, and a recording wrapper that writes a session log |
+| `crates/link` | The `Link` trait (send bytes, read until a prompt or a timeout, set the timeout, close) and its transports: serial tty (USB and Bluetooth classic through `/dev/rfcommN`), Wi-Fi TCP, Bluetooth LE (feature `ble`), an in-memory pipe for tests, a recording wrapper that writes a session log, and for Android the RFCOMM and GATT packet carriers and the CDC ACM, FTDI, CH340 and CP210x USB serial drivers, reached through JNI |
 | `crates/elm` | ELM327 and STN command layer: init sequence, reply parsing, ISO-TP reassembly of multi-frame lines, adapter identification, clone checks, protocol detection, OBD-II reads, `ElmTransport`, ISO-TP carried through the adapter (`ATSH`, `ATCP`, `ATCRA`, `ATCAF0`, `ATFCSH`, `ATFCSD`, `ATFCSM1`, `ATR0`), and `ElmKwp`, KWP2000 through the adapter on protocols 4 and 5 (`ATSP4`/`ATSP5`, `ATIIA`, `ATSI`/`ATFI`, `ATKW`, `ATSH 81 10 F1`, `ATPC`) |
 | `crates/isotp` | ISO 15765-2: single, first, consecutive and flow control frames, block size, STmin, padding, 11 and 29 bit ids, physical and functional addressing, N_Bs and N_Cr timeouts. Runs on any `CanBus`: an in-process bus for tests, or Linux SocketCAN (feature `socketcan`) |
 | `crates/uds` | ISO 14229 client: 0x10 session control, 0x3E tester present, 0x22 read data by identifier with the standard F1xx names, 0x19 read DTC information (0x01, 0x02, 0x04, 0x06, 0x0A), 0x14 clear framing (sent only through `crates/writes`), 0x27 seed and key with a pluggable key algorithm (none shipped), named negative response codes, 0x78 response pending |
@@ -139,7 +139,27 @@ The link runs on its own thread. The window never waits on the adapter, and ever
 
 `DIAGBENCH_SIM=clone`, `DIAGBENCH_WIFI=127.0.0.1:35000`, `DIAGBENCH_CONNECT=1`, `DIAGBENCH_LIVE=1` and `DIAGBENCH_TAB=codes` start it already set up. `scripts/headless-shots.sh` runs the release build against `elm-sim` over TCP in a private headless sway and saves screenshots under `target/sway-shots` (`PROFILE`, `TAB`, `SIZE` and `NETWORK` pick what).
 
-Android: `packaging/android/build.sh` builds a debug signed APK (`ABI=x86_64` for the emulator; `RELEASE=1` needs `KEYSTORE`, `KEYSTORE_PASS`, `KEY_ALIAS`). It runs and reads the simulator on the emulator. Serial ports, Bluetooth and settings storage are not wired on Android yet, so only the simulator and Wi-Fi work there, and there is no release job in CI.
+Android: `packaging/android/build.sh` builds the APK: the Rust library through cargo-ndk, the Kotlin helper in `packaging/android/src` through kotlinc and d8, then aapt2, zipalign and apksigner. `ABI=x86_64` builds for the emulator. `RELEASE=1` makes a release build and needs `KEYSTORE`, `KEYSTORE_PASS`, `KEY_ALIAS` (and `KEY_PASS` if it differs), or `ALLOW_UNSIGNED=1` for an unsigned APK. On Android the Connect page offers:
+
+- Bluetooth classic: the adapters paired with the phone, opened as an RFCOMM socket on the serial port profile (UUID 00001101-0000-1000-8000-00805F9B34FB). On Android 12 and newer the app asks for Nearby devices (`BLUETOOTH_CONNECT` and `BLUETOOTH_SCAN`) when this link is picked, and shows an allow Bluetooth key until it is granted. A phone with no Bluetooth says so and keeps Connect off.
+- USB: devices on the USB host port, with the chip named. CDC ACM, FTDI (0403:6001, 6006, 6014, 6015), CH340 (1a86:5523, 7522, 7523) and CP210x (10c4:ea60, ea61, ea70, ea71, ea80) are driven from Rust in `crates/link/src/usb_serial.rs`; Kotlin only moves the control and bulk transfers. A device without permission shows an allow USB key that opens the system prompt.
+- Bluetooth LE: a scan lists what answers, and the same service layouts as the desktop `ble` build are tried (`crates/link/src/ble_layout.rs`), through the platform GATT API.
+- Wi-Fi and the simulator, as on the desktop.
+
+Settings are kept in `settings.toml` in the app's files dir (`/data/user/0/io.v0l.diagbench/files`). A debug build started with `--es fake HOST:PORT` adds a fake Bluetooth classic adapter, a fake LE adapter and one fake USB adapter per chip, each a TCP connection to `elm-sim`, so the whole JNI path runs on the emulator, which has no adapters:
+
+```
+cargo run -p elm-sim --release -- --listen 127.0.0.1:35111
+ABI=x86_64 packaging/android/build.sh
+adb -s emulator-5554 install -r target/android/diagbench.apk
+adb -s emulator-5554 shell am start -n io.v0l.diagbench/.MainActivity --es fake 10.0.2.2:35111 --es link usb --es usb fake-usb-CH340 --es connect 1
+```
+
+Other launch extras: `link` (sim, wifi, bluetooth, ble, usb), `bluetooth`, `ble`, `usb`, `sim`, `wifi` (HOST:PORT), `tab` and `connect=1`. A release build ignores `fake`.
+
+A `v*` tag runs `.github/workflows/release.yml`, which builds the arm64 release APK and attaches it to a GitHub release. It signs with the repository secrets `SIGNING_KEYSTORE_BASE64`, `SIGNING_STORE_PASSWORD`, `SIGNING_KEY_PASSWORD` and `SIGNING_KEY_ALIAS`. Without them the job warns and ships an APK named `-unsigned`.
+
+Bluetooth classic, LE and USB on Android have run only against the fakes above and the carrier tests in `crates/link/tests/carriers.rs`, not against a real adapter on a phone.
 
 On CAN the same car has a UDS ECU at 7E0 and 7E8 (18DA10F1 and 18DAF110 on `can29`): default and extended sessions (programming is refused with NRC 22), a 5 s S3 timeout back to the default session, tester present, F190, F187, F18C (answered after one NRC 78), F195, F18B and F186, four DTCs with status bytes, a snapshot and extended data for P0300 (extended data after two NRC 78), seed and key on level 01 in the extended session with a test only key (each seed byte inverted), and clear refused with NRC 22 unless `elm-sim --allow-clear` (or `diagbench --sim-allow-clear`, or the app's simulator switch "the car accepts a clear"). F442 answers 12.6 V; `diagbench --sim-volts 11.0` changes it and the adapter's `ATRV`. `--link sim-can` puts that ECU on an in-process CAN bus with no ELM327 between.
 
