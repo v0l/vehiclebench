@@ -773,6 +773,7 @@ dependencies = [
  "obd",
  "serialport",
  "uds",
+ "writes",
 ]
 
 [[package]]
@@ -788,11 +789,13 @@ dependencies = [
  "elm",
  "elm-sim",
  "image",
+ "isotp",
  "link",
  "log",
  "obd",
  "serde",
  "serialport",
+ "writes",
 ]
 
 [[package]]
@@ -5027,6 +5030,19 @@ dependencies = [
  "wayland-client",
  "wayland-protocols",
  "wayland-protocols-wlr",
+]
+
+[[package]]
+name = "writes"
+version = "0.1.0"
+dependencies = [
+ "elm",
+ "elm-sim",
+ "isotp",
+ "link",
+ "serde",
+ "toml",
+ "uds",
 ]
 
 [[package]]

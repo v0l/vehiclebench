@@ -5,8 +5,10 @@ use std::time::Duration;
 
 use elm::{AdapterReport, EcuDtcs, EcuInfo, Elm, ElmError, Protocol, Timeouts};
 use elm_sim::SimHandle;
+use isotp::CanId;
 use link::Link;
 use obd::Reading;
+use writes::{Function, Gate, ObdTarget, Refusal, Report};
 
 use crate::explain::{Problem, explain, open_problem};
 use crate::target::{Target, open};
@@ -52,6 +54,8 @@ pub enum Command {
     StartLive(Vec<u8>),
     StopLive,
     SetLiveInterval(u64),
+    AllowWrites(bool),
+    Clear { ecu: CanId, typed: String },
 }
 
 #[derive(Clone, Debug)]
@@ -88,6 +92,7 @@ pub enum Event {
     Vehicle(Box<Vehicle>),
     Reading(u8, Result<Reading, Problem>),
     LiveStopped,
+    Cleared(Box<Report>),
 }
 
 pub type Waker = Arc<dyn Fn() + Send + Sync>;
@@ -130,6 +135,7 @@ struct Session {
     sim: Option<SimHandle>,
     live: Option<Live>,
     interval: Duration,
+    gate: Gate,
 }
 
 fn problem_or<T>(r: Result<T, ElmError>) -> Result<T, Problem> {
@@ -146,6 +152,7 @@ impl Session {
             sim: None,
             live: None,
             interval: Duration::from_millis(Timing::default().live_ms),
+            gate: Gate::off(),
         }
     }
 
@@ -205,7 +212,25 @@ impl Session {
                     l.interval = self.interval;
                 }
             }
+            Command::AllowWrites(on) => self.gate.set_enabled(on),
+            Command::Clear { ecu, typed } => self.clear(ecu, &typed),
         }
+    }
+
+    fn clear(&mut self, ecu: CanId, typed: &str) {
+        let function = Function::ObdClear;
+        let refused = |r: Refusal| Report::refused(ecu, &function, r);
+        let report = match &mut self.elm {
+            None => refused(Refusal::Unsupported("not connected".into())),
+            Some(elm) => match self.gate.allow(ecu, &function, typed) {
+                Err(r) => refused(r),
+                Ok(allow) => match ObdTarget::new(elm, ecu) {
+                    Err(e) => refused(Refusal::Unsupported(e)),
+                    Ok(mut target) => self.gate.run(&mut target, Some(&allow), &function),
+                },
+            },
+        };
+        self.emit(Event::Cleared(Box::new(report)));
     }
 
     fn close(&mut self) {

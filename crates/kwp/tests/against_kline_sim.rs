@@ -294,10 +294,24 @@ fn bad_checksum_from_the_ecu_is_reported() {
 
 #[test]
 fn clear_and_writes_are_not_offered_and_refused() {
-    let (mut c, _ecu) = client(KlineEcu::default());
+    let (mut c, ecu) = client(KlineEcu::default());
     c.fast_init().unwrap();
+    for req in [
+        &[0x14, 0xFF, 0x00][..],
+        &[0x3B, 0x01, 0x00],
+        &[0x30, 0x01, 0x00],
+    ] {
+        let err = c.request(req).unwrap_err();
+        assert!(
+            matches!(err, KwpError::WriteNotAllowed { service } if service == req[0]),
+            "{err}"
+        );
+        assert!(err.to_string().contains("write gate"), "{err}");
+    }
+    assert!(ecu.lock().unwrap().requests.is_empty());
+    assert!(KWP_WRITE_SERVICES.contains(&0x14));
     assert_eq!(
-        c.request(&[0x14, 0xFF, 0x00]).unwrap_err().nrc(),
+        c.request_write(&[0x14, 0xFF, 0x00]).unwrap_err().nrc(),
         Some(0x22)
     );
 }

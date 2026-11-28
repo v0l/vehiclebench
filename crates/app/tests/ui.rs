@@ -174,13 +174,148 @@ fn codes_show_stored_pending_and_permanent_with_their_meaning() {
         "{t}"
     );
     assert_eq!(t.matches("P0420").count(), 2, "{t}");
-    assert!(t.contains("writes come later"), "{t}");
+    assert!(t.contains("Writes are off"), "{t}");
     let clear = rig.h.get_by_label("clear codes");
     assert!(
         clear.accesskit_node().is_disabled(),
-        "clear must be disabled"
+        "clear must be disabled while writes are off"
     );
     rig.shot("codes-desktop");
+}
+
+fn with_writes(profile: &str, accepts: bool, size: egui::Vec2) -> Rig {
+    let mut rig = Rig::new(profile, fast(), size);
+    rig.h.state_mut().target.sim_accepts_clear = accepts;
+    rig.connect();
+    assert!(rig.h.state().connected().is_some(), "{}", rig.text());
+    rig.tab(Tab::Settings);
+    assert!(!rig.h.state().allow_writes);
+    assert!(
+        rig.sees("off: nothing is written to the car"),
+        "{}",
+        rig.text()
+    );
+    rig.click("Allow writes to the car");
+    assert!(rig.h.state().allow_writes);
+    rig.tab(Tab::Codes);
+    rig.until("codes", |a| a.codes.is_some() && !a.codes_busy);
+    rig
+}
+
+fn send_disabled(rig: &Rig) -> bool {
+    rig.h
+        .get_by_label("send clear")
+        .accesskit_node()
+        .is_disabled()
+}
+
+fn type_ecu(rig: &mut Rig, text: &str) {
+    let field = rig.h.get_by_label("control unit address");
+    field.focus();
+    rig.frames(1);
+    rig.h
+        .key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+    rig.frames(1);
+    rig.h.get_by_label("control unit address").type_text(text);
+    rig.frames(2);
+}
+
+fn clear_dialog_journey(size: egui::Vec2, name: &str) {
+    let mut rig = with_writes("genuine", false, size);
+    assert!(
+        !rig.h
+            .get_by_label("clear codes")
+            .accesskit_node()
+            .is_disabled(),
+        "clear is live once writes are on"
+    );
+    rig.click("clear codes");
+    assert!(rig.h.state().clear_dialog.is_some());
+    let t = rig.text();
+    assert!(t.contains("7E0 (answers as 7E8)"), "{t}");
+    assert!(t.contains("freeze frame data"), "{t}");
+    assert!(t.contains("readiness monitors are reset"), "{t}");
+    assert!(t.contains("never verified on a real car"), "{t}");
+    assert!(t.contains("Type 7E0 to confirm"), "{t}");
+    assert!(send_disabled(&rig), "send must wait for the address");
+    assert_eq!(rig.overflow(), None, "the dialog overflows {name}");
+    rig.shot(&format!("clear-dialog-{name}"));
+    rig.click("send clear");
+    assert!(rig.h.state().clear_dialog.is_some());
+    assert!(!rig.h.state().clearing);
+    type_ecu(&mut rig, "7E1");
+    assert!(rig.sees("that is not 7E0"), "{}", rig.text());
+    assert!(send_disabled(&rig), "another address must not enable send");
+    rig.click("send clear");
+    assert!(!rig.h.state().clearing && rig.h.state().clear_report.is_none());
+    type_ecu(&mut rig, "7E0");
+    assert!(!send_disabled(&rig), "{}", rig.text());
+    rig.shot(&format!("clear-dialog-typed-{name}"));
+    rig.click("send clear");
+    rig.until("the clear reply", |a| a.clear_report.is_some());
+    let r = rig.h.state().clear_report.clone().unwrap();
+    assert!(!r.done());
+    assert_eq!(r.nrc(), Some(0x22));
+    let t = rig.text();
+    assert!(
+        t.contains("Not done: 7E8 refused it with NRC 22 conditionsNotCorrect"),
+        "{t}"
+    );
+    assert!(!t.contains("confirmed the clear"), "{t}");
+    assert!(t.contains("P0133"), "{t}");
+    assert_eq!(rig.overflow(), None, "the result overflows {name}");
+    rig.shot(&format!("clear-refused-{name}"));
+}
+
+#[test]
+fn clear_dialog_cannot_send_until_the_ecu_is_typed_on_desktop() {
+    clear_dialog_journey(DESKTOP, "desktop");
+}
+
+#[test]
+fn clear_dialog_cannot_send_until_the_ecu_is_typed_on_a_phone() {
+    clear_dialog_journey(PHONE, "phone");
+}
+
+#[test]
+fn clear_on_a_car_that_accepts_it_is_shown_from_the_reply_and_the_codes_go() {
+    let mut rig = with_writes("genuine", true, DESKTOP);
+    rig.click("clear codes");
+    type_ecu(&mut rig, "7e0");
+    rig.click("send clear");
+    rig.until("the clear reply", |a| a.clear_report.is_some());
+    assert!(rig.h.state().clear_report.as_ref().unwrap().done());
+    rig.until("codes read again", |a| {
+        a.codes.as_ref().is_some_and(|c| {
+            c.stored
+                .as_ref()
+                .is_ok_and(|g| g.iter().all(|e| e.codes.is_empty()))
+        }) && !a.codes_busy
+    });
+    let t = rig.text();
+    assert!(
+        t.contains("Control unit 7E0 confirmed the clear with the positive reply 44"),
+        "{t}"
+    );
+    assert!(!t.contains("P0133"), "{t}");
+    assert!(t.contains("P0420"), "the permanent code stays:\n{t}");
+    rig.shot("clear-done-desktop");
+}
+
+#[test]
+fn turning_writes_off_closes_the_dialog_and_refuses() {
+    let mut rig = with_writes("genuine", true, DESKTOP);
+    rig.click("clear codes");
+    assert!(rig.h.state().clear_dialog.is_some());
+    rig.h.state_mut().set_allow_writes(false);
+    rig.frames(2);
+    assert!(rig.h.state().clear_dialog.is_none());
+    assert!(
+        rig.h
+            .get_by_label("clear codes")
+            .accesskit_node()
+            .is_disabled()
+    );
 }
 
 #[test]
@@ -257,9 +392,21 @@ fn slow_profile_shows_a_timeout_without_freezing() {
         "a frame took {:?}",
         rig.slowest
     );
+    let p = rig.h.state().supported_problem.clone().unwrap();
+    assert!(
+        p.summary.contains("No answer to 0100 within 100 ms"),
+        "{}",
+        p.summary
+    );
+    assert!(
+        p.summary.contains("raise the answer timeout in settings"),
+        "{}",
+        p.summary
+    );
+    rig.h.get_by_label("disconnect").scroll_down();
+    rig.frames(3);
     let t = rig.text();
     assert!(t.contains("No answer to 0100 within 100 ms"), "{t}");
-    assert!(t.contains("raise the answer timeout in settings"), "{t}");
     rig.shot("slow-desktop");
 }
 
@@ -294,7 +441,8 @@ fn settings_page_shows_timeouts_and_writes_off() {
         t.contains("ANSWER TIMEOUT") || t.contains("answer timeout"),
         "{t}"
     );
-    assert!(t.contains("never writes to the car"), "{t}");
+    assert!(t.contains("off: nothing is written to the car"), "{t}");
+    assert!(t.contains("never verified on a real car"), "{t}");
     rig.shot("settings-desktop");
 }
 

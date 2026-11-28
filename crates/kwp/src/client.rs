@@ -5,7 +5,7 @@ use crate::error::KwpError;
 use crate::frame::{Addressing, KeyBytes, decode, encode, expected_len};
 use crate::line::KLine;
 use crate::nrc::{KWP_NRC_BUSY, KWP_NRC_PENDING};
-use crate::service::KwpService;
+use crate::service::{KwpService, refuse_writes};
 use crate::timing::{InitTiming, KLINE_BAUD, KwpTiming};
 
 pub const SID_START_COMMUNICATION: u8 = 0x81;
@@ -264,6 +264,11 @@ impl<K: KLine> KwpClient<K> {
     }
 
     pub fn request(&mut self, data: &[u8]) -> Result<Vec<u8>, KwpError> {
+        refuse_writes(data)?;
+        self.request_write(data)
+    }
+
+    pub fn request_write(&mut self, data: &[u8]) -> Result<Vec<u8>, KwpError> {
         let Some(conn) = self.connection.clone() else {
             return Err(KwpError::NotConnected);
         };
@@ -342,8 +347,8 @@ impl<K: KLine> KwpClient<K> {
 }
 
 impl<K: KLine> KwpService for KwpClient<K> {
-    fn request(&mut self, data: &[u8]) -> Result<Vec<u8>, KwpError> {
-        KwpClient::request(self, data)
+    fn request_write(&mut self, data: &[u8]) -> Result<Vec<u8>, KwpError> {
+        KwpClient::request_write(self, data)
     }
 
     fn ecu(&self) -> u8 {

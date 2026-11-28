@@ -5,8 +5,10 @@ use std::time::Duration;
 
 use clap::{Parser, Subcommand};
 use elm::{AdapterReport, CheckResult, DtcReport, EcuDtcs, Elm, ElmError, Timeouts};
+use isotp::CanId;
 use link::Link;
 use obd::pid_info;
+use writes::{Function, Gate, ObdTarget, Outcome, Report, Verified, VerifiedCar, WriteTarget};
 
 macro_rules! say {
     ($out:expr, $($arg:tt)*) => {{
@@ -39,9 +41,14 @@ struct Cli {
     sim: bool,
     #[arg(
         long,
-        help = "let the simulated UDS ECU accept a clear (it refuses by default); the client still needs --allow-ecu"
+        help = "let the simulated car accept a clear (mode 04 and UDS 14 are refused by default); the client still needs --confirm"
     )]
     sim_allow_clear: bool,
+    #[arg(
+        long,
+        help = "the battery voltage the simulator reports (ATRV and F442), such as 11.0"
+    )]
+    sim_volts: Option<f32>,
     #[arg(
         long,
         help = "write every line sent to and read from the adapter to this file, for replay:"
@@ -88,6 +95,15 @@ enum Command {
     },
     #[command(about = "read the VIN (mode 09 PID 02)")]
     Vin,
+    #[command(
+        about = "clear trouble codes and freeze frames of one control unit (OBD mode 04 on CAN). A write: refused unless --confirm repeats the --ecu address"
+    )]
+    Clear {
+        #[arg(long, value_parser = uds_cmd::parse_can_id, help = "the control unit to clear, such as 7E0")]
+        ecu: CanId,
+        #[arg(long, value_parser = uds_cmd::parse_can_id, help = "type the --ecu address again to confirm the write")]
+        confirm: Option<CanId>,
+    },
     #[command(about = "UDS (ISO 14229) services over ISO-TP: read-did, dtc, session, clear")]
     Uds(UdsArgs),
     #[command(
@@ -216,10 +232,67 @@ fn run<L: Link>(elm: &mut Elm<L>, command: &Command, out: &mut Out) -> Result<bo
             let vin = elm.read_vin()?;
             say!(out, "VIN: {vin}");
         }
+        Command::Clear { ecu, confirm } => {
+            let mut target = ObdTarget::new(elm, *ecu).map_err(ElmError::Usage)?;
+            let report = gated_write(&mut target, *confirm, &Function::ObdClear, out)
+                .map_err(ElmError::Usage)?;
+            all_ok = report.done();
+        }
         Command::Uds(_) => unreachable!("uds runs through run_uds"),
         Command::Kwp(_) => unreachable!("kwp runs through run_kwp"),
     }
     Ok(all_ok)
+}
+
+fn gated_write(
+    target: &mut dyn WriteTarget,
+    confirm: Option<CanId>,
+    function: &Function,
+    out: &mut Out,
+) -> Result<Report, String> {
+    let ecu = target.ecu();
+    say!(out, "write: {function} on control unit {ecu}");
+    for lost in function.loses() {
+        say!(out, "  lost: {lost}");
+    }
+    for kept in function.keeps() {
+        say!(out, "  kept: {kept}");
+    }
+    let car = VerifiedCar {
+        ecu: Some(ecu),
+        ..VerifiedCar::default()
+    };
+    say!(
+        out,
+        "  verified: {}",
+        Verified::shipped().status(function.id(), &car)
+    );
+    let mut gate = Gate::on();
+    let allow = match confirm {
+        None => None,
+        Some(typed) => Some(
+            gate.allow(ecu, function, &typed.to_string())
+                .map_err(|r| format!("not sent: {r}"))?,
+        ),
+    };
+    let report = gate.run(target, allow.as_ref(), function);
+    if let Some(v) = report.battery {
+        say!(out, "  battery: {v:.1} V");
+    }
+    if let Some(s) = report.session {
+        say!(out, "  session: {s:02X} ({})", uds::session_name(s));
+    }
+    match &report.outcome {
+        Outcome::Refused(writes::Refusal::NoToken) => Err(format!(
+            "{}. Confirm it with --confirm {ecu}",
+            report.text()
+        )),
+        Outcome::Refused(_) => Err(report.text()),
+        _ => {
+            say!(out, "{}", report.text());
+            Ok(report)
+        }
+    }
 }
 
 fn save_recording(path: &std::path::Path, lines: &link::Recording) {
@@ -247,7 +320,10 @@ fn main() -> ExitCode {
     let mut opened = match open(
         &spec,
         Duration::from_secs(cli.ble_scan_s),
-        cli.sim_allow_clear,
+        &spec::SimOptions {
+            allow_clear: cli.sim_allow_clear,
+            volts: cli.sim_volts,
+        },
     ) {
         Ok(o) => o,
         Err(e) => {
@@ -304,7 +380,7 @@ fn main() -> ExitCode {
         }
         (Carrier::Kline(_), _) => {
             eprintln!(
-                "error: a K-line cable carries only the kwp commands; scan, read-dtc, live, vin and uds need an ELM327 or STN adapter"
+                "error: a K-line cable carries only the kwp commands; scan, read-dtc, live, vin, clear and uds need an ELM327 or STN adapter"
             );
             ExitCode::from(2)
         }

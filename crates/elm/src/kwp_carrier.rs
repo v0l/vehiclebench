@@ -208,7 +208,7 @@ fn expect_ok<L: Link>(elm: &mut Elm<L>, cmd: &str) -> Result<(), KwpError> {
 }
 
 impl<L: Link> KwpService for ElmKwp<L> {
-    fn request(&mut self, data: &[u8]) -> Result<Vec<u8>, KwpError> {
+    fn request_write(&mut self, data: &[u8]) -> Result<Vec<u8>, KwpError> {
         let Some(&service) = data.first() else {
             return Err(KwpError::TooLong { length: 0 });
         };

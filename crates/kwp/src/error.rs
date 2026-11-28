@@ -53,6 +53,10 @@ pub enum KwpError {
     KeyBytes { kb1: u8, kb2: u8, what: String },
     #[error("adapter: {0}")]
     Adapter(String),
+    #[error(
+        "service {service:02X} is a write to the ECU; writes go only through the write gate, which needs a confirmation for one control unit"
+    )]
+    WriteNotAllowed { service: u8 },
 }
 
 impl KwpError {

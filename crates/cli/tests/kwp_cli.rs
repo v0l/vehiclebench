@@ -219,6 +219,17 @@ fn kline_cable_commands_and_links_that_do_not_mix() {
     let o = diagbench(&["--link", "sim-kline", "scan"]);
     assert_eq!(o.status.code(), Some(2));
     has_all(&stderr(&o), &["carries only the kwp commands"]);
+    let o = diagbench(&[
+        "--link",
+        "sim-kline",
+        "clear",
+        "--ecu",
+        "10",
+        "--confirm",
+        "10",
+    ]);
+    assert_eq!(o.status.code(), Some(2));
+    has_all(&stderr(&o), &["carries only the kwp commands"]);
     let o = diagbench(&["--link", "sim-can", "kwp", "ecu-id"]);
     assert_eq!(o.status.code(), Some(2));
     has_all(&stderr(&o), &["kwp needs an ELM327 or a K-line cable"]);

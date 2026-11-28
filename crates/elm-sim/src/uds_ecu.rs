@@ -81,6 +81,7 @@ impl UdsEcu {
             (0xF18C, SIM_ECU_SERIAL.as_bytes().to_vec()),
             (0xF195, SIM_SUPPLIER_SW_VERSION.as_bytes().to_vec()),
             (0xF18B, vec![0x26, 0x11, 0x26]),
+            (0xF442, vec![0x31, 0x38]),
         ]);
         let mut misfire = SimDtc::new(Dtc(0x0300), 0x00, 0x2F);
         misfire.snapshot = vec![0x01, 0x01, 0xF4, 0x0C, 0x1A, 0xF8];

@@ -39,7 +39,7 @@ pub enum UdsError {
         got: Vec<u8>,
     },
     #[error(
-        "{action} on {ecu} is a write and writes are off. Pass an explicit allow for this ECU to send it"
+        "{action} on {ecu} is a write. Writes go only through the write gate, which needs a confirmation for this ECU"
     )]
     WriteNotAllowed { action: String, ecu: CanId },
     #[error("security access: {0}")]

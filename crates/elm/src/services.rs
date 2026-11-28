@@ -53,6 +53,13 @@ fn hex_command(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02X}")).collect()
 }
 
+pub fn parse_volts(text: &str) -> Option<f32> {
+    let t = text.trim();
+    let t = t.strip_suffix(['V', 'v']).unwrap_or(t).trim();
+    let v: f32 = t.parse().ok()?;
+    (v.is_finite() && v >= 0.0).then_some(v)
+}
+
 impl<L: Link> Elm<L> {
     fn request_or_empty(&mut self, bytes: &[u8]) -> Result<Vec<Message>, ElmError> {
         match self.request(bytes) {
@@ -171,6 +178,19 @@ impl<L: Link> Elm<L> {
                     fault: Fault::NoData,
                 })?;
         decode_vin(&payloads).map_err(|e| decode_err(&hex_command(&req), e))
+    }
+
+    pub fn battery_volts(&mut self) -> Result<f32, ElmError> {
+        let reply = self.command("ATRV")?;
+        if let Some(fault) = reply.fault {
+            return Err(ElmError::Adapter {
+                command: "ATRV".into(),
+                fault,
+            });
+        }
+        reply.first_line().and_then(parse_volts).ok_or_else(|| {
+            ElmError::Usage(format!("ATRV answered {:?}, not a voltage", reply.text()))
+        })
     }
 
     pub fn check_multi_frame(&mut self) -> Check {

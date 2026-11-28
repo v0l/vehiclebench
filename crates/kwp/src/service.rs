@@ -31,11 +31,29 @@ fn echoed(service: u8, id: u8, body: Vec<u8>) -> Result<Vec<u8>, KwpError> {
     }
 }
 
+pub const KWP_WRITE_SERVICES: &[u8] = &[
+    0x14, 0x2E, 0x2F, 0x30, 0x31, 0x32, 0x34, 0x35, 0x36, 0x37, 0x3B, 0x3D,
+];
+
+pub fn refuse_writes(data: &[u8]) -> Result<(), KwpError> {
+    match data.first() {
+        Some(&service) if KWP_WRITE_SERVICES.contains(&service) => {
+            Err(KwpError::WriteNotAllowed { service })
+        }
+        _ => Ok(()),
+    }
+}
+
 pub trait KwpService {
-    fn request(&mut self, data: &[u8]) -> Result<Vec<u8>, KwpError>;
+    fn request_write(&mut self, data: &[u8]) -> Result<Vec<u8>, KwpError>;
     fn ecu(&self) -> u8;
     fn pending_seen(&self) -> usize;
     fn describe(&self) -> String;
+
+    fn request(&mut self, data: &[u8]) -> Result<Vec<u8>, KwpError> {
+        refuse_writes(data)?;
+        self.request_write(data)
+    }
 
     fn tester_present(&mut self) -> Result<(), KwpError> {
         self.request(&[SID_TESTER_PRESENT, 0x01]).map(|_| ())

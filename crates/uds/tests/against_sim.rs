@@ -117,12 +117,11 @@ fn journey<T: Transport>(c: &mut UdsClient<T>) {
         SecurityOutcome::AlreadyUnlocked
     );
     assert!(matches!(
-        c.clear_dtcs(GROUP_ALL, &WriteGuard::off()).unwrap_err(),
+        c.request(&[SID_CLEAR_DTC, 0xFF, 0xFF, 0xFF]).unwrap_err(),
         UdsError::WriteNotAllowed { .. }
     ));
-    let ecu = c.target();
     let err = c
-        .clear_dtcs(GROUP_ALL, &WriteGuard::off().allow(ecu))
+        .request_write(&[SID_CLEAR_DTC, 0xFF, 0xFF, 0xFF])
         .unwrap_err();
     assert_eq!(err.nrc(), Some(0x22));
 }
@@ -175,9 +174,7 @@ fn allowed_clear_on_an_ecu_that_accepts_it() {
     let mut car = Car::default();
     car.uds.as_mut().unwrap().allow_clear = true;
     let (mut c, ecu, car) = can_client(car);
-    let target = c.target();
-    c.clear_dtcs(GROUP_ALL, &WriteGuard::off().allow(target))
-        .unwrap();
+    c.request_write(&[SID_CLEAR_DTC, 0xFF, 0xFF, 0xFF]).unwrap();
     assert_eq!(c.supported_dtcs().unwrap().records.len(), 0);
     ecu.stop().unwrap();
     assert!(car.lock().unwrap().uds.as_ref().unwrap().dtcs.is_empty());

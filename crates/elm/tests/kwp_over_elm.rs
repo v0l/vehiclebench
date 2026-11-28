@@ -174,6 +174,23 @@ fn an_ecu_that_does_not_answer_is_no_response() {
 }
 
 #[test]
+fn write_services_never_reach_the_adapter() {
+    let (mut k, sim) = kwp(Bus::KwpFast, KwpInit::Fast);
+    let err = k.request(&[0x14, 0xFF, 0x00]).unwrap_err();
+    assert!(
+        matches!(err, KwpError::WriteNotAllowed { service: 0x14 }),
+        "{err}"
+    );
+    assert!(!commands(&k).iter().any(|c| c.starts_with("14")));
+    let ecu = sim.car.lock().unwrap().kline.clone().unwrap();
+    assert!(ecu.lock().unwrap().requests.is_empty());
+    assert_eq!(
+        k.request_write(&[0x14, 0xFF, 0x00]).unwrap_err().nrc(),
+        Some(0x22)
+    );
+}
+
+#[test]
 fn keyword_line_parsing() {
     assert_eq!(parse_keywords("1:EB 2:8F"), Some((0xEB, 0x8F)));
     assert_eq!(parse_keywords("1:08 2:08"), Some((0x08, 0x08)));

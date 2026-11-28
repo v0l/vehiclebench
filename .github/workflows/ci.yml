@@ -25,9 +25,9 @@ jobs:
       - name: Clippy with all features
         run: cargo clippy --workspace --all-targets --all-features -- -D warnings
       - name: Test
-        run: cargo test --workspace
+        run: cargo test --locked --workspace
       - name: Test with all features
-        run: cargo test --workspace --all-features
+        run: cargo test --locked --workspace --all-features
       - name: Kernel module for vcan
         run: sudo apt-get install -y linux-modules-extra-$(uname -r) && sudo modprobe vcan
       - name: ISO-TP and UDS over vcan0
