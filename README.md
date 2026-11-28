@@ -17,6 +17,7 @@ Licence: GPL-3.0-or-later.
 | `crates/kwp` | KWP2000 (ISO 14230) over K-line: frame format and checksum, 5 baud init, fast init, P1 to P4 and W1 to W5 timing, services 0x1A, 0x21, 0x18, busy and pending answers, and the `KwpService` trait shared with `ElmKwp`. Write services are refused on every KWP request path. A dumb KKL cable driver is behind feature `kline`; it times every break level it drives |
 | `crates/obd` | Generic OBD-II decoding: service 01 formulas, supported PID bitmaps, DTC bytes, VIN |
 | `crates/elm-sim` | An ELM327 simulator with a scripted OBD-II car, a UDS ECU on CAN and a KWP2000 ECU on K-line (buses `kwp-5baud` and `kwp-fast`, through `kline-sim`), in process or as a TCP server (`elm-sim`), a CAN bus ECU server, and a replay mode for recorded session logs |
+| `crates/can-net-sim` | A CAN network simulator: several control units from a TOML file on buses with real frame timing, arbitration, error states, ISO-TP and UDS timing, broadcasts, a gateway, a control protocol and a SocketCAN bridge |
 | `crates/kline-sim` | A simulated K-line ECU for the `kwp` tests: both inits, key bytes, P3 checks, NRC 21 and 78 |
 | `crates/cli` | The `diagbench` command line tool |
 | `crates/writes` | The one write gate every write goes through: OBD mode 04, UDS 0x14, and UDS 0x31 and 0x2E as framework only (no maker routines or identifiers shipped). A per ECU confirmation token with a fresh nonce that expires after 60 s, battery and session checks before sending, and "done" only from the ECU's positive reply. Also the verified-on records in `data/verified/*.toml` |
@@ -123,15 +124,15 @@ cargo run --release -p diagbench-app
 cargo run --release -p diagbench-app --features ble
 ```
 
-- Connect: the built in simulator (pick its profile and bus), a USB or Bluetooth classic serial port (listed, or typed as a path, with the baud rate), a Wi-Fi address, or Bluetooth LE in a `ble` build. It shows the chip, what it says about itself, the battery voltage, the protocol and each clone check, and a clone warning in plain words.
+- Connect: the built in simulator (pick its profile and bus, or a CAN network: a shipped one or a file), a USB or Bluetooth classic serial port (listed, or typed as a path, with the baud rate), a Wi-Fi address, or Bluetooth LE in a `ble` build. It shows the chip, what it says about itself, the battery voltage, the protocol and each clone check, and a clone warning in plain words.
 - Codes: stored (mode 03), pending (mode 07) and permanent (mode 0A). Each code shows what its own structure says: system, standard or maker range, and for generic powertrain codes the group (fuel and air metering, ignition or misfire and so on). No text per code is shipped: `docs/sources/dtc_crosscheck.md` found no source we may copy. Clear codes is live once settings has Allow writes to the car on (off at every start). It opens a dialog that names the control unit, lists what is lost (codes, freeze frames, readiness monitors reset), says it was never verified on a real car, and sends only after the control unit's address is typed. The result card shows the ECU's own reply, and codes are read again after a confirmed clear.
 - Live data: toggle any supported PID with a formula, values with units and a rolling chart.
-- Vehicle: VIN with the maker and country where the shipped vPIC sample has its prefix, calibration ids (mode 09 PID 04) and CVNs (PID 06).
+- Vehicle: VIN with the maker and country where the shipped vPIC sample has its prefix, calibration ids (mode 09 PID 04), CVNs (PID 06) and every control unit that answered a scan, with the ones a network file names but that stayed silent.
 - Settings: answer and search timeouts, the live data pause, the LE scan time, raw adapter detail under each error, and the Allow writes to the car switch. Everything but the switch is kept between runs.
 
 The link runs on its own thread. The window never waits on the adapter, and every error is a sentence saying what to do, with the raw exchange behind the details switch.
 
-`DIAGBENCH_SIM=clone`, `DIAGBENCH_WIFI=127.0.0.1:35000`, `DIAGBENCH_CONNECT=1`, `DIAGBENCH_LIVE=1` and `DIAGBENCH_TAB=codes` start it already set up. `scripts/headless-shots.sh` runs the release build against `elm-sim` over TCP in a private headless sway and saves screenshots under `target/sway-shots` (`PROFILE`, `TAB`, `SIZE` pick what).
+`DIAGBENCH_SIM=clone`, `DIAGBENCH_WIFI=127.0.0.1:35000`, `DIAGBENCH_CONNECT=1`, `DIAGBENCH_LIVE=1` and `DIAGBENCH_TAB=codes` start it already set up. `scripts/headless-shots.sh` runs the release build against `elm-sim` over TCP in a private headless sway and saves screenshots under `target/sway-shots` (`PROFILE`, `TAB`, `SIZE` and `NETWORK` pick what).
 
 Android: `packaging/android/build.sh` builds a debug signed APK (`ABI=x86_64` for the emulator; `RELEASE=1` needs `KEYSTORE`, `KEYSTORE_PASS`, `KEY_ALIAS`). It runs and reads the simulator on the emulator. Serial ports, Bluetooth and settings storage are not wired on Android yet, so only the simulator and Wi-Fi work there, and there is no release job in CI.
 
@@ -144,6 +145,150 @@ cargo run -p elm-sim -- --listen 127.0.0.1:35000 --replay tests/fixtures/uds_ses
 ```
 
 plays a recorded log instead: each `>` line is a command, the `<` lines after it are the answer. A command the log does not hold gets `?`, and the names of the missed commands are printed when the client leaves.
+
+## CAN network simulator
+
+`crates/can-net-sim` puts several control units on one or more CAN buses, from a TOML file. Three invented networks ship in `data/sim/`: `petrol` (engine and gearbox), `ev` (a gateway in front of five modules on a powertrain bus) and `car29` (three modules on 29 bit ids). None of it is maker data.
+
+```
+diagbench sim list
+diagbench sim check data/sim/ev.toml
+diagbench sim run petrol --ms 500
+diagbench sim run ev --realtime --ms 60000 --control 127.0.0.1:35001
+
+diagbench --sim-net ev scan
+diagbench --sim-net data/sim/petrol.toml read-dtc
+diagbench --sim-net car29 uds --tx 18DA40F1 read-did F187
+diagbench --link sim-net-can:ev uds --tx 7E4 dtc
+
+cargo run -p elm-sim -- --network data/sim/ev.toml --control 127.0.0.1:35001
+cargo run -p elm-sim --features socketcan -- --network petrol --socketcan vcan0
+```
+
+`sim check` prints every problem with its line, for example `line 5: module "a": response_id "7XX" is not an 11 bit (7E0) or 29 bit (18DA10F1) CAN id`, and refuses a PID formula that disagrees with SAE J1979. `scan` lists every control unit that answered a functional `01 00` or `3E 00`, with what it speaks, and names the modules in the file that did not answer.
+
+Through `elm-sim --network` the emulated ELM327 talks to the bus: `ATSH` picks one module (or the functional 7DF / 18DB33F1), `ATCRA`, `ATCF` and `ATCM` filter the answers, `ATST` sets the wait, flow control for long answers is sent like the chip does, and `ATMA` prints the broadcast traffic until a key is pressed. In the app, Connect, simulator, car picks a shipped network or opens a file, and Vehicle lists every module found.
+
+`--control` takes one command per line and answers `ok ...` or `error ...`:
+
+```
+modules
+set engine rpm 2500
+release engine rpm
+dtc add gearbox P0715 08
+dtc clear engine
+offline gearbox
+online gearbox
+load
+time
+```
+
+### Writing a network file
+
+```toml
+[network]
+name = "small"
+description = "engine and gearbox"
+seed = 7
+
+[[bus]]
+name = "main"
+bitrate = 500000
+[bus.errors]
+drop_rate = 0.0
+delay_rate = 0.0
+delay_ms = 3
+corrupt_rate = 0.0
+sequence_rate = 0.0
+
+[[module]]
+name = "engine"
+kind = "engine"
+request_id = "7E0"
+response_id = "7E8"
+protocols = ["obd", "uds"]
+sessions = [1, 3]
+s3_ms = 5000
+p2_ms = 50
+p2_star_ms = 2000
+answer_delay_ms = 2
+pending_count = 1
+pending_interval_ms = 400
+refuse_clear = false
+clear_needs_extended = false
+vin = "SIMNET00000000001"
+calibration_ids = ["SIMENG01"]
+
+[module.security]
+level = 1
+algorithm = "xor"
+constant = 0x5A5A5A5A
+seed = 0x11223344
+session = 3
+
+[[module.signal]]
+name = "rpm"
+kind = "sine"
+min = 800
+max = 3000
+period_ms = 4000
+
+[[module.signal]]
+name = "speed"
+kind = "follows"
+source = "rpm"
+factor = 0.02
+
+[[module.pid]]
+pid = 0x0C
+signal = "rpm"
+bytes = 2
+scale = 0.25
+
+[[module.did]]
+id = "F187"
+text = "SIM-ENG-0001"
+
+[[module.did]]
+id = "F40C"
+signal = "rpm"
+bytes = 2
+scale = 0.25
+
+[[module.dtc]]
+code = "P0301"
+status = 0x2F
+snapshot = "0101F40C1AF8"
+freeze = [{ pid = 0x0C, value = 1726 }]
+extended = [{ record = 1, hex = "05" }]
+
+[[module.broadcast]]
+id = "0C9"
+period_ms = 10
+jitter_ms = 0.5
+[[module.broadcast.signal]]
+signal = "rpm"
+start_bit = 0
+length = 16
+byte_order = "little"
+scale = 0.25
+```
+
+- `kind`: engine, transmission, abs, airbag, body, gateway or other. `protocols`: obd, uds or both.
+- Signals: `constant` (`value`), `ramp` and `sine` (`min`, `max`, `period_ms`, `phase_ms`), `random_walk` (`value`, `min`, `max`, `step`, `every_ms`, repeatable from the seed) and `follows` (`source` times `factor` plus `offset`).
+- PIDs and signal DIDs encode `(value - offset) / scale` big endian in `bytes`. A DID takes one of `text`, `hex` or `signal`, and `extended_only` or `pending` (NRC 78 count) per DID.
+- Security keys come only from the simulator algorithms `invert`, `xor`, `add` and `rotate` with the given `constant`.
+- ISO-TP per module: `block_size`, `st_min`, `n_as_ms`, `n_bs_ms`, `n_cr_ms`, `max_wait`, `fc_waits` (WAIT frames it sends), `drop_flow_control`, `pad` and `padding`.
+- A gateway module has `[module.gateway]` with `buses` (two names), `forward` (ids copied both ways), `delay_ms` and `diagnostics` (route the request and answer ids of the far side). `[network] tester_bus` names where the tester and the ELM327 sit.
+- `online = false` starts a module silent.
+
+### Timing model
+
+The network runs on a virtual clock in nanoseconds. Each frame takes its real length at the bus bitrate: start of frame, arbitration field (11 or 29 bit), control, data, CRC 15, the stuff bits counted from the actual bits, CRC delimiter, ACK, end of frame and the 3 bit interframe space. A 0x7DF request `02 01 0C` padded with 0x55 is 115 bits, 230 us at 500 kbit/s; eight 0x00 bytes on 0x7E8 are 126 bits and eight 0xAA bytes 113 bits. Frames are serialised on one medium: a module waits while the bus is busy, and when several are ready the lowest id wins and the rest follow back to back. Bus load is busy time over elapsed time.
+
+ISO-TP honours STmin and block size on both sides with the N_As, N_Bs and N_Cr timeouts and a limit on WAIT frames. UDS answers after `answer_delay_ms`, sends NRC 78 every `pending_interval_ms`, and the session falls back to default `s3_ms` after the last request with no tester present. Broadcasts are scheduled against the bus clock with jitter, slip when the bus is busy, and are replaced (an overrun) when the next period comes while the frame is still waiting. A corrupted frame ends in an error frame and is sent again; the transmit and receive error counters move the node to error passive (with the 8 bit suspend) and bus off above 255, and bus off recovers after 128 times 11 recessive bits. Drops, delays, corruption and ISO-TP sequence faults come from the seed, so a run repeats. Every frame is logged in candump format, `(seconds.micros) bus ID#DATA`.
+
+The tests in `crates/can-net-sim/tests` check these numbers exactly on the virtual clock. `elm-sim`, the app, `diagbench --sim-net` and `sim run --realtime` pace the same clock to the wall clock; `scripts/vcan-test.sh` checks that on `vcan0` within 5 ms per period.
 
 ## Development
 

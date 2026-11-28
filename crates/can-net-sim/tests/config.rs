@@ -140,6 +140,23 @@ fn duplicate_response_ids_and_maker_style_keys_are_refused() {
 }
 
 #[test]
+fn the_readme_example_parses() {
+    let readme =
+        std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../README.md")).unwrap();
+    let start = readme.find("### Writing a network file").unwrap();
+    let block = &readme[start..];
+    let body = block
+        .split("```toml\n")
+        .nth(1)
+        .unwrap()
+        .split("```")
+        .next()
+        .unwrap();
+    let net = parse(body).unwrap_or_else(|e| panic!("{e:?}"));
+    assert_eq!(net.modules[0].broadcasts.len(), 1);
+}
+
+#[test]
 fn an_empty_file_has_no_modules() {
     let e = errors("");
     assert_eq!(e, vec!["the network has no [[module]]".to_string()]);
