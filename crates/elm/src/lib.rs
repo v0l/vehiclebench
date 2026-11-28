@@ -1,6 +1,7 @@
 mod frames;
 mod identify;
 mod isotp_carrier;
+mod kwp_carrier;
 mod reply;
 mod services;
 mod session;
@@ -11,6 +12,7 @@ pub use identify::{
     check_version, parse_elm_version, version_number,
 };
 pub use isotp_carrier::{ElmTransport, SetupError};
+pub use kwp_carrier::{ElmKwp, KwpInit, KwpSetupError, parse_keywords};
 pub use reply::{Fault, Notice, Reply, parse_reply};
 pub use services::{DtcReport, EcuDtcs, EcuInfo};
 pub use session::{Elm, ElmError, Exchange, Protocol, Timeouts};

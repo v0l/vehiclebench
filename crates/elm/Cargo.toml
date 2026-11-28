@@ -10,8 +10,11 @@ rust-version.workspace = true
 link.workspace = true
 obd.workspace = true
 isotp.workspace = true
+kwp.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
 elm-sim.workspace = true
 isotp.workspace = true
+kline-sim.workspace = true
+link.workspace = true
