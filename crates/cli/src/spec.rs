@@ -148,12 +148,22 @@ fn can(bus: Box<dyn CanBus>) -> Opened {
     }
 }
 
-pub fn open(spec: &LinkSpec, ble_scan: Duration, allow_clear: bool) -> Result<Opened, LinkError> {
+pub struct SimOptions {
+    pub allow_clear: bool,
+    pub volts: Option<f32>,
+}
+
+pub fn open(spec: &LinkSpec, ble_scan: Duration, sim: &SimOptions) -> Result<Opened, LinkError> {
+    let allow_clear = sim.allow_clear;
     match spec {
         LinkSpec::Sim { profile, bus } => {
-            let profile = Profile::by_name(profile).expect("checked in parse");
+            let mut profile = Profile::by_name(profile).expect("checked in parse");
+            if let Some(v) = sim.volts {
+                profile.voltage = format!("{v:.1}V");
+            }
             let mut car = Car {
                 bus: bus_by_name(bus).expect("checked in parse"),
+                allow_clear,
                 ..Car::default()
             };
             if let Some(uds) = car.uds.as_mut() {
@@ -166,9 +176,16 @@ pub fn open(spec: &LinkSpec, ble_scan: Duration, allow_clear: bool) -> Result<Op
             })
         }
         LinkSpec::SimCan => {
-            let mut car = Car::default();
+            let mut car = Car {
+                allow_clear,
+                ..Car::default()
+            };
             if let Some(uds) = car.uds.as_mut() {
                 uds.allow_clear = allow_clear;
+                if let Some(v) = sim.volts {
+                    let mv = (v * 1000.0).round().clamp(0.0, 65535.0) as u16;
+                    uds.dids.insert(0xF442, mv.to_be_bytes().to_vec());
+                }
             }
             let bus = VirtualBus::new();
             let config = IsoTpConfig::obd_11bit(0);

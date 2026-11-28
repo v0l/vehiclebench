@@ -151,7 +151,6 @@ impl Function {
                 "freeze frame data",
                 "readiness monitors are reset to not complete; the car needs a full drive cycle before an emissions test",
                 "oxygen sensor and on board monitor test results",
-                "permanent codes stay until the car clears them itself",
             ],
             Function::UdsRoutine { .. } => vec![
                 "whatever the routine changes in the control unit; no routine is shipped, check its effect in the maker's documents",
@@ -159,6 +158,14 @@ impl Function {
             Function::UdsWriteDid { .. } => {
                 vec!["the value stored under this identifier is overwritten"]
             }
+        }
+    }
+    pub fn keeps(&self) -> Vec<&'static str> {
+        match self {
+            Function::ObdClear | Function::UdsClear { .. } => {
+                vec!["permanent codes stay until the car clears them itself"]
+            }
+            _ => Vec::new(),
         }
     }
 }

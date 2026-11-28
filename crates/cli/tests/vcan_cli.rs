@@ -44,6 +44,14 @@ fn uds_over_vcan_end_to_end() {
     assert!(String::from_utf8_lossy(&o.stdout).contains("supported DTCs (4)"));
     let o = run(&["uds", "clear"]);
     assert!(!o.status.success());
-    assert!(String::from_utf8_lossy(&o.stderr).contains("writes are off"));
+    assert!(String::from_utf8_lossy(&o.stderr).contains("not sent"));
+    let o = run(&["uds", "clear", "--confirm", "7E0"]);
+    assert!(!o.status.success());
+    let out = String::from_utf8_lossy(&o.stdout).into_owned();
+    assert!(out.contains("battery: 12.6 V"), "{out}");
+    assert!(
+        out.contains("not done") && out.contains("NRC 22 conditionsNotCorrect"),
+        "{out}"
+    );
     ecu.stop().unwrap();
 }

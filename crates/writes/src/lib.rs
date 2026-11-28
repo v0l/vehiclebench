@@ -9,7 +9,8 @@ pub use gate::{
     WriteTarget, hex, same_ecu,
 };
 pub use targets::{
-    DID_CONTROL_MODULE_VOLTAGE, ObdTarget, UdsTarget, request_id, request_id_of, response_id,
+    Battery, DID_CONTROL_MODULE_VOLTAGE, ObdTarget, UdsTarget, adapter_battery, ecu_battery,
+    request_id, request_id_of, response_id,
 };
 pub use verified::{
     Car as VerifiedCar, NEVER_VERIFIED, Record, SHIPPED, Verified, VerifiedFile,

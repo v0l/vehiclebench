@@ -128,52 +128,167 @@ fn uds_on_the_in_process_can_bus() {
 }
 
 #[test]
-fn uds_clear_is_refused_without_the_allow_and_nothing_is_sent() {
+fn uds_clear_is_refused_without_the_confirmation_and_nothing_is_sent() {
     let o = diagbench(&["--sim", "--verbose", "uds", "clear"]);
     assert!(!o.status.success());
     let err = stderr(&o);
-    assert!(err.contains("is a write and writes are off"), "{err}");
-    assert!(err.contains("--allow-ecu 7E0"), "{err}");
-    assert!(!err.contains("14FFFFFF"), "{err}");
-    assert!(!err.contains("uds > 14"), "{err}");
-}
-
-#[test]
-fn uds_clear_allowed_for_another_ecu_is_still_refused() {
-    let o = diagbench(&["--sim", "uds", "clear", "--allow-ecu", "7E1"]);
-    assert!(!o.status.success());
-    assert!(stderr(&o).contains("writes are off"), "{}", stderr(&o));
-}
-
-#[test]
-fn uds_clear_allowed_reaches_the_ecu_which_refuses() {
-    let o = diagbench(&["--sim", "--verbose", "uds", "clear", "--allow-ecu", "7E0"]);
-    assert!(!o.status.success());
-    let err = stderr(&o);
     assert!(
-        err.contains("error: 7E8 refused service 14: NRC 22 conditionsNotCorrect"),
+        err.contains("not sent: clear diagnostic information"),
         "{err}"
     );
-    assert!(err.contains("uds > 14 FF FF FF"), "{err}");
+    assert!(err.contains("no confirmation for this write"), "{err}");
+    assert!(err.contains("--confirm 7E0"), "{err}");
+    assert!(!err.contains("14FFFFFF"), "{err}");
+    assert!(!err.contains("uds > 14"), "{err}");
+    assert!(
+        stdout(&o).contains("verified: never verified on a real car"),
+        "{}",
+        stdout(&o)
+    );
 }
 
 #[test]
-fn uds_clear_allowed_on_a_simulator_that_accepts() {
+fn uds_clear_confirmed_for_another_ecu_is_still_refused() {
+    for flag in ["--confirm", "--allow-ecu"] {
+        let o = diagbench(&["--sim", "--verbose", "uds", "clear", flag, "7E1"]);
+        assert!(!o.status.success());
+        let err = stderr(&o);
+        assert!(err.contains("does not name the control unit 7E0"), "{err}");
+        assert!(!err.contains("uds > 14"), "{err}");
+    }
+}
+
+#[test]
+fn uds_clear_confirmed_reaches_the_ecu_which_refuses_and_is_not_done() {
+    let o = diagbench(&["--sim", "--verbose", "uds", "clear", "--confirm", "7E0"]);
+    assert!(!o.status.success());
+    let out = stdout(&o);
+    assert!(
+        out.contains("not done: clear diagnostic information, group FFFFFF (UDS 14) on 7E0: 7E8 refused it with NRC 22 conditionsNotCorrect"),
+        "{out}"
+    );
+    assert!(out.contains("battery: 12.6 V"), "{out}");
+    assert!(out.contains("session: 01 (default)"), "{out}");
+    assert!(!out.contains("done: control unit"), "{out}");
+    assert!(stderr(&o).contains("uds > 14 FF FF FF"), "{}", stderr(&o));
+}
+
+#[test]
+fn uds_clear_confirmed_on_a_simulator_that_accepts() {
     let o = diagbench(&[
         "--link",
         "sim-can",
         "--sim-allow-clear",
         "uds",
         "clear",
-        "--allow-ecu",
+        "--confirm",
+        "7E0",
+    ]);
+    assert!(o.status.success(), "{}\n{}", stdout(&o), stderr(&o));
+    let out = stdout(&o);
+    assert!(
+        out.contains("done: control unit 7E0 confirmed clear diagnostic information, group FFFFFF (UDS 14) (positive reply 54)"),
+        "{out}"
+    );
+    assert!(out.contains("battery: 12.6 V"), "{out}");
+}
+
+#[test]
+fn obd_clear_needs_the_confirmation() {
+    let o = diagbench(&[
+        "--sim",
+        "--sim-allow-clear",
+        "--verbose",
+        "clear",
+        "--ecu",
+        "7E0",
+    ]);
+    assert!(!o.status.success());
+    let err = stderr(&o);
+    assert!(err.contains("--confirm 7E0"), "{err}");
+    assert!(!err.contains("\n> 04\n"), "{err}");
+    let out = stdout(&o);
+    assert!(out.contains("lost: freeze frame data"), "{out}");
+    assert!(out.contains("readiness monitors are reset"), "{out}");
+    assert!(
+        out.contains("verified: never verified on a real car"),
+        "{out}"
+    );
+    let o = diagbench(&[
+        "--sim",
+        "--sim-allow-clear",
+        "--verbose",
+        "clear",
+        "--ecu",
+        "7E0",
+        "--confirm",
+        "7E1",
+    ]);
+    assert!(!o.status.success());
+    assert!(
+        stderr(&o).contains("does not name the control unit 7E0"),
+        "{}",
+        stderr(&o)
+    );
+    assert!(!stderr(&o).contains("\n> 04\n"));
+}
+
+#[test]
+fn obd_clear_confirmed_is_done_on_a_simulator_that_accepts() {
+    let o = diagbench(&[
+        "--sim",
+        "--sim-allow-clear",
+        "--verbose",
+        "clear",
+        "--ecu",
+        "7E0",
+        "--confirm",
         "7E0",
     ]);
     assert!(o.status.success(), "{}\n{}", stdout(&o), stderr(&o));
     assert!(
-        stdout(&o).contains("ECU 7E0 confirmed the clear of group FFFFFF"),
+        stdout(&o).contains(
+            "done: control unit 7E0 confirmed clear trouble codes (OBD mode 04) (positive reply 44)"
+        ),
         "{}",
         stdout(&o)
     );
+    assert!(
+        stderr(&o).contains("> ATSH7E0\n< \"OK\"\n> 04\n"),
+        "{}",
+        stderr(&o)
+    );
+}
+
+#[test]
+fn obd_clear_refused_by_the_simulator_is_not_done() {
+    let o = diagbench(&["--sim", "clear", "--ecu", "7E0", "--confirm", "7E0"]);
+    assert!(!o.status.success());
+    let out = stdout(&o);
+    assert!(
+        out.contains("not done: clear trouble codes (OBD mode 04) on 7E0: 7E8 refused it with NRC 22 conditionsNotCorrect"),
+        "{out}"
+    );
+}
+
+#[test]
+fn obd_clear_on_a_low_battery_is_not_sent() {
+    let o = diagbench(&[
+        "--sim",
+        "--sim-allow-clear",
+        "--sim-volts",
+        "11.0",
+        "--verbose",
+        "clear",
+        "--ecu",
+        "7E0",
+        "--confirm",
+        "7E0",
+    ]);
+    assert!(!o.status.success());
+    let err = stderr(&o);
+    assert!(err.contains("11.0 V, below 11.5 V"), "{err}");
+    assert!(!err.contains("\n> 04\n"), "{err}");
 }
 
 #[test]

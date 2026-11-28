@@ -153,14 +153,14 @@ impl<L: Link> WriteTarget for ObdTarget<'_, L> {
     }
 }
 
-type Battery<T> = fn(&mut UdsClient<T>) -> Result<f32, String>;
+pub type Battery<T> = fn(&mut UdsClient<T>) -> Result<f32, String>;
 
 pub struct UdsTarget<'a, T: Transport> {
     client: &'a mut UdsClient<T>,
     battery: Battery<T>,
 }
 
-fn from_ecu<T: Transport>(client: &mut UdsClient<T>) -> Result<f32, String> {
+pub fn ecu_battery<T: Transport>(client: &mut UdsClient<T>) -> Result<f32, String> {
     let v = client
         .read_did(DID_CONTROL_MODULE_VOLTAGE)
         .map_err(|e| format!("no adapter voltage on this link, and F442 from the ECU: {e}"))?;
@@ -170,7 +170,9 @@ fn from_ecu<T: Transport>(client: &mut UdsClient<T>) -> Result<f32, String> {
     }
 }
 
-fn from_adapter<L: Link>(client: &mut UdsClient<elm::ElmTransport<L>>) -> Result<f32, String> {
+pub fn adapter_battery<L: Link>(
+    client: &mut UdsClient<elm::ElmTransport<L>>,
+) -> Result<f32, String> {
     client
         .transport_mut()
         .elm_mut()
@@ -182,16 +184,20 @@ impl<'a, L: Link> UdsTarget<'a, elm::ElmTransport<L>> {
     pub fn through_elm(client: &'a mut UdsClient<elm::ElmTransport<L>>) -> Self {
         UdsTarget {
             client,
-            battery: from_adapter::<L>,
+            battery: adapter_battery::<L>,
         }
     }
 }
 
 impl<'a, T: Transport> UdsTarget<'a, T> {
+    pub fn new(client: &'a mut UdsClient<T>, battery: Battery<T>) -> Self {
+        UdsTarget { client, battery }
+    }
+
     pub fn reading_voltage_from_the_ecu(client: &'a mut UdsClient<T>) -> Self {
         UdsTarget {
             client,
-            battery: from_ecu::<T>,
+            battery: ecu_battery::<T>,
         }
     }
 }

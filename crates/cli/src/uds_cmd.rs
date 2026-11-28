@@ -5,8 +5,8 @@ use elm::{Elm, ElmTransport};
 use isotp::{CanBus, CanChannel, CanId, IsoTpConfig, Transport};
 use link::Link;
 use uds::{
-    DtcList, UdsClient, UdsDtc, UdsError, WriteGuard, did_name, did_range, dtc_format_name,
-    format_value, parse_did, session_name,
+    DtcList, UdsClient, UdsDtc, UdsError, did_name, did_range, dtc_format_name, format_value,
+    parse_did, session_name,
 };
 
 use crate::Out;
@@ -59,17 +59,22 @@ pub enum UdsCommand {
         session: u8,
     },
     #[command(
-        about = "clear trouble codes (service 14). A write: refused unless --allow-ecu names this ECU"
+        about = "clear trouble codes (service 14). A write: refused unless --confirm names this ECU (--tx)"
     )]
     Clear {
-        #[arg(long, value_parser = parse_can_id, help = "the CAN id (--tx) you allow this write to")]
-        allow_ecu: Option<CanId>,
+        #[arg(
+            long,
+            alias = "allow-ecu",
+            value_parser = parse_can_id,
+            help = "type the CAN id (--tx) of the ECU to clear, to confirm the write"
+        )]
+        confirm: Option<CanId>,
         #[arg(long, default_value = "FFFFFF", value_parser = parse_group, help = "DTC group, FFFFFF is all")]
         group: u32,
     },
 }
 
-fn parse_can_id(s: &str) -> Result<CanId, String> {
+pub fn parse_can_id(s: &str) -> Result<CanId, String> {
     CanId::parse(s)
         .ok_or_else(|| format!("{s:?} is not an 11 bit (7E0) or 29 bit (18DA10F1) CAN id"))
 }
@@ -106,7 +111,10 @@ pub fn config_for(args: &UdsArgs, twenty_nine: bool) -> IsoTpConfig {
         IsoTpConfig::obd_11bit(0)
     };
     if let Some(tx) = args.tx {
-        let rx = args.rx.or_else(|| ecu_partner(tx)).unwrap_or(config.rx_id);
+        let rx = args
+            .rx
+            .or_else(|| writes::response_id(tx))
+            .unwrap_or(config.rx_id);
         let functional = config.functional_id;
         config = IsoTpConfig::physical(tx, rx);
         config.functional_id = functional;
@@ -114,21 +122,6 @@ pub fn config_for(args: &UdsArgs, twenty_nine: bool) -> IsoTpConfig {
         config.rx_id = rx;
     }
     config
-}
-
-fn ecu_partner(tx: CanId) -> Option<CanId> {
-    let raw = tx.raw();
-    if !tx.is_extended() {
-        return (0x7E0..=0x7E7)
-            .contains(&raw)
-            .then(|| CanId::standard(raw + 8));
-    }
-    if raw & 0xFFFF_0000 == 0x18DA_0000 {
-        let target = (raw >> 8) & 0xFF;
-        let source = raw & 0xFF;
-        return Some(CanId::extended(0x18DA_0000 | (source << 8) | target));
-    }
-    None
 }
 
 pub enum UdsCarrier {
@@ -185,7 +178,12 @@ pub fn run_uds(
                 }
             };
             let mut client = UdsClient::with_timing(transport, timing);
-            let result = commands(&mut client, &args.command, out);
+            let result = commands(
+                &mut client,
+                &args.command,
+                writes::adapter_battery::<Box<dyn Link>>,
+                out,
+            );
             let log = client.log().iter().map(|x| x.text()).collect();
             let mut elm = client.into_transport().into_elm();
             let elm_transcript = transcript(&elm);
@@ -201,7 +199,7 @@ pub fn run_uds(
             let twenty_nine = args.tx.is_some_and(|t| t.is_extended());
             let config = config_for(args, twenty_nine);
             let mut client = UdsClient::with_timing(CanChannel::new(bus, config), timing);
-            let result = commands(&mut client, &args.command, out);
+            let result = commands(&mut client, &args.command, writes::ecu_battery, out);
             UdsReport {
                 result,
                 log: client.log().iter().map(|x| x.text()).collect(),
@@ -231,6 +229,7 @@ fn print_list(out: &mut Out, title: &str, list: &DtcList) {
 fn commands<T: Transport>(
     client: &mut UdsClient<T>,
     command: &UdsCommand,
+    battery: writes::Battery<T>,
     out: &mut Out,
 ) -> Result<bool, String> {
     let ecu = client.target();
@@ -328,19 +327,11 @@ fn commands<T: Transport>(
             );
             Ok(true)
         }
-        UdsCommand::Clear { allow_ecu, group } => {
-            let guard = match allow_ecu {
-                Some(id) => WriteGuard::off().allow(*id),
-                None => WriteGuard::off(),
-            };
-            client.clear_dtcs(*group, &guard).map_err(|e| match e {
-                UdsError::WriteNotAllowed { .. } => {
-                    format!("{e}. On the command line that is --allow-ecu {ecu}")
-                }
-                other => other.to_string(),
-            })?;
-            say!(out, "ECU {} confirmed the clear of group {group:06X}", ecu);
-            Ok(true)
+        UdsCommand::Clear { confirm, group } => {
+            let function = writes::Function::UdsClear { group: *group };
+            let mut target = writes::UdsTarget::new(client, battery);
+            let report = crate::gated_write(&mut target, *confirm, &function, out)?;
+            Ok(report.done())
         }
     }
 }
