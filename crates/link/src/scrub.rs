@@ -13,11 +13,11 @@ fn normal(command: &str) -> String {
 }
 
 fn kind_of(command: &str) -> Option<Kind> {
-    match normal(command).as_str() {
-        "0902" | "22F190" | "22F18C" => Some(Kind::Hex),
-        "STSN" => Some(Kind::Text),
-        _ => None,
+    let command = normal(command);
+    if command == "0902" || command.ends_with("22F190") || command.ends_with("22F18C") {
+        return Some(Kind::Hex);
     }
+    (command == "STSN").then_some(Kind::Text)
 }
 
 fn is_hex(s: &str) -> bool {
@@ -185,6 +185,58 @@ mod tests {
     fn other_traffic_and_errors_are_untouched() {
         let input = lines(&["> 0902", "< NO DATA", "> 03", "< 7E8024300"]);
         assert_eq!(scrub_lines(&input), input);
+    }
+
+    fn uds_vin_session() -> Vec<String> {
+        lines(&[
+            "> 0322F190",
+            "< 7E8101462F19053494D",
+            "< 7E821504554524F4C30",
+            "< 7E82230303030303031",
+        ])
+    }
+
+    fn uds_serial_session() -> Vec<String> {
+        lines(&[
+            "> 0322F18C",
+            "< 7E8101062F18C53494D",
+            "< 7E821454E4730303030",
+            "< 7E822303031AAAAAAAA",
+        ])
+    }
+
+    #[test]
+    fn a_uds_vin_read_is_scrubbed() {
+        let got = scrub_lines(&uds_vin_session());
+        assert_eq!(got[0], "> 0322F190");
+        assert_eq!(got[1], "< 7E8101462F190585858");
+        assert_eq!(got[2], "< 7E82158585858585858");
+        assert_eq!(got[3], "< 7E82258585858585858");
+    }
+
+    #[test]
+    fn a_uds_serial_read_is_scrubbed() {
+        let got = scrub_lines(&uds_serial_session());
+        assert_eq!(got[1], "< 7E8101062F18C585858");
+        assert_eq!(got[2], "< 7E82158585858585858");
+        assert_eq!(got[3], "< 7E822585858AAAAAAAA");
+    }
+
+    #[test]
+    fn the_bare_uds_request_is_scrubbed_too() {
+        let got = scrub_lines(&lines(&["> 22F190", "< 7E8101462F19053494D"]));
+        assert_eq!(got[1], "< 7E8101462F190585858");
+    }
+
+    #[test]
+    fn with_the_scrub_off_both_uds_reads_survive() {
+        for session in [uds_vin_session(), uds_serial_session()] {
+            let text = log_text(&session, false);
+            for l in &session {
+                assert!(text.contains(l.as_str()), "{l} missing from {text}");
+            }
+            assert!(!text.contains("scrubbed"));
+        }
     }
 
     #[test]
