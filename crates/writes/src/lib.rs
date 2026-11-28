@@ -1,6 +1,7 @@
 mod function;
 mod gate;
 mod targets;
+mod verified;
 
 pub use function::*;
 pub use gate::{
@@ -9,4 +10,8 @@ pub use gate::{
 };
 pub use targets::{
     DID_CONTROL_MODULE_VOLTAGE, ObdTarget, UdsTarget, request_id, request_id_of, response_id,
+};
+pub use verified::{
+    Car as VerifiedCar, NEVER_VERIFIED, Record, SHIPPED, Verified, VerifiedFile,
+    parse as parse_verified,
 };
