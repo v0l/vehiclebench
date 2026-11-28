@@ -15,6 +15,7 @@ thiserror.workspace = true
 
 [dev-dependencies]
 elm-sim.workspace = true
+can-net-sim.workspace = true
 isotp.workspace = true
 kline-sim.workspace = true
 link.workspace = true

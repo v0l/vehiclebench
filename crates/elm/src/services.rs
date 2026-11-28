@@ -29,6 +29,24 @@ pub struct EcuInfo {
     pub values: Vec<String>,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FoundModule {
+    pub ecu: EcuId,
+    pub obd: bool,
+    pub uds: bool,
+}
+
+impl FoundModule {
+    pub fn speaks(&self) -> &'static str {
+        match (self.obd, self.uds) {
+            (true, true) => "OBD-II and UDS",
+            (true, false) => "OBD-II",
+            (false, true) => "UDS",
+            (false, false) => "nothing",
+        }
+    }
+}
+
 type Grouped = Vec<(EcuId, Vec<Vec<u8>>)>;
 
 fn group(messages: Vec<Message>) -> Grouped {
@@ -97,6 +115,36 @@ impl<L: Link> Elm<L> {
         }
         supported.sort_unstable();
         Ok(supported)
+    }
+
+    pub fn find_modules(&mut self) -> Result<Vec<FoundModule>, ElmError> {
+        let mut found: Vec<FoundModule> = Vec::new();
+        for m in self.request_or_empty(&[SERVICE_CURRENT_DATA, 0x00])? {
+            if m.payload.first() == Some(&0x41) && !found.iter().any(|f| f.ecu == m.ecu) {
+                found.push(FoundModule {
+                    ecu: m.ecu,
+                    obd: true,
+                    uds: false,
+                });
+            }
+        }
+        if self.protocol().is_some_and(|p| p.is_can()) {
+            for m in self.request_or_empty(&[0x3E, 0x00])? {
+                if m.payload.first() != Some(&0x7E) {
+                    continue;
+                }
+                match found.iter_mut().find(|f| f.ecu == m.ecu) {
+                    Some(f) => f.uds = true,
+                    None => found.push(FoundModule {
+                        ecu: m.ecu,
+                        obd: false,
+                        uds: true,
+                    }),
+                }
+            }
+        }
+        found.sort_by_key(|f| f.ecu);
+        Ok(found)
     }
 
     pub fn read_pid(&mut self, pid: u8) -> Result<Reading, ElmError> {

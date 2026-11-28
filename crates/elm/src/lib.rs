@@ -14,5 +14,5 @@ pub use identify::{
 pub use isotp_carrier::{ElmTransport, SetupError};
 pub use kwp_carrier::{ElmKwp, KwpInit, KwpSetupError, parse_keywords};
 pub use reply::{Fault, Notice, Reply, parse_reply};
-pub use services::{DtcReport, EcuDtcs, EcuInfo, parse_volts};
+pub use services::{DtcReport, EcuDtcs, EcuInfo, FoundModule, parse_volts};
 pub use session::{Elm, ElmError, Exchange, OBD_WRITE_SERVICES, Protocol, Timeouts};
