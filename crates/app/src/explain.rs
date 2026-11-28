@@ -37,10 +37,12 @@ fn link_problem(source: &LinkError) -> Problem {
     match source {
         LinkError::Open { target, reason } => {
             let hint = link_hint(reason);
-            let summary = if hint.is_empty() {
-                format!("Could not open {target}.")
-            } else {
+            let summary = if !hint.is_empty() {
                 format!("Could not open {target}. {hint}")
+            } else if reason.starts_with(|c: char| c.is_ascii_uppercase()) {
+                format!("Could not open {target}. {reason}.")
+            } else {
+                format!("Could not open {target}.")
             };
             Problem::new(summary, reason.clone())
         }

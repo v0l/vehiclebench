@@ -108,13 +108,68 @@ hex = "3138"
 code = "P0301"
 status = 0x2F
 snapshot = "0101F40C1AF8"
-freeze = [{ pid = 0x0C, value = 1726 }, { pid = 0x05, value = 85 }]
+freeze = [{ pid = 0x0C, value = 1726 }, { pid = 0x05, value = 85 }, { pid = 0x04, value = 62 }, { pid = 0x0D, value = 48 }]
 extended = [{ record = 1, hex = "05" }]
 
 [[module.dtc]]
 code = "P0420"
 status = 0x08
 permanent = true
+freeze = [{ pid = 0x0C, value = 2250 }, { pid = 0x05, value = 91 }, { pid = 0x11, value = 21 }]
+
+[module.readiness]
+ignition = "spark"
+supported = ["misfire", "fuel", "components", "catalyst", "evap", "oxygen sensor", "oxygen heater", "egr vvt"]
+incomplete = ["evap"]
+this_cycle = ["evap", "catalyst", "oxygen sensor"]
+
+[[module.test]]
+mid = 0x01
+tid = 0x01
+uas = 0x0A
+value = 450
+min = 400
+max = 600
+
+[[module.test]]
+mid = 0x01
+tid = 0x05
+uas = 0x10
+value = 72
+min = 0
+max = 100
+
+[[module.test]]
+mid = 0x21
+tid = 0x80
+uas = 0x01
+value = 230
+min = 300
+max = 65535
+
+[[module.test]]
+mid = 0x21
+tid = 0x81
+uas = 0x96
+value = -12.5
+min = -40
+max = 50
+
+[[module.test]]
+mid = 0xA2
+tid = 0x0B
+uas = 0x24
+value = 14
+min = 0
+max = 10
+
+[[module.test]]
+mid = 0xA3
+tid = 0x0B
+uas = 0x24
+value = 0
+min = 0
+max = 10
 
 [[module.broadcast]]
 id = "0C9"

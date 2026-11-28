@@ -18,6 +18,7 @@ macro_rules! say {
 
 mod j2534_cmd;
 mod kwp_cmd;
+mod obd_cmd;
 mod sim_cmd;
 mod spec;
 mod uds_cmd;
@@ -104,6 +105,18 @@ enum Command {
     },
     #[command(about = "read the VIN (mode 09 PID 02)")]
     Vin,
+    #[command(
+        about = "list each stored code with the freeze frame it stored (mode 03 and mode 02)"
+    )]
+    Freeze,
+    #[command(
+        about = "show the MIL, the stored code count and each readiness monitor complete or not (mode 01 PID 01 and 41)"
+    )]
+    Readiness,
+    #[command(
+        about = "show the on-board monitor test results with their limits and pass or fail (mode 06)"
+    )]
+    Tests,
     #[command(
         about = "clear trouble codes and freeze frames of one control unit (OBD mode 04 on CAN). A write: refused unless --confirm repeats the --ecu address"
     )]
@@ -304,6 +317,9 @@ fn obd_commands<O: ObdReads>(
             let vin = elm.read_vin()?;
             say!(out, "VIN: {vin}");
         }
+        Command::Freeze => obd_cmd::freeze(elm, out)?,
+        Command::Readiness => obd_cmd::readiness(elm, out)?,
+        Command::Tests => obd_cmd::tests(elm, out)?,
         Command::Clear { ecu, confirm } => {
             let report = clear(elm, *ecu, *confirm, out)?;
             all_ok = report.done();

@@ -74,6 +74,11 @@ text = "4.2.0"
 [[module.dtc]]
 code = "P0A80"
 status = 0x2C
+freeze = [{ pid = 0x0D, value = 72 }, { pid = 0x5B, value = 41 }]
+
+[module.readiness]
+supported = ["components"]
+incomplete = []
 
 [[module.broadcast]]
 id = "101"

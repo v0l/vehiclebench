@@ -5,16 +5,22 @@ use std::time::Duration;
 
 use can_net_sim::{ModuleInfo, Runner};
 use elm::{
-    AdapterReport, CanObd, CanObdTiming, EcuDtcs, EcuInfo, Elm, ElmError, FoundModule, ObdReads,
-    Protocol, Timeouts,
+    AdapterReport, EcuDtcs, EcuInfo, EcuReadiness, EcuTests, Elm, ElmError, FoundModule,
+    FreezeFrame, ObdReads, Protocol, Timeouts,
 };
+#[cfg(not(target_os = "android"))]
+use elm::{CanObd, CanObdTiming};
 use elm_sim::SimHandle;
 use isotp::CanId;
+#[cfg(not(target_os = "android"))]
 use j2534::IsoTpChannel;
 use link::Link;
 use obd::Reading;
-use writes::{Function, Gate, ObdCanTarget, ObdTarget, Refusal, Report};
+#[cfg(not(target_os = "android"))]
+use writes::ObdCanTarget;
+use writes::{Function, Gate, ObdTarget, Refusal, Report};
 
+use crate::devices::SharedDevices;
 use crate::explain::{Problem, explain, open_problem};
 use crate::target::{Carrier, Target, open};
 
@@ -56,6 +62,8 @@ pub enum Command {
     Disconnect,
     ReadCodes,
     ReadVehicle,
+    ReadReadiness,
+    ReadTests,
     StartLive(Vec<u8>),
     StopLive,
     SetLiveInterval(u64),
@@ -77,6 +85,19 @@ pub struct Codes {
     pub stored: Result<Vec<EcuDtcs>, Problem>,
     pub pending: Result<Vec<EcuDtcs>, Problem>,
     pub permanent: Result<Vec<EcuDtcs>, Problem>,
+    pub freeze: Result<Vec<FreezeFrame>, Problem>,
+}
+
+pub const MAX_FREEZE_FRAMES: u8 = 8;
+
+impl Codes {
+    pub fn frame_for(&self, ecu: &elm::EcuId, code: obd::Dtc) -> Option<&FreezeFrame> {
+        self.freeze
+            .as_ref()
+            .ok()?
+            .iter()
+            .find(|f| f.ecu == *ecu && f.dtc == Some(code))
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -97,6 +118,8 @@ pub enum Event {
     Disconnected,
     Codes(Box<Codes>),
     Vehicle(Box<Vehicle>),
+    Readiness(Result<Vec<EcuReadiness>, Problem>),
+    Tests(Result<Vec<EcuTests>, Problem>),
     Reading(u8, Result<Reading, Problem>),
     LiveStopped,
     Cleared(Box<Report>),
@@ -110,12 +133,12 @@ pub struct Worker {
 }
 
 impl Worker {
-    pub fn spawn(wake: Waker) -> Self {
+    pub fn spawn(wake: Waker, devices: SharedDevices) -> Self {
         let (tx, commands) = mpsc::channel();
         let (events, rx) = mpsc::channel();
         thread::Builder::new()
             .name("diagbench-session".into())
-            .spawn(move || Session::new(commands, events, wake).run())
+            .spawn(move || Session::new(commands, events, wake, devices).run())
             .expect("spawn session thread");
         Worker { tx, rx }
     }
@@ -136,6 +159,7 @@ struct Live {
 
 enum Backend {
     Elm(Elm<Box<dyn Link>>),
+    #[cfg(not(target_os = "android"))]
     J2534(CanObd<IsoTpChannel>),
 }
 
@@ -143,13 +167,18 @@ impl Backend {
     fn reads(&mut self) -> &mut dyn ObdReads {
         match self {
             Backend::Elm(e) => e,
+            #[cfg(not(target_os = "android"))]
             Backend::J2534(o) => o,
         }
     }
 
     fn close(&mut self) {
-        if let Backend::Elm(e) = self {
-            let _ = e.close();
+        match self {
+            Backend::Elm(e) => {
+                let _ = e.close();
+            }
+            #[cfg(not(target_os = "android"))]
+            Backend::J2534(_) => {}
         }
     }
 }
@@ -164,18 +193,37 @@ struct Session {
     live: Option<Live>,
     interval: Duration,
     gate: Gate,
+    devices: SharedDevices,
 }
 
 fn problem_or<T>(r: Result<T, ElmError>) -> Result<T, Problem> {
     r.map_err(|e| explain(&e))
 }
 
+fn read_frames(elm: &mut dyn ObdReads) -> Result<Vec<FreezeFrame>, ElmError> {
+    let mut out = Vec::new();
+    for frame in 0..MAX_FREEZE_FRAMES {
+        let got = elm.read_freeze_frames(frame)?;
+        if got.is_empty() {
+            break;
+        }
+        out.extend(got);
+    }
+    Ok(out)
+}
+
 impl Session {
-    fn new(commands: Receiver<Command>, events: Sender<Event>, wake: Waker) -> Self {
+    fn new(
+        commands: Receiver<Command>,
+        events: Sender<Event>,
+        wake: Waker,
+        devices: SharedDevices,
+    ) -> Self {
         Session {
             commands,
             events,
             wake,
+            devices,
             elm: None,
             sim: None,
             network: None,
@@ -220,6 +268,18 @@ impl Session {
             }
             Command::ReadCodes => self.read_codes(),
             Command::ReadVehicle => self.read_vehicle(),
+            Command::ReadReadiness => {
+                if let Some(elm) = &mut self.elm {
+                    let r = problem_or(elm.reads().read_readiness());
+                    self.emit(Event::Readiness(r));
+                }
+            }
+            Command::ReadTests => {
+                if let Some(elm) = &mut self.elm {
+                    let r = problem_or(elm.reads().read_tests());
+                    self.emit(Event::Tests(r));
+                }
+            }
             Command::StartLive(pids) => {
                 if self.elm.is_some() && !pids.is_empty() {
                     self.live = Some(Live {
@@ -258,6 +318,7 @@ impl Session {
                         Err(e) => refused(Refusal::Unsupported(e)),
                         Ok(mut target) => self.gate.run(&mut target, Some(&allow), &function),
                     },
+                    #[cfg(not(target_os = "android"))]
                     Backend::J2534(obd) => match ObdCanTarget::new(obd, ecu) {
                         Err(e) => refused(Refusal::Unsupported(e)),
                         Ok(mut target) => self.gate.run(&mut target, Some(&allow), &function),
@@ -283,13 +344,18 @@ impl Session {
         self.close();
         self.interval = Duration::from_millis(timing.live_ms.max(20));
         self.emit(Event::Stage(0));
-        let opened = match open(target, Duration::from_secs(timing.ble_scan_s)) {
+        let opened = match open(
+            target,
+            Duration::from_secs(timing.ble_scan_s),
+            self.devices.as_ref(),
+        ) {
             Ok(o) => o,
             Err(e) => {
                 self.emit(Event::ConnectFailed(open_problem(&e)));
                 return;
             }
         };
+        #[cfg(not(target_os = "android"))]
         let link = match opened.carrier {
             Carrier::Elm(link) => link,
             Carrier::J2534(device) => {
@@ -297,6 +363,8 @@ impl Session {
                 return;
             }
         };
+        #[cfg(target_os = "android")]
+        let Carrier::Elm(link) = opened.carrier;
         let mut elm = Elm::with_timeouts(link, timing.timeouts());
         self.emit(Event::Stage(1));
         if let Err(e) = elm.initialize() {
@@ -333,6 +401,7 @@ impl Session {
         }
     }
 
+    #[cfg(not(target_os = "android"))]
     fn connect_j2534(&mut self, device: j2534::Device, timing: Timing) {
         self.emit(Event::Stage(1));
         let adapter = j2534::adapter_report(&device);
@@ -374,13 +443,15 @@ impl Session {
                 stored: Ok(r.stored),
                 pending: Ok(r.pending),
                 permanent: problem_or(elm.read_permanent_dtcs()),
+                freeze: problem_or(read_frames(elm)),
             },
             Err(e) => {
                 let p = explain(&e);
                 Codes {
                     stored: Err(p.clone()),
                     pending: Err(p.clone()),
-                    permanent: Err(p),
+                    permanent: Err(p.clone()),
+                    freeze: Err(p),
                 }
             }
         };

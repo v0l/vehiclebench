@@ -10,7 +10,7 @@ Licence: GPL-3.0-or-later.
 
 | Crate | What it does |
 |---|---|
-| `crates/link` | The `Link` trait (send bytes, read until a prompt or a timeout, set the timeout, close) and its transports: serial tty (USB and Bluetooth classic through `/dev/rfcommN`), Wi-Fi TCP, Bluetooth LE (feature `ble`), an in-memory pipe for tests, and a recording wrapper that writes a session log |
+| `crates/link` | The `Link` trait (send bytes, read until a prompt or a timeout, set the timeout, close) and its transports: serial tty (USB and Bluetooth classic through `/dev/rfcommN`), Wi-Fi TCP, Bluetooth LE (feature `ble`), an in-memory pipe for tests, a recording wrapper that writes a session log, and for Android the RFCOMM and GATT packet carriers and the CDC ACM, FTDI, CH340 and CP210x USB serial drivers, reached through JNI |
 | `crates/elm` | ELM327 and STN command layer: init sequence, reply parsing, ISO-TP reassembly of multi-frame lines, adapter identification, clone checks, protocol detection, OBD-II reads, `ElmTransport`, ISO-TP carried through the adapter (`ATSH`, `ATCP`, `ATCRA`, `ATCAF0`, `ATFCSH`, `ATFCSD`, `ATFCSM1`, `ATR0`), and `ElmKwp`, KWP2000 through the adapter on protocols 4 and 5 (`ATSP4`/`ATSP5`, `ATIIA`, `ATSI`/`ATFI`, `ATKW`, `ATSH 81 10 F1`, `ATPC`) |
 | `crates/isotp` | ISO 15765-2: single, first, consecutive and flow control frames, block size, STmin, padding, 11 and 29 bit ids, physical and functional addressing, N_Bs and N_Cr timeouts. Runs on any `CanBus`: an in-process bus for tests, or Linux SocketCAN (feature `socketcan`) |
 | `crates/uds` | ISO 14229 client: 0x10 session control, 0x3E tester present, 0x22 read data by identifier with the standard F1xx names, 0x19 read DTC information (0x01, 0x02, 0x04, 0x06, 0x0A), 0x14 clear framing (sent only through `crates/writes`), 0x27 seed and key with a pluggable key algorithm (none shipped), named negative response codes, 0x78 response pending |
@@ -31,6 +31,9 @@ Licence: GPL-3.0-or-later.
 - `diagbench read-dtc`: stored (mode 03) and pending (mode 07) codes per ECU, on CAN and on K-line style replies.
 - `diagbench live 0C 0D 05`: service 01 values with their formulas. `--count 0` keeps reading.
 - `diagbench vin`: mode 09 PID 02, single and multi-frame.
+- `diagbench freeze`: each stored code with the freeze frame it stored (mode 02 PID 02 names the code, the frame's own PID bitmaps say what was kept), frame by frame from 0. A frame whose code is no longer stored is listed after them.
+- `diagbench readiness`: per control unit, the MIL, the stored code count, spark or compression ignition, and each monitor complete, not complete or not on this car, since the codes were cleared (mode 01 PID 01) and this drive cycle (PID 41, when supported).
+- `diagbench tests`: mode 06 results. On CAN each result is a monitor id (MID), test id, unit and scaling id, value, min and max, scaled from the unit and scaling table and marked pass or FAIL. Test ids from 80 up are maker defined and shown by number. On older protocols the answer is a test id, a component id and one limit whose kind is in the top bit of the component id; the values stay raw with a note, as their scaling is set by the maker.
 - Clone detection, from `docs/sources/elm327_adapters.md`: a version string Elm Electronics never shipped (v1.5, v2.2 and so on), `AT@1` refused, `ATCTM1` refused by a chip that claims v2.1, a multi-frame answer that comes back short. STN chips are found by `STI`. A suspect adapter is reported, not refused: the command timeout is doubled and the failing checks are printed.
 - An unknown device gives an error that lists each command sent and what came back.
 - `diagbench clear --ecu 7E0 --confirm 7E0`: OBD mode 04 to one control unit on CAN (the header is set to that ECU, not the broadcast address). It lists what is lost, says whether the function has a verified-on record, reads the battery with `ATRV` and refuses below 11.5 V or above 15.5 V, and reports "done" only on the positive reply 0x44. A negative or missing reply is "not done" with the NRC name. Without `--confirm`, or with another address, nothing is sent. K-line and J1850 clears are refused, as there a clear reaches every control unit.
@@ -136,8 +139,10 @@ cargo run --release -p diagbench-app
 cargo run --release -p diagbench-app --features ble
 ```
 
-- Connect: the built in simulator (pick its profile and bus, or a CAN network: a shipped one or a file), a USB or Bluetooth classic serial port (listed, or typed as a path, with the baud rate), a Wi-Fi address, a J2534 pass-thru device (listed from the installed device files, or typed as a library path; `sim` is the J2534 simulator library), or Bluetooth LE in a `ble` build. It shows the chip, what it says about itself, the battery voltage, the protocol and each clone check, and a clone warning in plain words.
-- Codes: stored (mode 03), pending (mode 07) and permanent (mode 0A). Each code shows what its own structure says: system, standard or maker range, and for generic powertrain codes the group (fuel and air metering, ignition or misfire and so on). No text per code is shipped: `docs/sources/dtc_crosscheck.md` found no source we may copy. Clear codes is live once settings has Allow writes to the car on (off at every start). It opens a dialog that names the control unit, lists what is lost (codes, freeze frames, readiness monitors reset), says it was never verified on a real car, and sends only after the control unit's address is typed. The result card shows the ECU's own reply, and codes are read again after a confirmed clear.
+- Connect: the built in simulator (pick its profile and bus, or a CAN network: a shipped one or a file), a USB or Bluetooth classic serial port (listed, or typed as a path, with the baud rate), a Wi-Fi address, a J2534 pass-thru device on the desktop build (listed from the installed device files, or typed as a library path; `sim` is the J2534 simulator library), or Bluetooth LE in a `ble` build. It shows the chip, what it says about itself, the battery voltage, the protocol and each clone check, and a clone warning in plain words.
+- Codes: stored (mode 03), pending (mode 07) and permanent (mode 0A), with the freeze frame (mode 02) under each stored code that has one. Each code shows what its own structure says: system, standard or maker range, and for generic powertrain codes the group (fuel and air metering, ignition or misfire and so on). No text per code is shipped: `docs/sources/dtc_crosscheck.md` found no source we may copy. Clear codes is live once settings has Allow writes to the car on (off at every start). It opens a dialog that names the control unit, lists what is lost (codes, freeze frames, readiness monitors reset), says it was never verified on a real car, and sends only after the control unit's address is typed. The result card shows the ECU's own reply, and codes are read again after a confirmed clear.
+- Readiness: per control unit the MIL, stored code count and how many monitors are ready, then each monitor complete or not since the clear and for this drive cycle.
+- Tests: the mode 06 results per control unit with value, min, max and pass or FAIL.
 - Live data: toggle any supported PID with a formula, values with units and a rolling chart.
 - Vehicle: VIN with the maker and country where the shipped vPIC sample has its prefix, calibration ids (mode 09 PID 04), CVNs (PID 06) and every control unit that answered a scan, with the ones a network file names but that stayed silent.
 - Settings: answer and search timeouts, the live data pause, the LE scan time, raw adapter detail under each error, and the Allow writes to the car switch. Everything but the switch is kept between runs.
@@ -146,7 +151,27 @@ The link runs on its own thread. The window never waits on the adapter, and ever
 
 `DIAGBENCH_SIM=clone`, `DIAGBENCH_WIFI=127.0.0.1:35000`, `DIAGBENCH_J2534=sim`, `DIAGBENCH_CONNECT=1`, `DIAGBENCH_LIVE=1` and `DIAGBENCH_TAB=codes` start it already set up. `scripts/headless-shots.sh` runs the release build against `elm-sim` over TCP in a private headless sway and saves screenshots under `target/sway-shots` (`PROFILE`, `TAB`, `SIZE` and `NETWORK` pick what).
 
-Android: `packaging/android/build.sh` builds a debug signed APK (`ABI=x86_64` for the emulator; `RELEASE=1` needs `KEYSTORE`, `KEYSTORE_PASS`, `KEY_ALIAS`). It runs and reads the simulator on the emulator. Serial ports, Bluetooth and settings storage are not wired on Android yet, so only the simulator and Wi-Fi work there, and there is no release job in CI.
+Android: `packaging/android/build.sh` builds the APK: the Rust library through cargo-ndk, the Kotlin helper in `packaging/android/src` through kotlinc and d8, then aapt2, zipalign and apksigner. `ABI=x86_64` builds for the emulator. `RELEASE=1` makes a release build and needs `KEYSTORE`, `KEYSTORE_PASS`, `KEY_ALIAS` (and `KEY_PASS` if it differs), or `ALLOW_UNSIGNED=1` for an unsigned APK. On Android the Connect page offers:
+
+- Bluetooth classic: the adapters paired with the phone, opened as an RFCOMM socket on the serial port profile (UUID 00001101-0000-1000-8000-00805F9B34FB). On Android 12 and newer the app asks for Nearby devices (`BLUETOOTH_CONNECT` and `BLUETOOTH_SCAN`) when this link is picked, and shows an allow Bluetooth key until it is granted. A phone with no Bluetooth says so and keeps Connect off.
+- USB: devices on the USB host port, with the chip named. CDC ACM, FTDI (0403:6001, 6006, 6014, 6015), CH340 (1a86:5523, 7522, 7523) and CP210x (10c4:ea60, ea61, ea70, ea71, ea80) are driven from Rust in `crates/link/src/usb_serial.rs`; Kotlin only moves the control and bulk transfers. A device without permission shows an allow USB key that opens the system prompt.
+- Bluetooth LE: a scan lists what answers, and the same service layouts as the desktop `ble` build are tried (`crates/link/src/ble_layout.rs`), through the platform GATT API.
+- Wi-Fi and the simulator, as on the desktop.
+
+Settings are kept in `settings.toml` in the app's files dir (`/data/user/0/io.v0l.diagbench/files`). A debug build started with `--es fake HOST:PORT` adds a fake Bluetooth classic adapter, a fake LE adapter and one fake USB adapter per chip, each a TCP connection to `elm-sim`, so the whole JNI path runs on the emulator, which has no adapters:
+
+```
+cargo run -p elm-sim --release -- --listen 127.0.0.1:35111
+ABI=x86_64 packaging/android/build.sh
+adb -s emulator-5554 install -r target/android/diagbench.apk
+adb -s emulator-5554 shell am start -n io.v0l.diagbench/.MainActivity --es fake 10.0.2.2:35111 --es link usb --es usb fake-usb-CH340 --es connect 1
+```
+
+Other launch extras: `link` (sim, wifi, bluetooth, ble, usb), `bluetooth`, `ble`, `usb`, `sim`, `wifi` (HOST:PORT), `tab` and `connect=1`. A release build ignores `fake`.
+
+A `v*` tag runs `.github/workflows/release.yml`, which builds the arm64 release APK and attaches it to a GitHub release. It signs with the repository secrets `SIGNING_KEYSTORE_BASE64`, `SIGNING_STORE_PASSWORD`, `SIGNING_KEY_PASSWORD` and `SIGNING_KEY_ALIAS`. Without them the job warns and ships an APK named `-unsigned`.
+
+Bluetooth classic, LE and USB on Android have run only against the fakes above and the carrier tests in `crates/link/tests/carriers.rs`, not against a real adapter on a phone.
 
 On CAN the same car has a UDS ECU at 7E0 and 7E8 (18DA10F1 and 18DAF110 on `can29`): default and extended sessions (programming is refused with NRC 22), a 5 s S3 timeout back to the default session, tester present, F190, F187, F18C (answered after one NRC 78), F195, F18B and F186, four DTCs with status bytes, a snapshot and extended data for P0300 (extended data after two NRC 78), seed and key on level 01 in the extended session with a test only key (each seed byte inverted), and clear refused with NRC 22 unless `elm-sim --allow-clear` (or `diagbench --sim-allow-clear`, or the app's simulator switch "the car accepts a clear"). F442 answers 12.6 V; `diagbench --sim-volts 11.0` changes it and the adapter's `ATRV`. `--link sim-can` puts that ECU on an in-process CAN bus with no ELM327 between.
 
@@ -274,6 +299,20 @@ snapshot = "0101F40C1AF8"
 freeze = [{ pid = 0x0C, value = 1726 }]
 extended = [{ record = 1, hex = "05" }]
 
+[module.readiness]
+ignition = "spark"
+supported = ["misfire", "fuel", "components", "catalyst", "evap", "oxygen sensor"]
+incomplete = ["evap"]
+this_cycle = ["evap", "catalyst"]
+
+[[module.test]]
+mid = 0x21
+tid = 0x81
+uas = 0x96
+value = -12.5
+min = -40
+max = 50
+
 [[module.broadcast]]
 id = "0C9"
 period_ms = 10
@@ -293,6 +332,9 @@ scale = 0.25
 - ISO-TP per module: `block_size`, `st_min`, `n_as_ms`, `n_bs_ms`, `n_cr_ms`, `max_wait`, `fc_waits` (WAIT frames it sends), `drop_flow_control`, `pad` and `padding`.
 - A gateway module has `[module.gateway]` with `buses` (two names), `forward` (ids copied both ways), `delay_ms` and `diagnostics` (route the request and answer ids of the far side). `[network] tester_bus` names where the tester and the ELM327 sit.
 - `online = false` starts a module silent.
+- A DTC's `freeze` list is its OBD freeze frame: each stored code with one gets the next frame number (0, 1, ...), and mode 02 answers per frame. Each PID needs an SAE J1979 formula or a `[[module.pid]]` entry.
+- `[module.readiness]`: `ignition` (spark or compression), `supported`, `incomplete` and, for PID 41, `this_cycle` (the monitors not complete this drive cycle). Monitors: misfire, fuel, components, then catalyst, heated catalyst, evap, secondary air, ac refrigerant, oxygen sensor, oxygen heater for spark, or nmhc catalyst, nox scr, boost pressure, exhaust sensor, pm filter for compression, and egr vvt for both. Without it an engine reports the usual spark set, all complete, and other modules only components. A clear marks every non continuous monitor not complete and drops the test results.
+- `[[module.test]]`: a mode 06 result with `mid`, `tid`, `uas` (a unit and scaling id from the table in `crates/obd/src/tests06.rs`), and `value`, `min`, `max` in that unit. `sim check` refuses an unknown id or a value the id cannot carry.
 
 ### Timing model
 

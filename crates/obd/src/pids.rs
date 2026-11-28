@@ -149,6 +149,12 @@ pub fn pid_info(pid: u8) -> Option<&'static PidInfo> {
     PIDS.iter().find(|p| p.pid == pid)
 }
 
+impl PidInfo {
+    pub fn value(&self, data: &[u8]) -> f64 {
+        (self.decode)(data)
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Reading {
     pub pid: u8,
@@ -226,7 +232,7 @@ pub fn decode_pid(pid: u8, payload: &[u8]) -> Result<Reading, DecodeError> {
     Ok(Reading {
         pid,
         name: info.name,
-        value: (info.decode)(&data[..info.bytes]),
+        value: info.value(&data[..info.bytes]),
         unit: info.unit,
     })
 }

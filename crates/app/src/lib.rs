@@ -1,4 +1,6 @@
+pub mod devices;
 pub mod explain;
+pub mod store;
 pub mod target;
 pub mod ui;
 pub mod wmi;

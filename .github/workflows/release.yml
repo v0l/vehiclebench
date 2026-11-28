@@ -1,0 +1,102 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag to build as a dry run (nothing is published)"
+        required: false
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: android
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: SDK, build tools and NDK
+        run: |
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$sdkmanager" --licenses >/dev/null || true
+          "$sdkmanager" "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+      - run: cargo install cargo-ndk --locked
+      - name: Signing keystore
+        id: keystore
+        env:
+          SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+        run: |
+          if [ -z "$SIGNING_KEYSTORE_BASE64" ] || [ -z "$SIGNING_STORE_PASSWORD" ]; then
+            echo "::warning title=APK not signed::SIGNING_KEYSTORE_BASE64 or SIGNING_STORE_PASSWORD is not set in this repository. The APK is built unsigned and will not install until it is signed."
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "$SIGNING_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+            [ -s "$RUNNER_TEMP/release.keystore" ] || { echo "the decoded keystore is empty" >&2; exit 1; }
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Build the arm64 APK
+        env:
+          RELEASE: "1"
+          ABI: arm64-v8a
+          SIGNED: ${{ steps.keystore.outputs.signed }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+        run: |
+          if [ "$SIGNED" = true ]; then
+            export KEYSTORE="$RUNNER_TEMP/release.keystore" KEYSTORE_PASS="$SIGNING_STORE_PASSWORD"
+            export KEY_PASS="${SIGNING_KEY_PASSWORD:-$SIGNING_STORE_PASSWORD}" KEY_ALIAS="$SIGNING_KEY_ALIAS"
+          else
+            export ALLOW_UNSIGNED=1
+          fi
+          packaging/android/build.sh
+      - name: Name the artifact
+        env:
+          SIGNED: ${{ steps.keystore.outputs.signed }}
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          mkdir -p dist
+          if [ "$SIGNED" = true ]; then
+            "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs target/android/diagbench.apk
+            cp target/android/diagbench.apk "dist/diagbench-$TAG-android-arm64.apk"
+          else
+            cp target/android/diagbench-unsigned.apk "dist/diagbench-$TAG-android-arm64-unsigned.apk"
+          fi
+          rm -f "$RUNNER_TEMP/release.keystore"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: dist/*.apk
+          if-no-files-found: error
+
+  release:
+    needs: [android]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: android
+          path: dist
+      - run: cd dist && sha256sum -- *.apk > SHA256SUMS
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          generate_release_notes: true
