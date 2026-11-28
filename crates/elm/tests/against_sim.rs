@@ -61,6 +61,36 @@ fn genuine_adapter_has_no_clone_signs() {
 }
 
 #[test]
+fn battery_voltage_is_read_from_atrv_as_a_number() {
+    let (mut elm, _sim) = session(Profile::genuine(), Car::default());
+    elm.initialize().unwrap();
+    assert_eq!(elm.battery_volts().unwrap(), 12.6);
+    let low = Profile {
+        voltage: "11.4V".into(),
+        ..Profile::genuine()
+    };
+    let (mut elm, _sim) = session(low, Car::default());
+    elm.initialize().unwrap();
+    assert_eq!(elm.battery_volts().unwrap(), 11.4);
+    assert_eq!(elm::parse_volts("12.0V"), Some(12.0));
+    assert_eq!(elm::parse_volts(" 13.9 v"), Some(13.9));
+    assert_eq!(elm::parse_volts("?"), None);
+    assert_eq!(elm::parse_volts("V"), None);
+}
+
+#[test]
+fn battery_voltage_from_an_adapter_without_atrv_is_an_error() {
+    let unknown = Profile {
+        voltage: "?".into(),
+        ..Profile::genuine()
+    };
+    let (mut elm, _sim) = session(unknown, Car::default());
+    elm.initialize().unwrap();
+    let err = elm.battery_volts().unwrap_err();
+    assert!(err.to_string().contains("ATRV"), "{err}");
+}
+
+#[test]
 fn permanent_codes_calibration_ids_and_cvns_on_can_and_kline() {
     for bus in [Bus::Can11, Bus::Iso9141] {
         let car = Car {
