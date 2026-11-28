@@ -97,7 +97,7 @@ pub struct Ecu {
     pub clears: u32,
     pub requests: Vec<Vec<u8>>,
     pub written: Vec<(u16, Vec<u8>)>,
-    pub monitors: Option<obd::MonitorSetup>,
+    pub monitors: obd::MonitorSetup,
     pub tests: Vec<obd::TestSpec>,
 }
 
@@ -193,7 +193,16 @@ impl Ecu {
             clears: 0,
             requests: Vec::new(),
             written: Vec::new(),
-            monitors: cfg.readiness.as_ref().map(|r| r.setup()),
+            monitors: match &cfg.readiness {
+                Some(r) => r.setup(),
+                None if cfg.kind == crate::config::ModuleKind::Engine => {
+                    obd::MonitorSetup::default()
+                }
+                None => obd::MonitorSetup {
+                    supported: vec![obd::MonitorId::Components],
+                    ..obd::MonitorSetup::default()
+                },
+            },
             tests: cfg.tests.iter().map(|t| t.spec()).collect(),
         }
     }
@@ -278,11 +287,7 @@ impl Ecu {
     fn supported_pids(&self) -> Vec<u8> {
         let mut pids: Vec<u8> = self.cfg.pids.iter().map(|p| p.pid).collect();
         pids.push(0x01);
-        if self
-            .monitors
-            .as_ref()
-            .is_some_and(|m| m.this_cycle.is_some())
-        {
+        if self.monitors.this_cycle.is_some() {
             pids.push(0x41);
         }
         let highest = pids.iter().copied().max().unwrap_or(0);
@@ -306,17 +311,10 @@ impl Ecu {
         }
         if pid == 0x01 {
             let count = self.dtcs.iter().filter(|d| d.confirmed()).count();
-            return Some(match &self.monitors {
-                Some(m) => m.pid01(count > 0, count).to_vec(),
-                None => {
-                    let count = count.min(0x7F) as u8;
-                    let mil = if count > 0 { 0x80 } else { 0 };
-                    vec![mil | count, 0x07, 0xE5, 0x00]
-                }
-            });
+            return Some(self.monitors.pid01(count > 0, count).to_vec());
         }
         if pid == 0x41 {
-            return self.monitors.as_ref()?.pid41().map(|b| b.to_vec());
+            return self.monitors.pid41().map(|b| b.to_vec());
         }
         let p = self.cfg.pids.iter().find(|p| p.pid == pid)?.clone();
         self.pid_value(&p, now)
@@ -505,9 +503,7 @@ impl Ecu {
             d.snapshot.clear();
         }
         self.tests.clear();
-        if let Some(m) = &mut self.monitors {
-            m.after_clear();
-        }
+        self.monitors.after_clear();
         self.clears += 1;
     }
 

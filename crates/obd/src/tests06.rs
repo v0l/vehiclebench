@@ -171,6 +171,7 @@ impl TestResult {
     pub fn test(&self) -> String {
         match tid_name(self.tid) {
             Some(n) => n.to_string(),
+            None if self.tid >= 0x80 => format!("maker defined test {:02X}", self.tid),
             None => format!("test {:02X}", self.tid),
         }
     }
