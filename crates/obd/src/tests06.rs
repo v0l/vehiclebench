@@ -229,16 +229,26 @@ pub fn decode_tests(payload: &[u8]) -> Result<Vec<TestResult>, DecodeError> {
         .collect())
 }
 
-pub fn encode_tests(mid: u8, tests: &[(u8, u8, f64, f64, f64)]) -> Option<Vec<u8>> {
+pub fn encode_tests(mid: u8, tests: &[TestSpec]) -> Option<Vec<u8>> {
     let mut out = vec![0x46];
-    for &(tid, id, value, min, max) in tests {
-        let x = uas(id)?;
-        out.extend([mid, tid, id]);
-        for v in [value, min, max] {
+    for t in tests.iter().filter(|t| t.mid == mid) {
+        let x = uas(t.uas)?;
+        out.extend([mid, t.tid, t.uas]);
+        for v in [t.value, t.min, t.max] {
             out.extend(x.raw(v).to_be_bytes());
         }
     }
-    Some(out)
+    (out.len() > 1).then_some(out)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct TestSpec {
+    pub mid: u8,
+    pub tid: u8,
+    pub uas: u8,
+    pub value: f64,
+    pub min: f64,
+    pub max: f64,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -13,15 +13,15 @@ pub use freeze::{
 };
 pub use meaning::{Meaning, Range, dtc_meaning};
 pub use monitors::{
-    ALL_MONITORS, Ignition, Monitor, MonitorId, PID_DRIVE_CYCLE, PID_MONITOR_STATUS, Readiness,
-    decode_drive_cycle, decode_readiness, encode_monitors,
+    ALL_MONITORS, Ignition, Monitor, MonitorId, MonitorSetup, PID_DRIVE_CYCLE, PID_MONITOR_STATUS,
+    Readiness, decode_drive_cycle, decode_readiness, encode_monitors,
 };
 pub use pids::{
     DecodeError, PIDS, PidInfo, Reading, bitmap_from_supported, check_negative, decode_pid,
     nrc_name, pid_data, pid_info, supported_from_bitmap,
 };
 pub use tests06::{
-    LEGACY_TEST_NOTE, LegacyTest, LimitKind, SERVICE_MONITOR_TESTS, TestResult, Uas,
+    LEGACY_TEST_NOTE, LegacyTest, LimitKind, SERVICE_MONITOR_TESTS, TestResult, TestSpec, Uas,
     decode_legacy_tests, decode_tests, encode_legacy_test, encode_tests, mid_name, tid_name, uas,
 };
 pub use vehicle::{

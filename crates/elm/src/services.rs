@@ -1,8 +1,11 @@
 use link::Link;
 use obd::{
-    Dtc, PID_CALIBRATION_ID, PID_CVN, Reading, SERVICE_CURRENT_DATA, SERVICE_PENDING_DTCS,
-    SERVICE_PERMANENT_DTCS, SERVICE_STORED_DTCS, SERVICE_VEHICLE_INFO, SUPPORT_PIDS,
-    decode_calibration_ids, decode_cvns, decode_dtcs, decode_pid, decode_vin, pid_data,
+    Dtc, LegacyTest, Monitor, PID_CALIBRATION_ID, PID_CVN, PID_DRIVE_CYCLE, PID_FREEZE_DTC,
+    PID_MONITOR_STATUS, Readiness, Reading, SERVICE_CURRENT_DATA, SERVICE_FREEZE_FRAME,
+    SERVICE_MONITOR_TESTS, SERVICE_PENDING_DTCS, SERVICE_PERMANENT_DTCS, SERVICE_STORED_DTCS,
+    SERVICE_VEHICLE_INFO, SUPPORT_PIDS, TestResult, decode_calibration_ids, decode_cvns,
+    decode_drive_cycle, decode_dtcs, decode_freeze_dtc, decode_freeze_pid, decode_legacy_tests,
+    decode_pid, decode_readiness, decode_tests, decode_vin, freeze_supported, pid_data, pid_info,
     supported_from_bitmap,
 };
 
@@ -34,6 +37,29 @@ pub struct FoundModule {
     pub ecu: EcuId,
     pub obd: bool,
     pub uds: bool,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct FreezeFrame {
+    pub ecu: EcuId,
+    pub frame: u8,
+    pub dtc: Option<Dtc>,
+    pub readings: Vec<Reading>,
+    pub unread: Vec<u8>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EcuReadiness {
+    pub ecu: EcuId,
+    pub status: Readiness,
+    pub this_cycle: Option<Vec<Monitor>>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct EcuTests {
+    pub ecu: EcuId,
+    pub results: Vec<TestResult>,
+    pub legacy: Vec<LegacyTest>,
 }
 
 impl FoundModule {
@@ -182,6 +208,188 @@ impl<L: Link> Elm<L> {
 
     pub fn read_permanent_dtcs(&mut self) -> Result<Vec<EcuDtcs>, ElmError> {
         self.dtcs(SERVICE_PERMANENT_DTCS)
+    }
+
+    fn per_ecu<T>(
+        &mut self,
+        req: &[u8],
+        decode: impl Fn(&[u8]) -> Result<T, obd::DecodeError>,
+    ) -> Result<Vec<(EcuId, T)>, ElmError> {
+        let command = hex_command(req);
+        let mut out = Vec::new();
+        for m in self.request_or_empty(req)? {
+            if out.iter().any(|(e, _)| *e == m.ecu) {
+                continue;
+            }
+            let v = decode(&m.payload).map_err(|e| decode_err(&command, e))?;
+            out.push((m.ecu, v));
+        }
+        Ok(out)
+    }
+
+    fn bitmaps(
+        &mut self,
+        request: impl Fn(u8) -> Vec<u8>,
+        decode: impl Fn(u8, &[u8]) -> Result<Vec<u8>, obd::DecodeError>,
+        limit: u8,
+    ) -> Result<Vec<(EcuId, Vec<u8>)>, ElmError> {
+        let mut out: Vec<(EcuId, Vec<u8>)> = Vec::new();
+        let mut base = 0u8;
+        loop {
+            let asked: Vec<EcuId> = if base == 0 {
+                Vec::new()
+            } else {
+                out.iter()
+                    .filter(|(_, s)| s.contains(&base))
+                    .map(|(e, _)| *e)
+                    .collect()
+            };
+            if base != 0 && asked.is_empty() {
+                break;
+            }
+            for (ecu, ids) in self.per_ecu(&request(base), |p| decode(base, p))? {
+                if base != 0 && !asked.contains(&ecu) {
+                    continue;
+                }
+                match out.iter_mut().find(|(e, _)| *e == ecu) {
+                    Some((_, s)) => s.extend(ids),
+                    None => out.push((ecu, ids)),
+                }
+            }
+            if base >= limit {
+                break;
+            }
+            base += 0x20;
+        }
+        out.sort_by_key(|(e, _)| *e);
+        Ok(out)
+    }
+
+    pub fn read_freeze_frames(&mut self, frame: u8) -> Result<Vec<FreezeFrame>, ElmError> {
+        let supported = self.bitmaps(
+            |base| vec![SERVICE_FREEZE_FRAME, base, frame],
+            |base, p| freeze_supported(frame, base, p),
+            0x40,
+        )?;
+        let mut out = Vec::new();
+        for (ecu, pids) in supported {
+            let dtc_req = [SERVICE_FREEZE_FRAME, PID_FREEZE_DTC, frame];
+            let dtc = self
+                .per_ecu(&dtc_req, |p| decode_freeze_dtc(frame, p))?
+                .into_iter()
+                .find(|(e, _)| *e == ecu)
+                .and_then(|(_, d)| d);
+            let mut readings = Vec::new();
+            let mut unread = Vec::new();
+            for pid in pids {
+                if pid.is_multiple_of(0x20) || pid == PID_FREEZE_DTC {
+                    continue;
+                }
+                if pid_info(pid).is_none() {
+                    unread.push(pid);
+                    continue;
+                }
+                let req = [SERVICE_FREEZE_FRAME, pid, frame];
+                let got = self.per_ecu(&req, |p| decode_freeze_pid(pid, frame, p))?;
+                match got.into_iter().find(|(e, _)| *e == ecu) {
+                    Some((_, r)) => readings.push(r),
+                    None => unread.push(pid),
+                }
+            }
+            out.push(FreezeFrame {
+                ecu,
+                frame,
+                dtc,
+                readings,
+                unread,
+            });
+        }
+        Ok(out)
+    }
+
+    pub fn read_readiness(&mut self) -> Result<Vec<EcuReadiness>, ElmError> {
+        let req = [SERVICE_CURRENT_DATA, PID_MONITOR_STATUS];
+        let status = self.per_ecu(&req, decode_readiness)?;
+        if status.is_empty() {
+            return Err(ElmError::Adapter {
+                command: hex_command(&req),
+                fault: Fault::NoData,
+            });
+        }
+        let cycle_req = [SERVICE_CURRENT_DATA, PID_DRIVE_CYCLE];
+        let cycles = self.per_ecu(&cycle_req, |p| {
+            obd::pid_data(SERVICE_CURRENT_DATA, PID_DRIVE_CYCLE, p).map(|_| p.to_vec())
+        })?;
+        let mut out = Vec::new();
+        for (ecu, status) in status {
+            let this_cycle = match cycles.iter().find(|(e, _)| *e == ecu) {
+                Some((_, p)) => Some(
+                    decode_drive_cycle(p, status.ignition)
+                        .map_err(|e| decode_err(&hex_command(&cycle_req), e))?,
+                ),
+                None => None,
+            };
+            out.push(EcuReadiness {
+                ecu,
+                status,
+                this_cycle,
+            });
+        }
+        out.sort_by_key(|r| r.ecu);
+        Ok(out)
+    }
+
+    pub fn read_tests(&mut self) -> Result<Vec<EcuTests>, ElmError> {
+        let can = self.protocol().is_some_and(|p| p.is_can());
+        let supported = self.bitmaps(
+            |base| vec![SERVICE_MONITOR_TESTS, base],
+            |base, p| {
+                obd::check_negative(SERVICE_MONITOR_TESTS, p)?;
+                if p.len() < 6 || p[0] != 0x46 || p[1] != base {
+                    return Err(obd::DecodeError::WrongReply {
+                        service: SERVICE_MONITOR_TESTS,
+                        pid: base,
+                        got: p.to_vec(),
+                    });
+                }
+                Ok(supported_from_bitmap(base, &p[2..6]))
+            },
+            if can { 0xE0 } else { 0x00 },
+        )?;
+        let mut out = Vec::new();
+        for (ecu, ids) in supported {
+            let mut tests = EcuTests {
+                ecu,
+                results: Vec::new(),
+                legacy: Vec::new(),
+            };
+            for id in ids.into_iter().filter(|i| !i.is_multiple_of(0x20)) {
+                let req = [SERVICE_MONITOR_TESTS, id];
+                let command = hex_command(&req);
+                let mine: Vec<Vec<u8>> = self
+                    .request_or_empty(&req)?
+                    .into_iter()
+                    .filter(|m| m.ecu == ecu)
+                    .map(|m| m.payload)
+                    .collect();
+                if mine.is_empty() {
+                    continue;
+                }
+                if can {
+                    for p in &mine {
+                        tests
+                            .results
+                            .extend(decode_tests(p).map_err(|e| decode_err(&command, e))?);
+                    }
+                } else {
+                    tests
+                        .legacy
+                        .extend(decode_legacy_tests(&mine).map_err(|e| decode_err(&command, e))?);
+                }
+            }
+            out.push(tests);
+        }
+        Ok(out)
     }
 
     fn vehicle_info(&mut self, pid: u8) -> Result<Grouped, ElmError> {

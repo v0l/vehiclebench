@@ -258,3 +258,64 @@ pub fn encode_monitors(
     }
     [b, c, d]
 }
+
+const CONTINUOUS: [MonitorId; 3] = BASE;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MonitorSetup {
+    pub ignition: Ignition,
+    pub supported: Vec<MonitorId>,
+    pub incomplete: Vec<MonitorId>,
+    pub this_cycle: Option<Vec<MonitorId>>,
+}
+
+impl Default for MonitorSetup {
+    fn default() -> Self {
+        MonitorSetup {
+            ignition: Ignition::Spark,
+            supported: vec![
+                MonitorId::Misfire,
+                MonitorId::FuelSystem,
+                MonitorId::Components,
+                MonitorId::Catalyst,
+                MonitorId::Evap,
+                MonitorId::OxygenSensor,
+                MonitorId::OxygenHeater,
+                MonitorId::EgrVvt,
+            ],
+            incomplete: Vec::new(),
+            this_cycle: None,
+        }
+    }
+}
+
+impl MonitorSetup {
+    pub fn pid01(&self, mil: bool, dtc_count: usize) -> [u8; 4] {
+        let a = u8::from(mil) << 7 | dtc_count.min(0x7F) as u8;
+        let [b, c, d] = encode_monitors(self.ignition, &self.supported, &self.incomplete);
+        [a, b, c, d]
+    }
+
+    pub fn pid41(&self) -> Option<[u8; 4]> {
+        let incomplete = self.this_cycle.as_ref()?;
+        let [b, c, d] = encode_monitors(self.ignition, &self.supported, incomplete);
+        Some([0, b, c, d])
+    }
+
+    pub fn after_clear(&mut self) {
+        let reset: Vec<MonitorId> = self
+            .supported
+            .iter()
+            .copied()
+            .filter(|m| !CONTINUOUS.contains(m))
+            .collect();
+        self.incomplete = reset.clone();
+        if self.this_cycle.is_some() {
+            self.this_cycle = Some(reset);
+        }
+    }
+
+    pub fn fits(&self, id: MonitorId) -> bool {
+        id.ignition().is_none_or(|i| i == self.ignition)
+    }
+}

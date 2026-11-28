@@ -133,6 +133,36 @@ fn compression_monitor_map() {
 }
 
 #[test]
+fn monitor_setup_default_matches_the_old_simulator_bytes_and_clear_resets() {
+    let mut s = obd::MonitorSetup::default();
+    assert_eq!(s.pid01(true, 2), [0x82, 0x07, 0xE5, 0x00]);
+    assert_eq!(s.pid41(), None);
+    s.this_cycle = Some(vec![]);
+    s.after_clear();
+    let r = decode_readiness(&[&[0x41, 0x01][..], &s.pid01(false, 0)].concat()).unwrap();
+    let not: Vec<MonitorId> = r
+        .monitors
+        .iter()
+        .filter(|m| m.supported && !m.complete)
+        .map(|m| m.id)
+        .collect();
+    assert_eq!(
+        not,
+        vec![
+            MonitorId::Catalyst,
+            MonitorId::Evap,
+            MonitorId::OxygenSensor,
+            MonitorId::OxygenHeater,
+            MonitorId::EgrVvt
+        ]
+    );
+    assert_eq!(s.pid41(), Some([0x00, 0x07, 0xE5, 0xE5]));
+    assert!(s.fits(MonitorId::Catalyst));
+    assert!(!s.fits(MonitorId::PmFilter));
+    assert_eq!(MonitorId::from_key("pm_filter"), Some(MonitorId::PmFilter));
+}
+
+#[test]
 fn monitor_bytes_round_trip() {
     let spark = encode_monitors(
         Ignition::Spark,
@@ -240,9 +270,18 @@ fn mode_06_several_results_in_one_answer_and_unknown_unit() {
 
 #[test]
 fn mode_06_encode_round_trips_signed_values() {
-    let payload = encode_tests(0x21, &[(0x85, 0x96, -20.0, -50.0, 100.0)]);
+    let spec = |uas| obd::TestSpec {
+        mid: 0x21,
+        tid: 0x85,
+        uas,
+        value: -20.0,
+        min: -50.0,
+        max: 100.0,
+    };
+    let payload = encode_tests(0x21, &[spec(0x96)]);
     assert_eq!(payload, Some(hex("46 21 85 96 FF 38 FE 0C 03 E8")));
-    assert_eq!(encode_tests(0x21, &[(0x85, 0x2E, 1.0, 0.0, 1.0)]), None);
+    assert_eq!(encode_tests(0x21, &[spec(0x2E)]), None);
+    assert_eq!(encode_tests(0x22, &[spec(0x96)]), None);
 }
 
 #[test]
