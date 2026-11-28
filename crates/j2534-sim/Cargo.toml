@@ -1,0 +1,18 @@
+[package]
+name = "j2534-sim"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[lib]
+name = "j2534_sim"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+isotp.workspace = true
+j2534.workspace = true
+kwp.workspace = true
+kline-sim.workspace = true
+can-net-sim.workspace = true

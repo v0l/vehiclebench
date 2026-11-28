@@ -121,6 +121,16 @@ pub fn obd_partner(id: CanId) -> Option<CanId> {
     None
 }
 
+pub trait Retarget: Transport {
+    fn retarget(&mut self, tx: CanId, rx: CanId) -> Result<(), TransportError>;
+}
+
+impl<T: Retarget + ?Sized> Retarget for Box<T> {
+    fn retarget(&mut self, tx: CanId, rx: CanId) -> Result<(), TransportError> {
+        (**self).retarget(tx, rx)
+    }
+}
+
 pub struct CanChannel<B: CanBus> {
     bus: B,
     config: IsoTpConfig,
@@ -260,6 +270,16 @@ impl<B: CanBus> CanChannel<B> {
             .encode(self.config.padding);
         let to = self.flow_target(from);
         self.bus.send(&self.frame(to, &fc))
+    }
+}
+
+impl<B: CanBus> Retarget for CanChannel<B> {
+    fn retarget(&mut self, tx: CanId, rx: CanId) -> Result<(), TransportError> {
+        let mut config = self.config.clone();
+        config.tx_id = tx;
+        config.rx_id = rx;
+        self.set_config(config);
+        Ok(())
     }
 }
 

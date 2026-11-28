@@ -12,6 +12,8 @@ members = [
     "crates/kline-sim",
     "crates/writes",
     "crates/can-net-sim",
+    "crates/j2534",
+    "crates/j2534-sim",
     "crates/app",
 ]
 
@@ -33,6 +35,8 @@ kwp = { path = "crates/kwp" }
 kline-sim = { path = "crates/kline-sim" }
 writes = { path = "crates/writes" }
 can-net-sim = { path = "crates/can-net-sim" }
+j2534 = { path = "crates/j2534" }
+j2534-sim = { path = "crates/j2534-sim" }
 socketcan = { version = "3.6", default-features = false }
 thiserror = "2"
 uuid = "1"
