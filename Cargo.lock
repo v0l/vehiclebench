@@ -767,6 +767,8 @@ dependencies = [
  "elm",
  "elm-sim",
  "isotp",
+ "kline-sim",
+ "kwp",
  "link",
  "obd",
  "serialport",
@@ -1031,6 +1033,8 @@ version = "0.1.0"
 dependencies = [
  "elm-sim",
  "isotp",
+ "kline-sim",
+ "kwp",
  "link",
  "obd",
  "thiserror 2.0.21",
@@ -1042,6 +1046,8 @@ version = "0.1.0"
 dependencies = [
  "clap",
  "isotp",
+ "kline-sim",
+ "kwp",
  "link",
  "obd",
 ]
