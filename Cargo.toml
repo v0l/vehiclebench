@@ -10,6 +10,7 @@ members = [
     "crates/uds",
     "crates/kwp",
     "crates/kline-sim",
+    "crates/writes",
     "crates/app",
 ]
 
@@ -29,6 +30,7 @@ isotp = { path = "crates/isotp" }
 uds = { path = "crates/uds" }
 kwp = { path = "crates/kwp" }
 kline-sim = { path = "crates/kline-sim" }
+writes = { path = "crates/writes" }
 socketcan = { version = "3.6", default-features = false }
 thiserror = "2"
 uuid = "1"
