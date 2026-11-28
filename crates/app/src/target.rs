@@ -1,6 +1,8 @@
 use std::time::Duration;
 
-use elm_sim::{Car, PROFILE_NAMES, Profile, SimHandle, bus_by_name, spawn};
+use can_net_sim::shipped::resolve;
+use can_net_sim::{Network, Runner};
+use elm_sim::{Car, PROFILE_NAMES, Profile, SimHandle, bus_by_name, spawn, spawn_network};
 use link::{DEFAULT_BAUD, DEFAULT_WIFI_HOST, DEFAULT_WIFI_PORT, Link, LinkError};
 use serde::{Deserialize, Serialize};
 
@@ -23,6 +25,7 @@ pub struct Target {
     pub sim_bus: String,
     pub sim_moving: bool,
     pub sim_accepts_clear: bool,
+    pub sim_network: String,
     pub serial_path: String,
     pub baud: u32,
     pub wifi_host: String,
@@ -38,6 +41,7 @@ impl Default for Target {
             sim_bus: "can11".into(),
             sim_moving: true,
             sim_accepts_clear: false,
+            sim_network: String::new(),
             serial_path: String::new(),
             baud: DEFAULT_BAUD,
             wifi_host: DEFAULT_WIFI_HOST.into(),
@@ -55,8 +59,24 @@ impl Target {
         }
     }
 
+    pub fn sim_network(network: &str) -> Self {
+        Target {
+            sim_network: network.into(),
+            ..Target::default()
+        }
+    }
+
+    pub fn on_network(&self) -> bool {
+        self.kind == Kind::Sim && !self.sim_network.trim().is_empty()
+    }
+
     pub fn describe(&self) -> String {
         match self.kind {
+            Kind::Sim if self.on_network() => format!(
+                "simulator, {} adapter on the {} network",
+                self.sim_profile,
+                self.sim_network.trim()
+            ),
             Kind::Sim => format!(
                 "simulator, {} adapter on {}",
                 self.sim_profile, self.sim_bus
@@ -73,7 +93,7 @@ impl Target {
                 "pick a simulator profile: {}",
                 PROFILE_NAMES.join(", ")
             )),
-            Kind::Sim if bus_by_name(&self.sim_bus).is_none() => {
+            Kind::Sim if bus_by_name(&self.sim_bus).is_none() && !self.on_network() => {
                 Some("pick a simulator bus".into())
             }
             Kind::Serial if self.serial_path.trim().is_empty() => {
@@ -99,6 +119,35 @@ impl Target {
 pub struct Opened {
     pub link: Box<dyn Link>,
     pub sim: Option<SimHandle>,
+    pub network: Option<Runner>,
+}
+
+fn open_network(target: &Target) -> Result<Opened, LinkError> {
+    let spec = target.sim_network.trim();
+    let mut file = resolve(spec).map_err(|errors| LinkError::Open {
+        target: target.describe(),
+        reason: format!(
+            "the network file has problems: {}",
+            errors
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>()
+                .join("; ")
+        ),
+    })?;
+    if target.sim_accepts_clear {
+        for m in &mut file.modules {
+            m.refuse_clear = false;
+        }
+    }
+    let profile = Profile::by_name(&target.sim_profile).expect("checked by problem");
+    let runner = Runner::start(Network::new(file));
+    let (link, sim) = spawn_network(profile, runner.port("diagbench app"));
+    Ok(Opened {
+        link: Box::new(link),
+        sim: Some(sim),
+        network: Some(runner),
+    })
 }
 
 pub fn open(target: &Target, ble_scan: Duration) -> Result<Opened, LinkError> {
@@ -109,6 +158,7 @@ pub fn open(target: &Target, ble_scan: Duration) -> Result<Opened, LinkError> {
         });
     }
     match target.kind {
+        Kind::Sim if target.on_network() => open_network(target),
         Kind::Sim => {
             let profile = Profile::by_name(&target.sim_profile).expect("checked by problem");
             let car = Car {
@@ -121,17 +171,20 @@ pub fn open(target: &Target, ble_scan: Duration) -> Result<Opened, LinkError> {
             Ok(Opened {
                 link: Box::new(link),
                 sim: Some(sim),
+                network: None,
             })
         }
         Kind::Serial => Ok(Opened {
             link: Box::new(link::open_serial(target.serial_path.trim(), target.baud)?),
             sim: None,
+            network: None,
         }),
         Kind::Wifi => {
             let port = target.wifi_port.trim().parse().expect("checked by problem");
             Ok(Opened {
                 link: Box::new(link::open_tcp(target.wifi_host.trim(), port)?),
                 sim: None,
+                network: None,
             })
         }
         Kind::Ble => open_ble(target.ble.trim(), ble_scan),
@@ -143,6 +196,7 @@ fn open_ble(name: &str, scan: Duration) -> Result<Opened, LinkError> {
     Ok(Opened {
         link: Box::new(link::open_ble(name, scan)?),
         sim: None,
+        network: None,
     })
 }
 

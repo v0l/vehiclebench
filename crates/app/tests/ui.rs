@@ -432,6 +432,130 @@ fn vehicle_shows_vin_calibration_ids_and_cvns() {
     rig.shot("vehicle-desktop");
 }
 
+fn on_network(network: &str, size: egui::Vec2) -> Rig {
+    let saved = Saved {
+        target: Target::sim_network(network),
+        timing: fast(),
+        live: Vec::new(),
+    };
+    let h = Harness::builder()
+        .with_size(size)
+        .with_pixels_per_point(1.0)
+        .build_ui_state(|ui, app: &mut App| app.show(ui), App::new(saved));
+    let mut rig = Rig {
+        h,
+        size,
+        slowest: Duration::ZERO,
+    };
+    rig.frames(3);
+    rig
+}
+
+fn ev_scan(size: egui::Vec2, name: &str) {
+    let mut rig = on_network("ev", size);
+    let t = rig.text();
+    assert!(t.contains("ev network"), "{t}");
+    assert!(t.contains("a gateway joins the diagnostic bus"), "{t}");
+    assert_eq!(rig.overflow(), None, "connect overflows {name}");
+    rig.shot(&format!("network-connect-{name}"));
+    rig.connect();
+    assert!(rig.h.state().connected().is_some(), "{}", rig.text());
+    rig.tab(Tab::Vehicle);
+    rig.until("the module scan", |a| {
+        a.vehicle.is_some() && !a.vehicle_busy
+    });
+    let t = rig.text();
+    assert!(t.contains("SIMEVCAR000000001"), "{t}");
+    for (ecu, title) in [
+        ("7E8", "vcu (engine)"),
+        ("7EA", "inverter (other)"),
+        ("7EB", "abs (abs)"),
+        ("7EC", "bms (other)"),
+        ("7ED", "charger (body)"),
+    ] {
+        assert!(t.contains(ecu) && t.contains(title), "{ecu} {title}:\n{t}");
+    }
+    assert!(t.contains("OBD-II and UDS") && t.contains("UDS"), "{t}");
+    assert!(!t.contains("missing:"), "{t}");
+    let modules = rig
+        .h
+        .state()
+        .vehicle
+        .as_ref()
+        .unwrap()
+        .modules
+        .clone()
+        .unwrap();
+    assert_eq!(modules.len(), 5);
+    rig.h.get_by_label("read vehicle").scroll_down();
+    rig.frames(2);
+    assert_eq!(rig.overflow(), None, "the vehicle view overflows {name}");
+    rig.shot(&format!("network-vehicle-{name}"));
+}
+
+#[test]
+fn a_scan_of_the_ev_network_lists_every_module_on_desktop() {
+    ev_scan(DESKTOP, "desktop");
+}
+
+#[test]
+fn a_scan_of_the_ev_network_lists_every_module_on_a_phone() {
+    ev_scan(PHONE, "phone");
+}
+
+#[test]
+fn a_module_that_does_not_answer_is_shown_missing() {
+    let dir = std::env::temp_dir().join(format!("diagbench-app-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let text = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../data/sim/petrol.toml"
+    ))
+    .unwrap()
+    .replace(
+        "name = \"gearbox\"\n",
+        "name = \"gearbox\"\nonline = false\n",
+    );
+    let path = dir.join("petrol-offline.toml");
+    std::fs::write(&path, text).unwrap();
+    let mut rig = on_network(&path.to_string_lossy(), PHONE);
+    assert!(rig.sees("file petrol-offline.toml"), "{}", rig.text());
+    rig.connect();
+    rig.tab(Tab::Vehicle);
+    rig.until("the module scan", |a| {
+        a.vehicle.is_some() && !a.vehicle_busy
+    });
+    let t = rig.text();
+    assert!(t.contains("engine (engine)"), "{t}");
+    assert!(
+        t.contains("missing: 7E9 gearbox (transmission) did not answer"),
+        "{t}"
+    );
+    rig.tab(Tab::Codes);
+    rig.until("codes", |a| a.codes.is_some() && !a.codes_busy);
+    let t = rig.text();
+    assert!(t.contains("P0301") && !t.contains("P0700"), "{t}");
+    rig.shot("network-missing-phone");
+}
+
+#[test]
+fn the_file_picker_opens_from_connect_and_lists_network_files() {
+    let mut rig = Rig::new("genuine", fast(), PHONE);
+    rig.click("open file");
+    rig.frames(3);
+    assert!(rig.h.state().browsing(), "{}", rig.text());
+    let t = rig.text();
+    assert!(
+        t.contains("OPEN A NETWORK FILE") || t.contains("open a network file"),
+        "{t}"
+    );
+    assert!(t.contains("petrol.toml") || t.contains("sim/"), "{t}");
+    rig.shot("network-file-picker-phone");
+    rig.h.key_press(egui::Key::Escape);
+    rig.frames(3);
+    assert!(!rig.h.state().browsing());
+}
+
 #[test]
 fn settings_page_shows_timeouts_and_writes_off() {
     let mut rig = Rig::new("genuine", fast(), DESKTOP);

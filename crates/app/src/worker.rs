@@ -3,7 +3,8 @@ use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::thread;
 use std::time::Duration;
 
-use elm::{AdapterReport, EcuDtcs, EcuInfo, Elm, ElmError, Protocol, Timeouts};
+use can_net_sim::{ModuleInfo, Runner};
+use elm::{AdapterReport, EcuDtcs, EcuInfo, Elm, ElmError, FoundModule, Protocol, Timeouts};
 use elm_sim::SimHandle;
 use isotp::CanId;
 use link::Link;
@@ -79,6 +80,8 @@ pub struct Vehicle {
     pub vin: Result<String, Problem>,
     pub calibration_ids: Result<Vec<EcuInfo>, Problem>,
     pub cvns: Result<Vec<EcuInfo>, Problem>,
+    pub modules: Result<Vec<FoundModule>, Problem>,
+    pub expected: Vec<ModuleInfo>,
 }
 
 #[derive(Clone, Debug)]
@@ -133,6 +136,7 @@ struct Session {
     wake: Waker,
     elm: Option<Elm<Box<dyn Link>>>,
     sim: Option<SimHandle>,
+    network: Option<Runner>,
     live: Option<Live>,
     interval: Duration,
     gate: Gate,
@@ -150,6 +154,7 @@ impl Session {
             wake,
             elm: None,
             sim: None,
+            network: None,
             live: None,
             interval: Duration::from_millis(Timing::default().live_ms),
             gate: Gate::off(),
@@ -239,6 +244,9 @@ impl Session {
             let _ = elm.close();
         }
         self.sim = None;
+        if let Some(n) = self.network.take() {
+            n.stop();
+        }
     }
 
     fn connect(&mut self, target: &Target, timing: Timing) {
@@ -281,6 +289,7 @@ impl Session {
         };
         self.elm = Some(elm);
         self.sim = opened.sim;
+        self.network = opened.network;
         self.emit(Event::Connected(Box::new(connected)));
         if let Err(e) = supported {
             self.emit(Event::SupportedFailed(explain(&e)));
@@ -310,6 +319,11 @@ impl Session {
     }
 
     fn read_vehicle(&mut self) {
+        let expected = self
+            .network
+            .as_ref()
+            .map(|n| n.with(|n| n.info()))
+            .unwrap_or_default();
         let Some(elm) = &mut self.elm else {
             return;
         };
@@ -317,6 +331,8 @@ impl Session {
             vin: problem_or(elm.read_vin()),
             calibration_ids: problem_or(elm.read_calibration_ids()),
             cvns: problem_or(elm.read_cvns()),
+            modules: problem_or(elm.find_modules()),
+            expected,
         };
         self.emit(Event::Vehicle(Box::new(vehicle)));
     }

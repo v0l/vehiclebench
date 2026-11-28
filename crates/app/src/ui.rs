@@ -2,7 +2,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
+use can_net_sim::shipped::{SHIPPED, shipped};
 use egui::{Align, Layout, Stroke, Ui};
+use egui_bench::browser::{Browser, Picked};
 use egui_bench::prelude::*;
 use elm::{CheckResult, EcuDtcs, EcuId, EcuInfo, HeaderFormat};
 use elm_sim::PROFILE_NAMES;
@@ -108,6 +110,7 @@ pub struct App {
     pub clearing: bool,
     pub clear_report: Option<Report>,
     verified: Verified,
+    browser: Option<Browser>,
 }
 
 fn ecu_name(ecu: &EcuId) -> String {
@@ -115,6 +118,20 @@ fn ecu_name(ecu: &EcuId) -> String {
         EcuId::Unknown(n) => format!("control unit {}", n + 1),
         other => format!("control unit {other}"),
     }
+}
+
+fn network_dir() -> std::path::PathBuf {
+    if let Ok(here) = std::env::current_dir() {
+        for dir in here.ancestors() {
+            let sim = dir.join("data/sim");
+            if sim.is_dir() {
+                return sim;
+            }
+        }
+    }
+    std::env::var_os("HOME")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::path::PathBuf::from("."))
 }
 
 fn shown_value(v: f64) -> String {
@@ -175,7 +192,12 @@ impl App {
             clearing: false,
             clear_report: None,
             verified: Verified::shipped(),
+            browser: None,
         }
+    }
+
+    pub fn browsing(&self) -> bool {
+        self.browser.is_some()
     }
 
     pub fn set_allow_writes(&mut self, on: bool) {
@@ -438,6 +460,7 @@ impl App {
                 });
         });
         self.clear_dialog_view(ui.ctx());
+        self.browser_view(ui.ctx());
     }
 
     fn header(&mut self, ui: &mut Ui) {
@@ -594,6 +617,45 @@ impl App {
     }
 
     fn sim_rows(&mut self, ui: &mut Ui) {
+        row(ui, "car", |ui| {
+            let mut options: Vec<(String, String)> =
+                vec![(String::new(), "built in car (one control unit)".to_string())];
+            for s in SHIPPED {
+                options.push((s.name.to_string(), format!("{} network", s.name)));
+            }
+            let current = self.target.sim_network.trim().to_string();
+            if !current.is_empty() && shipped(&current).is_none() {
+                let name = std::path::Path::new(&current)
+                    .file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or(current.clone());
+                options.push((current, format!("file {name}")));
+            }
+            ui.allocate_ui(
+                egui::vec2((ui.available_width() - 110.0).max(120.0), KEY_H),
+                |ui| {
+                    choice(ui, "simulated car", &mut self.target.sim_network, options);
+                },
+            );
+            if ui
+                .add(Key::new("open file").outline(VALUE).min_width(100.0))
+                .clicked()
+            {
+                self.browser =
+                    Some(Browser::new("open a network file", network_dir()).suffixes(&["toml"]));
+            }
+        });
+        if self.target.on_network() {
+            let spec = self.target.sim_network.trim();
+            match shipped(spec) {
+                Some(s) => {
+                    if let Ok(f) = can_net_sim::parse(s.text) {
+                        hint(ui, &f.network.description);
+                    }
+                }
+                None => hint(ui, spec),
+            }
+        }
         row(ui, "adapter", |ui| {
             choice(
                 ui,
@@ -603,12 +665,14 @@ impl App {
             );
         });
         row(ui, "car bus", |ui| {
-            choice(
-                ui,
-                "simulator bus",
-                &mut self.target.sim_bus,
-                SIM_BUSES.iter().map(|b| (b.to_string(), b.to_string())),
-            );
+            ui.add_enabled_ui(!self.target.on_network(), |ui| {
+                choice(
+                    ui,
+                    "simulator bus",
+                    &mut self.target.sim_bus,
+                    SIM_BUSES.iter().map(|b| (b.to_string(), b.to_string())),
+                );
+            });
         });
         switch(
             ui,
@@ -626,7 +690,72 @@ impl App {
         );
         hint(
             ui,
-            "The built in ELM327 simulator. clone is a fake v2.1 chip, slow answers after 300 ms.",
+            "The built in ELM327 simulator. clone is a fake v2.1 chip, slow answers after 300 ms. A network puts several control units on one CAN bus with real frame timing, from a TOML file.",
+        );
+    }
+
+    fn browser_view(&mut self, ctx: &egui::Context) {
+        let Some(b) = self.browser.as_mut() else {
+            return;
+        };
+        match b.show(ctx) {
+            Picked::Browsing => {}
+            Picked::File(path) => {
+                self.target.sim_network = path.display().to_string();
+                self.browser = None;
+            }
+            Picked::Cancelled | Picked::Folder(_) => self.browser = None,
+        }
+    }
+
+    fn modules_section(&self, ui: &mut Ui, v: &Vehicle) {
+        section(
+            ui,
+            "control units",
+            "found by a functional scan (01 00 and 3E 00)",
+            |ui| {
+                let found = match &v.modules {
+                    Err(p) => {
+                        Self::problem(ui, p, self.details);
+                        return;
+                    }
+                    Ok(f) => f,
+                };
+                if found.is_empty() {
+                    status(ui, false, "no control unit answered");
+                }
+                for f in found {
+                    let named = v
+                        .expected
+                        .iter()
+                        .find(|m| f.ecu == EcuId::Can(m.response.raw()));
+                    let title = match named {
+                        Some(m) => format!("{} ({})", m.name, m.kind),
+                        None => ecu_name(&f.ecu),
+                    };
+                    Line::new()
+                        .legend(&f.ecu.to_string())
+                        .column(ui, LABEL_W + 8.0)
+                        .measured(title)
+                        .size(12.0)
+                        .gap(8.0)
+                        .note(f.speaks())
+                        .size(11.0)
+                        .wrapped(ui);
+                }
+                for m in &v.expected {
+                    if !found.iter().any(|f| f.ecu == EcuId::Can(m.response.raw())) {
+                        status(
+                            ui,
+                            false,
+                            &format!(
+                                "missing: {} {} ({}) did not answer",
+                                m.response, m.name, m.kind
+                            ),
+                        );
+                    }
+                }
+            },
         );
     }
 
@@ -1212,6 +1341,7 @@ impl App {
             Self::info_list(ui, "cal id", &v.calibration_ids, details);
             Self::info_list(ui, "cvn", &v.cvns, details);
         });
+        self.modules_section(ui, &v);
     }
 
     fn settings_view(&mut self, ui: &mut Ui) {
