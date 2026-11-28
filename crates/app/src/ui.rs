@@ -6,7 +6,7 @@ use can_net_sim::shipped::{SHIPPED, shipped};
 use egui::{Align, Layout, Stroke, Ui};
 use egui_bench::browser::{Browser, Picked};
 use egui_bench::prelude::*;
-use elm::{CheckResult, EcuDtcs, EcuId, EcuInfo, HeaderFormat};
+use elm::{CheckResult, EcuDtcs, EcuId, EcuInfo, EcuReadiness, EcuTests, HeaderFormat};
 use elm_sim::PROFILE_NAMES;
 use isotp::CanId;
 use obd::{Reading, dtc_meaning, pid_info};
@@ -20,10 +20,14 @@ use crate::target::{BAUDS, Kind, Port, SIM_BUSES, Target, list_ports};
 use crate::wmi;
 use crate::worker::{Codes, Command, Connected, Event, STAGES, Timing, Vehicle, Worker};
 
+mod modes_view;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tab {
     Connect,
     Codes,
+    Readiness,
+    Tests,
     Live,
     Vehicle,
     Settings,
@@ -32,6 +36,8 @@ pub enum Tab {
 pub const TABS: &[(Tab, &str)] = &[
     (Tab::Connect, "connect"),
     (Tab::Codes, "codes"),
+    (Tab::Readiness, "readiness"),
+    (Tab::Tests, "tests"),
     (Tab::Live, "live data"),
     (Tab::Vehicle, "vehicle"),
     (Tab::Settings, "settings"),
@@ -102,6 +108,10 @@ pub struct App {
     pub codes_busy: bool,
     pub vehicle: Option<Vehicle>,
     pub vehicle_busy: bool,
+    pub readiness: Option<Result<Vec<EcuReadiness>, Problem>>,
+    pub readiness_busy: bool,
+    pub tests: Option<Result<Vec<EcuTests>, Problem>>,
+    pub tests_busy: bool,
     pub live: Live,
     pub details: bool,
     pub live_on_connect: bool,
@@ -184,6 +194,10 @@ impl App {
             codes_busy: false,
             vehicle: None,
             vehicle_busy: false,
+            readiness: None,
+            readiness_busy: false,
+            tests: None,
+            tests_busy: false,
             live,
             details: false,
             live_on_connect: false,
@@ -321,6 +335,20 @@ impl App {
         }
     }
 
+    pub fn read_readiness(&mut self) {
+        if self.connected().is_some() {
+            self.readiness_busy = true;
+            self.worker.send(Command::ReadReadiness);
+        }
+    }
+
+    pub fn read_tests(&mut self) {
+        if self.connected().is_some() {
+            self.tests_busy = true;
+            self.worker.send(Command::ReadTests);
+        }
+    }
+
     pub fn start_live(&mut self) {
         let pids: Vec<u8> = self.live.picked.iter().copied().collect();
         if self.connected().is_none() || pids.is_empty() {
@@ -359,6 +387,8 @@ impl App {
                 self.link = Link::Connected(c);
                 self.read_codes();
                 self.read_vehicle();
+                self.read_readiness();
+                self.read_tests();
                 if self.live_on_connect {
                     self.start_live();
                 }
@@ -380,6 +410,14 @@ impl App {
                 self.vehicle = Some(*v);
                 self.vehicle_busy = false;
             }
+            Event::Readiness(r) => {
+                self.readiness = Some(r);
+                self.readiness_busy = false;
+            }
+            Event::Tests(t) => {
+                self.tests = Some(t);
+                self.tests_busy = false;
+            }
             Event::Reading(pid, r) => {
                 if let Ok(reading) = &r {
                     let h = self.live.history.entry(pid).or_default();
@@ -397,6 +435,8 @@ impl App {
                 self.clear_report = Some(*r);
                 if done {
                     self.read_codes();
+                    self.read_readiness();
+                    self.read_tests();
                 }
             }
         }
@@ -452,6 +492,8 @@ impl App {
                             match self.tab {
                                 Tab::Connect => self.connect_view(ui),
                                 Tab::Codes => self.codes_view(ui),
+                                Tab::Readiness => self.readiness_view(ui),
+                                Tab::Tests => self.tests_view(ui),
                                 Tab::Live => self.live_view(ui),
                                 Tab::Vehicle => self.vehicle_view(ui),
                                 Tab::Settings => self.settings_view(ui),
@@ -877,7 +919,12 @@ impl App {
         }
     }
 
-    fn code_list(ui: &mut Ui, groups: &Result<Vec<EcuDtcs>, Problem>, details: bool) {
+    fn code_list(
+        ui: &mut Ui,
+        groups: &Result<Vec<EcuDtcs>, Problem>,
+        frames: Option<&Codes>,
+        details: bool,
+    ) {
         match groups {
             Err(p) => Self::problem(ui, p, details),
             Ok(groups) => {
@@ -900,6 +947,9 @@ impl App {
                             .note(m.summary())
                             .size(11.0)
                             .wrapped(ui);
+                        if let Some(f) = frames.and_then(|c| c.frame_for(&g.ecu, *code)) {
+                            Self::freeze_rows(ui, f);
+                        }
                     }
                 }
             }
@@ -964,14 +1014,23 @@ impl App {
             return;
         };
         let details = self.details;
-        section(ui, "stored", "mode 03, confirmed faults", |ui| {
-            Self::code_list(ui, &codes.stored, details)
-        });
+        section(
+            ui,
+            "stored",
+            "mode 03, confirmed faults, with the freeze frame from mode 02",
+            |ui| {
+                Self::code_list(ui, &codes.stored, Some(&codes), details);
+                if let Err(p) = &codes.freeze {
+                    Line::new().legend("freeze frames").show(ui);
+                    Self::problem(ui, p, details);
+                }
+            },
+        );
         section(ui, "pending", "mode 07, seen once, not confirmed", |ui| {
-            Self::code_list(ui, &codes.pending, details)
+            Self::code_list(ui, &codes.pending, None, details)
         });
         section(ui, "permanent", "mode 0A, cleared only by the car", |ui| {
-            Self::code_list(ui, &codes.permanent, details)
+            Self::code_list(ui, &codes.permanent, None, details)
         });
         hint(
             ui,

@@ -183,6 +183,117 @@ fn codes_show_stored_pending_and_permanent_with_their_meaning() {
     rig.shot("codes-desktop");
 }
 
+fn codes_with_freeze(size: egui::Vec2, name: &str) {
+    let mut rig = on_network("petrol", size);
+    rig.connect();
+    rig.tab(Tab::Codes);
+    rig.until("codes", |a| a.codes.is_some() && !a.codes_busy);
+    let t = rig.text();
+    for want in [
+        "P0301",
+        "FREEZE FRAME 0",
+        "Engine speed",
+        "1726 rpm",
+        "85 C",
+        "FREEZE FRAME 1",
+        "2250 rpm",
+        "21.18 %",
+    ] {
+        assert!(t.contains(want), "{want} missing:\n{t}");
+    }
+    let p0301 = t.find("P0301").unwrap();
+    let frame0 = t.find("FREEZE FRAME 0").unwrap();
+    let p0420 = t.find("P0420").unwrap();
+    assert!(
+        p0301 < frame0 && frame0 < p0420,
+        "the frame sits under its code:\n{t}"
+    );
+    assert_eq!(rig.overflow(), None, "codes overflow {name}");
+    rig.shot(&format!("codes-freeze-{name}"));
+}
+
+#[test]
+fn codes_show_the_freeze_frame_under_each_stored_code_on_desktop() {
+    codes_with_freeze(DESKTOP, "desktop");
+}
+
+#[test]
+fn codes_show_the_freeze_frame_under_each_stored_code_on_a_phone() {
+    codes_with_freeze(PHONE, "phone");
+}
+
+fn readiness_journey(network: &str, size: egui::Vec2, name: &str) -> String {
+    let mut rig = on_network(network, size);
+    rig.connect();
+    rig.tab(Tab::Readiness);
+    rig.until("readiness", |a| a.readiness.is_some() && !a.readiness_busy);
+    assert_eq!(rig.overflow(), None, "readiness overflows {name}");
+    rig.shot(&format!("readiness-{network}-{name}"));
+    rig.text()
+}
+
+#[test]
+fn readiness_shows_mil_count_and_each_monitor_on_desktop() {
+    let t = readiness_journey("petrol", DESKTOP, "desktop");
+    for want in [
+        "spark ignition",
+        "on",
+        "7 of 8",
+        "evaporative system",
+        "not complete",
+        "THIS DRIVE CYCLE, PID 41",
+        "Not on this car: heated catalyst, secondary air, A/C refrigerant.",
+    ] {
+        assert!(t.contains(want), "{want} missing:\n{t}");
+    }
+}
+
+#[test]
+fn readiness_of_a_compression_engine_on_a_phone() {
+    let t = readiness_journey("car29", PHONE, "phone");
+    for want in [
+        "compression ignition",
+        "7 of 9",
+        "particulate filter",
+        "NOx and SCR aftertreatment",
+    ] {
+        assert!(t.contains(want), "{want} missing:\n{t}");
+    }
+}
+
+fn tests_journey(size: egui::Vec2, name: &str) {
+    let mut rig = on_network("petrol", size);
+    rig.connect();
+    rig.tab(Tab::Tests);
+    rig.until("tests", |a| a.tests.is_some() && !a.tests_busy);
+    let t = rig.text();
+    for want in [
+        "mode 06, 2 of 6 outside their limits",
+        "MID 01 TID 01",
+        "O2 sensor bank 1 sensor 1, rich to lean threshold voltage",
+        "450.058 mV",
+        "min 400.038 max 599.996",
+        "-12.5 C",
+        "min -40 max 50",
+        "FAIL",
+        "pass",
+    ] {
+        assert!(t.contains(want), "{want} missing:\n{t}");
+    }
+    assert_eq!(rig.overflow(), None, "tests overflow {name}");
+    rig.shot(&format!("tests-{name}"));
+}
+
+#[test]
+fn tests_show_each_result_with_limits_on_desktop() {
+    tests_journey(DESKTOP, "desktop");
+}
+
+#[test]
+fn tests_show_each_result_with_limits_on_a_phone() {
+    tests_journey(PHONE, "phone");
+}
+
 fn with_writes(profile: &str, accepts: bool, size: egui::Vec2) -> Rig {
     let mut rig = Rig::new(profile, fast(), size);
     rig.h.state_mut().target.sim_accepts_clear = accepts;
@@ -586,6 +697,8 @@ fn every_view_fits_a_phone() {
     for (tab, name) in [
         (Tab::Connect, "connect"),
         (Tab::Codes, "codes"),
+        (Tab::Readiness, "readiness"),
+        (Tab::Tests, "tests"),
         (Tab::Live, "live"),
         (Tab::Vehicle, "vehicle"),
         (Tab::Settings, "settings"),
@@ -593,6 +706,12 @@ fn every_view_fits_a_phone() {
         rig.tab(tab);
         if tab == Tab::Codes {
             rig.until("codes", |a| a.codes.is_some() && !a.codes_busy);
+        }
+        if tab == Tab::Readiness {
+            rig.until("readiness", |a| a.readiness.is_some() && !a.readiness_busy);
+        }
+        if tab == Tab::Tests {
+            rig.until("tests", |a| a.tests.is_some() && !a.tests_busy);
         }
         if tab == Tab::Vehicle {
             rig.until("vehicle", |a| a.vehicle.is_some() && !a.vehicle_busy);

@@ -4,7 +4,10 @@ use std::thread;
 use std::time::Duration;
 
 use can_net_sim::{ModuleInfo, Runner};
-use elm::{AdapterReport, EcuDtcs, EcuInfo, Elm, ElmError, FoundModule, Protocol, Timeouts};
+use elm::{
+    AdapterReport, EcuDtcs, EcuInfo, EcuReadiness, EcuTests, Elm, ElmError, FoundModule,
+    FreezeFrame, Protocol, Timeouts,
+};
 use elm_sim::SimHandle;
 use isotp::CanId;
 use link::Link;
@@ -52,6 +55,8 @@ pub enum Command {
     Disconnect,
     ReadCodes,
     ReadVehicle,
+    ReadReadiness,
+    ReadTests,
     StartLive(Vec<u8>),
     StopLive,
     SetLiveInterval(u64),
@@ -73,6 +78,19 @@ pub struct Codes {
     pub stored: Result<Vec<EcuDtcs>, Problem>,
     pub pending: Result<Vec<EcuDtcs>, Problem>,
     pub permanent: Result<Vec<EcuDtcs>, Problem>,
+    pub freeze: Result<Vec<FreezeFrame>, Problem>,
+}
+
+pub const MAX_FREEZE_FRAMES: u8 = 8;
+
+impl Codes {
+    pub fn frame_for(&self, ecu: &elm::EcuId, code: obd::Dtc) -> Option<&FreezeFrame> {
+        self.freeze
+            .as_ref()
+            .ok()?
+            .iter()
+            .find(|f| f.ecu == *ecu && f.dtc == Some(code))
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -93,6 +111,8 @@ pub enum Event {
     Disconnected,
     Codes(Box<Codes>),
     Vehicle(Box<Vehicle>),
+    Readiness(Result<Vec<EcuReadiness>, Problem>),
+    Tests(Result<Vec<EcuTests>, Problem>),
     Reading(u8, Result<Reading, Problem>),
     LiveStopped,
     Cleared(Box<Report>),
@@ -146,6 +166,18 @@ fn problem_or<T>(r: Result<T, ElmError>) -> Result<T, Problem> {
     r.map_err(|e| explain(&e))
 }
 
+fn read_frames<L: Link>(elm: &mut Elm<L>) -> Result<Vec<FreezeFrame>, ElmError> {
+    let mut out = Vec::new();
+    for frame in 0..MAX_FREEZE_FRAMES {
+        let got = elm.read_freeze_frames(frame)?;
+        if got.is_empty() {
+            break;
+        }
+        out.extend(got);
+    }
+    Ok(out)
+}
+
 impl Session {
     fn new(commands: Receiver<Command>, events: Sender<Event>, wake: Waker) -> Self {
         Session {
@@ -196,6 +228,18 @@ impl Session {
             }
             Command::ReadCodes => self.read_codes(),
             Command::ReadVehicle => self.read_vehicle(),
+            Command::ReadReadiness => {
+                if let Some(elm) = &mut self.elm {
+                    let r = problem_or(elm.read_readiness());
+                    self.emit(Event::Readiness(r));
+                }
+            }
+            Command::ReadTests => {
+                if let Some(elm) = &mut self.elm {
+                    let r = problem_or(elm.read_tests());
+                    self.emit(Event::Tests(r));
+                }
+            }
             Command::StartLive(pids) => {
                 if self.elm.is_some() && !pids.is_empty() {
                     self.live = Some(Live {
@@ -305,13 +349,15 @@ impl Session {
                 stored: Ok(r.stored),
                 pending: Ok(r.pending),
                 permanent: problem_or(elm.read_permanent_dtcs()),
+                freeze: problem_or(read_frames(elm)),
             },
             Err(e) => {
                 let p = explain(&e);
                 Codes {
                     stored: Err(p.clone()),
                     pending: Err(p.clone()),
-                    permanent: Err(p),
+                    permanent: Err(p.clone()),
+                    freeze: Err(p),
                 }
             }
         };
