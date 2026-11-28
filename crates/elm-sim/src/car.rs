@@ -1,14 +1,20 @@
 use std::collections::BTreeMap;
+use std::sync::{Arc, Mutex};
 
+use kline_sim::{InitSupport, KlineEcu};
 use obd::{Dtc, bitmap_from_supported, encode_calibration_ids, encode_cvns};
 
 use crate::uds_ecu::UdsEcu;
+
+pub type SharedKlineEcu = Arc<Mutex<KlineEcu>>;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Bus {
     Can11,
     Can29,
     Iso9141,
+    Kwp5Baud,
+    KwpFast,
     Absent,
 }
 
@@ -18,7 +24,24 @@ impl Bus {
             Bus::Can11 => Some(6),
             Bus::Can29 => Some(7),
             Bus::Iso9141 => Some(3),
+            Bus::Kwp5Baud => Some(4),
+            Bus::KwpFast => Some(5),
             Bus::Absent => None,
+        }
+    }
+
+    pub fn is_kwp(self) -> bool {
+        matches!(self, Bus::Kwp5Baud | Bus::KwpFast)
+    }
+
+    pub fn kline_ecu(self) -> KlineEcu {
+        KlineEcu {
+            init: match self {
+                Bus::Kwp5Baud => InitSupport::FiveBaudOnly,
+                Bus::KwpFast => InitSupport::FastOnly,
+                _ => InitSupport::Both,
+            },
+            ..KlineEcu::default()
         }
     }
 
@@ -56,6 +79,7 @@ pub struct Car {
     pub allow_clear: bool,
     pub clears: usize,
     pub uds: Option<UdsEcu>,
+    pub kline: Option<SharedKlineEcu>,
     pub bus_log: Vec<String>,
     pub moving: bool,
     pub ticks: u32,
@@ -91,6 +115,7 @@ impl Default for Car {
             allow_clear: false,
             clears: 0,
             uds: Some(UdsEcu::new(SIM_VIN)),
+            kline: None,
             bus_log: Vec::new(),
             moving: false,
             ticks: 0,

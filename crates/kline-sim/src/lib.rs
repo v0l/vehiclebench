@@ -87,30 +87,40 @@ pub struct SimKLine {
     last_bus: Instant,
     last_response: Option<Instant>,
     echo: bool,
+    init_address: u8,
 }
 
 impl SimKLine {
     pub fn new(ecu: KlineEcu) -> (Self, Arc<Mutex<KlineEcu>>) {
         let shared = Arc::new(Mutex::new(ecu));
-        let start = Instant::now();
-        (
-            SimKLine {
-                ecu: shared.clone(),
-                state: State::Idle,
-                baud: KLINE_BAUD,
-                rx: VecDeque::new(),
-                frame: Vec::new(),
-                woken: false,
-                last_bus: start,
-                last_response: None,
-                echo: true,
-            },
-            shared,
-        )
+        (Self::attach(shared.clone()), shared)
+    }
+
+    pub fn attach(ecu: Arc<Mutex<KlineEcu>>) -> Self {
+        SimKLine {
+            ecu,
+            state: State::Idle,
+            baud: KLINE_BAUD,
+            rx: VecDeque::new(),
+            frame: Vec::new(),
+            woken: false,
+            last_bus: Instant::now(),
+            last_response: None,
+            echo: true,
+            init_address: SIM_KLINE_ADDRESS,
+        }
     }
 
     pub fn without_echo(mut self) -> Self {
         self.echo = false;
+        self
+    }
+
+    pub fn with_idle_bus(mut self) -> Self {
+        let idle = self.ecu().w5_min;
+        if let Some(t) = Instant::now().checked_sub(idle) {
+            self.last_bus = t;
+        }
         self
     }
 
@@ -301,15 +311,15 @@ impl KLine for SimKLine {
         }
         self.last_bus = Instant::now();
         if self.state == State::AwaitInvertedKb2 {
-            let (keys, address, drop) = {
+            let (keys, drop) = {
                 let e = self.ecu();
-                (e.keys, e.address, e.drop_inverted_address)
+                (e.keys, e.drop_inverted_address)
             };
             if byte == !keys.kb2 {
                 self.state = State::Connected;
                 self.last_response = Some(Instant::now());
                 if !drop {
-                    self.rx.push_back(!address);
+                    self.rx.push_back(!self.init_address);
                 }
             } else {
                 self.state = State::Idle;
@@ -346,9 +356,11 @@ impl KLine for SimKLine {
         self.last_bus = Instant::now();
         self.state = State::Idle;
         self.frame.clear();
-        if address != ours || support == InitSupport::FastOnly {
+        if (address != ours && address != OBD_FUNCTIONAL_ADDRESS) || support == InitSupport::FastOnly
+        {
             return Ok(());
         }
+        self.init_address = address;
         self.rx
             .extend([0x55, keys.kb1 | parity_bit(keys.kb1), keys.kb2]);
         self.state = State::AwaitInvertedKb2;

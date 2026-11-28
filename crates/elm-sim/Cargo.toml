@@ -10,4 +10,6 @@ rust-version.workspace = true
 link.workspace = true
 obd.workspace = true
 isotp.workspace = true
+kwp.workspace = true
+kline-sim.workspace = true
 clap.workspace = true

@@ -106,6 +106,18 @@ fn five_baud_init_reads_the_key_bytes() {
 }
 
 #[test]
+fn five_baud_init_to_the_obd_address_answers_with_its_inverse() {
+    let (mut c, ecu) = client(KlineEcu::default());
+    c.set_five_baud_address(Some(OBD_FUNCTIONAL_ADDRESS));
+    let conn = c.five_baud_init().unwrap().clone();
+    assert_eq!(conn.kind, InitKind::FiveBaud);
+    assert_eq!(c.read_ecu_identification(0x91).unwrap(), b"SIM-HW-01");
+    assert!(ecu.lock().unwrap().ignored.is_empty());
+    c.set_five_baud_address(Some(0x7A));
+    assert!(c.five_baud_init().is_err());
+}
+
+#[test]
 fn fast_init_gets_start_communication_answer() {
     let (mut c, _ecu) = client(KlineEcu::default());
     let conn = c.fast_init().unwrap().clone();

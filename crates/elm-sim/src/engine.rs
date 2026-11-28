@@ -1,4 +1,9 @@
-use std::time::Duration;
+use std::sync::{Arc, Mutex};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use kline_sim::SimKLine;
+use kwp::{KLine, KwpTiming, checksum, expected_len};
 
 use crate::car::{Bus, Car};
 use crate::profile::Profile;
@@ -21,6 +26,8 @@ struct Settings {
     flow_mode: u8,
     flow_header: Option<u32>,
     flow_data: Option<Vec<u8>>,
+    init_address: u8,
+    keywords: Option<(u8, u8)>,
 }
 
 impl Default for Settings {
@@ -41,6 +48,8 @@ impl Default for Settings {
             flow_mode: 0,
             flow_header: None,
             flow_data: None,
+            init_address: kwp::OBD_FUNCTIONAL_ADDRESS,
+            keywords: None,
         }
     }
 }
@@ -63,6 +72,8 @@ pub struct Engine {
     pub profile: Profile,
     settings: Settings,
     incoming: Option<Incoming>,
+    kline: Option<SimKLine>,
+    kline_last: Option<Instant>,
 }
 
 fn protocol_name(p: u8) -> &'static str {
@@ -78,6 +89,44 @@ fn protocol_name(p: u8) -> &'static str {
         9 => "ISO 15765-4 (CAN 29/250)",
         0xA => "SAE J1939 (CAN 29/250)",
         _ => "AUTO",
+    }
+}
+
+fn bus_init_text(protocol: u8, ok: bool) -> &'static str {
+    match (protocol == 5, ok) {
+        (true, true) => "BUS INIT: OK",
+        (true, false) => "BUS INIT: ERROR",
+        (false, true) => "BUS INIT: ...OK",
+        (false, false) => "BUS INIT: ...ERROR",
+    }
+}
+
+fn five_baud_init(line: &mut SimKLine, address: u8) -> Option<(u8, u8)> {
+    line.send_5baud(address).ok()?;
+    let wait = Duration::ZERO;
+    if line.read_byte(wait).ok()?? != 0x55 {
+        return None;
+    }
+    let kb1 = line.read_byte(wait).ok()??;
+    let kb2 = line.read_byte(wait).ok()??;
+    line.write_byte(!kb2).ok()?;
+    (line.read_byte(wait).ok()?? == !address).then_some((kb1, kb2))
+}
+
+fn fast_init(line: &mut SimKLine, start: &[u8]) -> Option<(u8, u8)> {
+    line.wake_up(Duration::from_millis(25), Duration::from_millis(50))
+        .ok()?;
+    for b in start {
+        line.write_byte(*b).ok()?;
+    }
+    let mut bytes = Vec::new();
+    while let Ok(Some(b)) = line.read_byte(Duration::ZERO) {
+        bytes.push(b);
+    }
+    let frame = kwp::decode(&bytes).ok()?;
+    match frame.data.as_slice() {
+        [0xC1, kb1, kb2] => Some((*kb1, *kb2)),
+        _ => None,
     }
 }
 
@@ -117,6 +166,8 @@ impl Engine {
             profile,
             settings: Settings::default(),
             incoming: None,
+            kline: None,
+            kline_last: None,
         }
     }
 
@@ -189,7 +240,15 @@ impl Engine {
                 s.formatting = true;
                 self.ok()
             }
-            "AT0" | "AT1" | "AT2" | "M0" | "M1" | "AL" | "NL" | "PC" | "CFC1" => self.ok(),
+            "AT0" | "AT1" | "AT2" | "M0" | "M1" | "AL" | "NL" | "CFC1" | "KW0" | "KW1" => {
+                self.ok()
+            }
+            "PC" => {
+                s.connected = None;
+                s.keywords = None;
+                self.kline = None;
+                self.ok()
+            }
             "CRA" => {
                 s.receive_address = None;
                 self.ok()
@@ -251,9 +310,18 @@ impl Engine {
                         s.protocol = p;
                         s.auto = auto || p == 0;
                         s.connected = None;
+                        s.keywords = None;
+                        self.kline = None;
                         return self.ok();
                     }
                     return self.question();
+                }
+                if let Some(rest) = cmd.strip_prefix("IIA")
+                    && rest.len() == 2
+                    && let Ok(v) = u8::from_str_radix(rest, 16)
+                {
+                    s.init_address = v;
+                    return self.ok();
                 }
                 if let Some(rest) = cmd.strip_prefix("ST")
                     && rest.len() == 2
@@ -313,22 +381,37 @@ impl Engine {
         }
     }
 
-    fn connect(&mut self, car: &Car) -> Result<Connect, Vec<String>> {
+    fn connect(&mut self, car: &mut Car) -> Result<Connect, Vec<String>> {
         if self.settings.connected.is_some() {
             return Ok(Connect::Quiet);
         }
-        let s = &mut self.settings;
-        let want = s.protocol;
+        let want = self.settings.protocol;
+        let auto = self.settings.auto;
         let car_p = car.bus.protocol();
-        if want == 0 || (s.auto && car_p != Some(want)) {
+        if want == 0 || (auto && car_p != Some(want)) {
             return match car_p {
+                Some(p) if car.bus.is_kwp() && !self.kline_init(car, p) => {
+                    Err(vec!["SEARCHING...".into(), "UNABLE TO CONNECT".into()])
+                }
                 Some(p) => {
-                    s.connected = Some(p);
+                    self.settings.connected = Some(p);
                     Ok(Connect::Searched)
                 }
                 None => Err(vec!["SEARCHING...".into(), "UNABLE TO CONNECT".into()]),
             };
         }
+        if car.bus.is_kwp() && matches!(want, 4 | 5) {
+            if !self.kline_init(car, want) {
+                return Err(vec![bus_init_text(want, false).into()]);
+            }
+            self.settings.connected = Some(want);
+            return Ok(if auto {
+                Connect::Quiet
+            } else {
+                Connect::BusInit
+            });
+        }
+        let s = &mut self.settings;
         if car_p == Some(want) {
             s.connected = Some(want);
             return Ok(if (3..=5).contains(&want) && !s.auto {
@@ -338,11 +421,166 @@ impl Engine {
             });
         }
         Err(vec![match want {
-            3..=5 => "BUS INIT: ...ERROR".into(),
+            3..=5 => bus_init_text(want, false).into(),
             6..=0xC if car.bus.is_can() => "NO DATA".into(),
             6..=0xC => "CAN ERROR".into(),
             _ => "NO DATA".into(),
         }])
+    }
+
+    fn kline_init(&mut self, car: &mut Car, protocol: u8) -> bool {
+        let bus = car.bus;
+        let ecu = car
+            .kline
+            .get_or_insert_with(|| Arc::new(Mutex::new(bus.kline_ecu())))
+            .clone();
+        let mut line = SimKLine::attach(ecu).without_echo().with_idle_bus();
+        self.kline = None;
+        self.settings.keywords = None;
+        let keywords = match protocol {
+            4 => five_baud_init(&mut line, self.settings.init_address),
+            5 => {
+                let start = self.kwp_frame(&[kwp::SID_START_COMMUNICATION]);
+                fast_init(&mut line, &start)
+            }
+            _ => None,
+        };
+        let Some(keywords) = keywords else {
+            return false;
+        };
+        car.bus_log.push(format!(
+            "kline init protocol {protocol} key bytes {:02X} {:02X}",
+            keywords.0, keywords.1
+        ));
+        self.settings.keywords = Some(keywords);
+        self.kline = Some(line);
+        self.kline_last = Some(Instant::now());
+        true
+    }
+
+    fn kwp_header(&self) -> (u8, u8, u8) {
+        match self.settings.header {
+            Some((v, 6)) => ((v >> 16) as u8, (v >> 8) as u8, v as u8),
+            _ => (0xC1, kwp::OBD_FUNCTIONAL_ADDRESS, kwp::TESTER_ADDRESS),
+        }
+    }
+
+    fn kwp_frame(&self, data: &[u8]) -> Vec<u8> {
+        let (fmt, target, source) = self.kwp_header();
+        let mut out = if fmt & 0x0F == 0 {
+            vec![fmt & 0xC0, target, source, data.len() as u8]
+        } else {
+            vec![(fmt & 0xC0) | data.len() as u8, target, source]
+        };
+        out.extend_from_slice(data);
+        out.push(checksum(&out));
+        out
+    }
+
+    fn kwp_line(&self, frame: &[u8]) -> String {
+        match kwp::decode(frame) {
+            Ok(f) if !self.settings.headers => self.hex(&f.data),
+            Ok(_) => self.hex(frame),
+            Err(_) => format!("{} <DATA ERROR", self.hex(frame)),
+        }
+    }
+
+    fn kline_request(&mut self, request: &[u8], car: &mut Car) -> Vec<String> {
+        let wakeup = Duration::from_secs(3);
+        if self.kline_last.is_some_and(|t| t.elapsed() >= wakeup)
+            && let Some(p) = self.settings.connected
+            && !self.kline_init(car, p)
+        {
+            return vec!["NO DATA".into()];
+        }
+        let gap = KwpTiming::default().p3_min;
+        if let Some(t) = self.kline_last {
+            let since = t.elapsed();
+            if since < gap {
+                thread::sleep(gap - since);
+            }
+        }
+        let frame = self.kwp_frame(request);
+        car.bus_log.push(format!("tester {}", hex_plain(&frame)));
+        let Some(line) = self.kline.as_mut() else {
+            return vec!["NO DATA".into()];
+        };
+        for b in &frame {
+            if line.write_byte(*b).is_err() {
+                return vec!["BUS ERROR".into()];
+            }
+        }
+        let mut bytes = Vec::new();
+        while let Ok(Some(b)) = line.read_byte(Duration::ZERO) {
+            bytes.push(b);
+        }
+        self.kline_last = Some(Instant::now());
+        let mut lines = Vec::new();
+        let mut at = 0;
+        while at < bytes.len() {
+            let rest = &bytes[at..];
+            let n = expected_len(rest).unwrap_or(rest.len()).min(rest.len());
+            car.bus_log.push(format!("ecu {}", hex_plain(&rest[..n])));
+            lines.push(self.kwp_line(&rest[..n]));
+            at += n;
+        }
+        if lines.is_empty() {
+            lines.push("NO DATA".into());
+        }
+        lines
+    }
+
+    fn kwp_obd_lines(&self, messages: Vec<Vec<u8>>) -> Vec<String> {
+        let keys = kwp::KeyBytes {
+            kb1: 0x8F,
+            kb2: 0x8F,
+        };
+        messages
+            .iter()
+            .filter_map(|m| {
+                kwp::encode(
+                    m,
+                    Some((kwp::Addressing::Physical, kwp::TESTER_ADDRESS, 0x10)),
+                    keys,
+                )
+                .ok()
+            })
+            .map(|f| self.kwp_line(&f))
+            .collect()
+    }
+
+    fn kline_at(&mut self, cmd: &str, car: &mut Car) -> Option<Outcome> {
+        let line = match cmd {
+            "FI" => {
+                if self.settings.protocol != 5 {
+                    return Some(self.question());
+                }
+                let ok = car.bus.is_kwp() && self.kline_init(car, 5);
+                self.settings.connected = ok.then_some(5);
+                bus_init_text(5, ok)
+            }
+            "SI" => {
+                let p = self.settings.protocol;
+                if !matches!(p, 3 | 4) {
+                    return Some(self.question());
+                }
+                let ok = match (p, car.bus) {
+                    (3, Bus::Iso9141) => true,
+                    (4, bus) if bus.is_kwp() => self.kline_init(car, 4),
+                    _ => false,
+                };
+                self.settings.connected = ok.then_some(p);
+                bus_init_text(p, ok)
+            }
+            "KW" => {
+                return Some(match self.settings.keywords {
+                    Some((a, b)) => Outcome::Lines(vec![format!("1:{a:02X} 2:{b:02X}")]),
+                    None => self.question(),
+                });
+            }
+            _ => return None,
+        };
+        Some(Outcome::Lines(vec![line.to_string()]))
     }
 
     fn can_lines(&self, bus: Bus, payload: &[u8]) -> Vec<String> {
@@ -647,10 +885,25 @@ impl Engine {
         let searching = connect == Connect::Searched;
         let mut lines = Vec::new();
         if connect == Connect::BusInit {
-            lines.push("BUS INIT: ...OK".to_string());
+            let p = self.settings.connected.unwrap_or(3);
+            lines.push(bus_init_text(p, true).to_string());
         }
         if car.bus.is_can() {
             lines.extend(self.can_request(request, car));
+            return Outcome::Obd { searching, lines };
+        }
+        if car.bus.is_kwp() {
+            if request.len() > 7 {
+                return Outcome::Lines(vec!["?".into()]);
+            }
+            if request[0] <= 0x0A {
+                match car.answer(request) {
+                    Some(m) if !m.is_empty() => lines.extend(self.kwp_obd_lines(m)),
+                    _ => lines.push("NO DATA".into()),
+                }
+            } else {
+                lines.extend(self.kline_request(request, car));
+            }
             return Outcome::Obd { searching, lines };
         }
         match car.answer(request) {
@@ -702,7 +955,10 @@ impl Engine {
         } else if cmd.is_empty() {
             Outcome::Lines(Vec::new())
         } else if let Some(rest) = cmd.strip_prefix("AT") {
-            self.at(rest)
+            match self.kline_at(rest, car) {
+                Some(o) => o,
+                None => self.at(rest),
+            }
         } else if let Some(rest) = cmd.strip_prefix("ST") {
             self.st(rest)
         } else {

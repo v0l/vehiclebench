@@ -134,6 +134,69 @@ fn permanent_codes_and_calibration_info() {
 }
 
 #[test]
+fn kwp_fast_init_with_a_physical_header() {
+    let car = Car {
+        bus: Bus::KwpFast,
+        ..Car::default()
+    };
+    let (mut l, sim) = spawn(Profile::genuine(), car);
+    ask(&mut l, "ATE0");
+    ask(&mut l, "ATL0");
+    assert_eq!(ask(&mut l, "ATSI"), "?\r\r");
+    assert_eq!(ask(&mut l, "ATSP5"), "OK\r\r");
+    assert_eq!(ask(&mut l, "ATKW"), "?\r\r");
+    assert_eq!(ask(&mut l, "ATSH8110F1"), "OK\r\r");
+    assert_eq!(ask(&mut l, "ATFI"), "BUS INIT: OK\r\r");
+    assert_eq!(ask(&mut l, "ATKW"), "1:EB 2:8F\r\r");
+    ask(&mut l, "ATH1");
+    let r = ask(&mut l, "1A91");
+    assert_eq!(r, "8B F1 10 5A 91 53 49 4D 2D 48 57 2D 30 31 BA\r\r");
+    ask(&mut l, "ATH0");
+    assert_eq!(ask(&mut l, "1A99"), "7F 1A 31\r\r");
+    let log = sim.car.lock().unwrap().bus_log.clone();
+    assert!(log.contains(&"tester 82 10 F1 1A 91 2E".to_string()), "{log:?}");
+    let ecu = sim.car.lock().unwrap().kline.clone().unwrap();
+    assert!(ecu.lock().unwrap().ignored.is_empty(), "{:?}", ecu.lock().unwrap().ignored);
+}
+
+#[test]
+fn kwp_slow_init_and_the_wrong_init() {
+    let car = Car {
+        bus: Bus::Kwp5Baud,
+        ..Car::default()
+    };
+    let (mut l, _sim) = spawn(Profile::genuine(), car);
+    ask(&mut l, "ATE0");
+    ask(&mut l, "ATL0");
+    ask(&mut l, "ATSP5");
+    assert_eq!(ask(&mut l, "ATFI"), "BUS INIT: ERROR\r\r");
+    ask(&mut l, "ATSP4");
+    assert_eq!(ask(&mut l, "ATFI"), "?\r\r");
+    assert_eq!(ask(&mut l, "ATIIA7A"), "OK\r\r");
+    assert_eq!(ask(&mut l, "ATSI"), "BUS INIT: ...ERROR\r\r");
+    ask(&mut l, "ATIIA33");
+    assert_eq!(ask(&mut l, "ATSI"), "BUS INIT: ...OK\r\r");
+    assert_eq!(ask(&mut l, "ATKW"), "1:6B 2:8F\r\r");
+    assert_eq!(ask(&mut l, "1840FF00"), "58 02 01 33 E0 03 00 60\r\r");
+    assert_eq!(ask(&mut l, "03"), "43 01 33 04 20 00 00\r\r");
+}
+
+#[test]
+fn kwp_bus_found_by_the_search_and_pending_answers() {
+    let car = Car {
+        bus: Bus::KwpFast,
+        ..Car::default()
+    };
+    let (mut l, _sim) = spawn(Profile::genuine(), car);
+    ask(&mut l, "ATE0");
+    ask(&mut l, "ATL0");
+    assert_eq!(ask(&mut l, "0100"), "SEARCHING...\r41 00 98 1A 80 13\r\r");
+    assert_eq!(ask(&mut l, "ATDPN"), "A5\r\r");
+    ask(&mut l, "ATSH8110F1");
+    assert_eq!(ask(&mut l, "2102"), "7F 21 78\r61 02 82\r\r");
+}
+
+#[test]
 fn moving_car_changes_engine_speed_between_reads() {
     let car = Car {
         moving: true,

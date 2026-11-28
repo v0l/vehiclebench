@@ -49,6 +49,7 @@ pub struct KwpClient<K: KLine> {
     pub init_timing: InitTiming,
     connection: Option<Connection>,
     target: u8,
+    five_baud_address: Option<u8>,
     addressing: Addressing,
     last_activity: Option<Instant>,
     pending_seen: usize,
@@ -63,6 +64,7 @@ impl<K: KLine> KwpClient<K> {
             init_timing: InitTiming::default(),
             connection: None,
             target,
+            five_baud_address: None,
             addressing: Addressing::Physical,
             last_activity: None,
             pending_seen: 0,
@@ -96,6 +98,14 @@ impl<K: KLine> KwpClient<K> {
         } else {
             Addressing::Physical
         };
+    }
+
+    pub fn set_five_baud_address(&mut self, address: Option<u8>) {
+        self.five_baud_address = address;
+    }
+
+    pub fn set_target(&mut self, target: u8) {
+        self.target = target;
     }
 
     fn read_init_byte(&mut self, stage: &'static str, wait: Duration) -> Result<u8, KwpError> {
@@ -136,8 +146,9 @@ impl<K: KLine> KwpClient<K> {
         self.connection = None;
         self.idle_wait();
         let it = self.init_timing;
+        let address = self.five_baud_address.unwrap_or(self.target);
         self.line.flush_input()?;
-        self.line.send_5baud(self.target)?;
+        self.line.send_5baud(address)?;
         self.line.set_baud(KLINE_BAUD)?;
         let sync = self.read_init_byte("sync byte after the 5 baud address", it.w1_max)?;
         if sync != 0x55 {
@@ -152,10 +163,10 @@ impl<K: KLine> KwpClient<K> {
         thread::sleep(it.w4);
         self.write_checked(!kb2)?;
         let inv = self.read_init_byte("inverted address", it.w4_max)?;
-        if inv != !self.target {
+        if inv != !address {
             return Err(KwpError::InitMismatch {
                 stage: "inverted address",
-                expected: !self.target,
+                expected: !address,
                 got: inv,
             });
         }

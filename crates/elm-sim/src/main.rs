@@ -2,7 +2,9 @@ use std::net::TcpListener;
 use std::sync::{Arc, Mutex};
 
 use clap::Parser;
-use elm_sim::{Car, PROFILE_NAMES, Profile, Replay, bus_by_name, serve_replay_listener, serve_tcp};
+use elm_sim::{
+    BUS_NAMES, Car, PROFILE_NAMES, Profile, Replay, bus_by_name, serve_replay_listener, serve_tcp,
+};
 
 #[derive(Parser)]
 #[command(
@@ -18,7 +20,11 @@ struct Args {
         help = "genuine, clone, clone-v15, stn, slow or unknown"
     )]
     profile: String,
-    #[arg(long, default_value = "can11", help = "can11, can29, iso9141 or none")]
+    #[arg(
+        long,
+        default_value = "can11",
+        help = "can11, can29, iso9141, kwp-5baud, kwp-fast or none"
+    )]
     bus: String,
     #[arg(long, help = "let mode 04 and UDS service 14 clear the codes")]
     allow_clear: bool,
@@ -75,8 +81,9 @@ fn main() -> std::process::ExitCode {
     };
     let Some(bus) = bus_by_name(&args.bus) else {
         eprintln!(
-            "unknown bus {:?}, pick can11, can29, iso9141 or none",
-            args.bus
+            "unknown bus {:?}, pick one of {}",
+            args.bus,
+            BUS_NAMES.join(", ")
         );
         return std::process::ExitCode::from(2);
     };
