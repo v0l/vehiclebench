@@ -3,9 +3,10 @@ use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
+use can_net_sim::NetPort;
 use link::{Link, LinkError, PipeLink, pipe_links};
 
-use crate::car::Car;
+use crate::car::{Bus, Car};
 use crate::engine::Engine;
 use crate::profile::Profile;
 use crate::replay::{Replay, serve_replay};
@@ -36,6 +37,26 @@ pub fn serve<L: Link>(mut link: L, profile: Profile, car: SharedCar) {
             .chars()
             .filter(|c| *c != '\n')
             .collect();
+        let cmd: String = text
+            .chars()
+            .filter(|c| !c.is_whitespace())
+            .flat_map(char::to_uppercase)
+            .collect();
+        let port = if cmd == "ATMA" {
+            car.lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .network
+                .clone()
+        } else {
+            None
+        };
+        if let Some(port) = port {
+            let bus = car.lock().unwrap_or_else(|e| e.into_inner()).bus;
+            if !monitor(&mut link, &engine, &port, bus, &text) {
+                return;
+            }
+            continue;
+        }
         let chunks = {
             let mut car = car.lock().unwrap_or_else(|e| e.into_inner());
             engine.handle(&text, &mut car)
@@ -66,6 +87,42 @@ pub fn serve<L: Link>(mut link: L, profile: Profile, car: SharedCar) {
             }
         }
     }
+}
+
+fn monitor<L: Link>(link: &mut L, engine: &Engine, port: &NetPort, bus: Bus, raw: &str) -> bool {
+    if link.send(&engine.echo(raw)).is_err() {
+        return false;
+    }
+    port.drain();
+    port.set_listening(true);
+    let eol = engine.eol();
+    let alive = loop {
+        link.set_timeout(Duration::from_millis(1));
+        match link.read_until(b'\r') {
+            Ok(_) => break true,
+            Err(LinkError::Timeout { partial, .. }) if !partial.is_empty() => break true,
+            Err(LinkError::Timeout { .. }) => {}
+            Err(_) => break false,
+        }
+        let mut out = String::new();
+        let mut wait = Duration::from_millis(5);
+        while let Some((_, f)) = port.recv_frame(wait) {
+            wait = Duration::ZERO;
+            if let Some(line) = engine.monitor_line(bus, f.id.raw(), &f.data) {
+                out.push_str(&line);
+                out.push_str(eol);
+            }
+        }
+        if !out.is_empty() && link.send(out.as_bytes()).is_err() {
+            break false;
+        }
+    };
+    port.set_listening(false);
+    alive && link.send(format!("STOPPED{eol}{eol}>").as_bytes()).is_ok()
+}
+
+pub fn spawn_network(profile: Profile, port: NetPort) -> (PipeLink, SimHandle) {
+    spawn(profile, Car::on_network(port))
 }
 
 pub struct SimHandle {
@@ -164,7 +221,11 @@ pub fn serve_replay_listener(
     Ok(())
 }
 
-struct TcpServerStream(std::net::TcpStream);
+pub fn tcp_link(stream: std::net::TcpStream, peer: &str) -> link::StreamLink<TcpServerStream> {
+    link::StreamLink::new(TcpServerStream(stream), format!("tcp client {peer}"))
+}
+
+pub struct TcpServerStream(std::net::TcpStream);
 
 impl link::ByteStream for TcpServerStream {
     fn write_all(&mut self, bytes: &[u8]) -> std::io::Result<()> {

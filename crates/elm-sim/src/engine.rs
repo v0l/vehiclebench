@@ -1,7 +1,10 @@
+use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use can_net_sim::NetPort;
+use isotp::{CanFrame, CanId, Fed, Reassembler};
 use kline_sim::SimKLine;
 use kwp::{KLine, KwpTiming, checksum, expected_len};
 
@@ -28,6 +31,9 @@ struct Settings {
     flow_data: Option<Vec<u8>>,
     init_address: u8,
     keywords: Option<(u8, u8)>,
+    can_filter: Option<u32>,
+    can_mask: Option<u32>,
+    timeout_ms: u64,
 }
 
 impl Default for Settings {
@@ -50,6 +56,9 @@ impl Default for Settings {
             flow_data: None,
             init_address: kwp::OBD_FUNCTIONAL_ADDRESS,
             keywords: None,
+            can_filter: None,
+            can_mask: None,
+            timeout_ms: 200,
         }
     }
 }
@@ -247,8 +256,10 @@ impl Engine {
                 self.kline = None;
                 self.ok()
             }
-            "CRA" => {
+            "CRA" | "AR" => {
                 s.receive_address = None;
+                s.can_filter = None;
+                s.can_mask = None;
                 self.ok()
             }
             "R0" => {
@@ -323,8 +334,23 @@ impl Engine {
                 }
                 if let Some(rest) = cmd.strip_prefix("ST")
                     && rest.len() == 2
-                    && u8::from_str_radix(rest, 16).is_ok()
+                    && let Ok(v) = u8::from_str_radix(rest, 16)
                 {
+                    s.timeout_ms = if v == 0 { 200 } else { u64::from(v) * 4 };
+                    return self.ok();
+                }
+                if let Some(rest) = cmd.strip_prefix("CF")
+                    && matches!(rest.len(), 3 | 8)
+                    && let Ok(v) = u32::from_str_radix(rest, 16)
+                {
+                    s.can_filter = Some(v);
+                    return self.ok();
+                }
+                if let Some(rest) = cmd.strip_prefix("CM")
+                    && matches!(rest.len(), 3 | 8)
+                    && let Ok(v) = u32::from_str_radix(rest, 16)
+                {
+                    s.can_mask = Some(v);
                     return self.ok();
                 }
                 if let Some(rest) = cmd.strip_prefix("SH")
@@ -867,6 +893,185 @@ impl Engine {
         }
     }
 
+    fn net_accepts(&self, bus: Bus, id: u32, monitor: bool) -> bool {
+        let s = &self.settings;
+        if let Some(ra) = s.receive_address {
+            return id == ra;
+        }
+        if s.can_filter.is_some() || s.can_mask.is_some() {
+            let full = if bus.is_29bit() { 0x1FFF_FFFF } else { 0x7FF };
+            let mask = s.can_mask.unwrap_or(full);
+            return id & mask == s.can_filter.unwrap_or(0) & mask;
+        }
+        if monitor {
+            return true;
+        }
+        if bus.is_29bit() {
+            id & 0x1FFF_FF00 == 0x18DA_F100
+        } else {
+            (0x7E8..=0x7EF).contains(&id)
+        }
+    }
+
+    fn can_id(bus: Bus, raw: u32) -> CanId {
+        if bus.is_29bit() {
+            CanId::extended(raw)
+        } else {
+            CanId::standard(raw)
+        }
+    }
+
+    fn net_flow_control(&self, port: &NetPort, bus: Bus, from: u32) {
+        let s = &self.settings;
+        let partner = if bus.is_29bit() {
+            0x18DA_0000 | ((from & 0xFF) << 8) | ((from >> 8) & 0xFF)
+        } else {
+            from.wrapping_sub(8)
+        };
+        let id = match (s.flow_mode, s.flow_header) {
+            (1, Some(h)) => h,
+            _ => partner,
+        };
+        let mut data = match (&s.flow_data, s.flow_mode) {
+            (Some(d), 1 | 2) => d.clone(),
+            _ => vec![0x30, 0, 0],
+        };
+        data.resize(8, 0);
+        port.send_frame(CanFrame::new(Self::can_id(bus, id), &data));
+    }
+
+    fn net_exchange(&self, port: &NetPort, bus: Bus, frame: &[u8]) -> Vec<(u32, Vec<u8>)> {
+        let target = self.target_id(bus);
+        port.drain();
+        port.set_listening(true);
+        port.send_frame(CanFrame::new(Self::can_id(bus, target), frame));
+        if !self.settings.responses {
+            port.set_listening(false);
+            return Vec::new();
+        }
+        let gap = Duration::from_millis(40.min(self.settings.timeout_ms));
+        let mut deadline = Instant::now() + Duration::from_millis(self.settings.timeout_ms);
+        let mut out = Vec::new();
+        loop {
+            let left = deadline.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                break;
+            }
+            let Some((_, f)) = port.recv_frame(left) else {
+                break;
+            };
+            let raw = f.id.raw();
+            if !self.net_accepts(bus, raw, false) {
+                continue;
+            }
+            let pci = f.data.first().copied().unwrap_or(0);
+            if pci >> 4 == 1 {
+                self.net_flow_control(port, bus, raw);
+            }
+            let pending =
+                pci >> 4 == 0 && f.data.len() >= 4 && f.data[1] == 0x7F && f.data[3] == 0x78;
+            deadline = Instant::now() + if pending { Duration::from_secs(5) } else { gap };
+            out.push((raw, f.data));
+        }
+        port.set_listening(false);
+        out
+    }
+
+    fn frame_text(&self, bus: Bus, id: u32, data: &[u8]) -> String {
+        if self.settings.headers {
+            let sep = if self.settings.spaces { " " } else { "" };
+            format!("{}{sep}{}", self.id_text(bus, id), self.hex(data))
+        } else {
+            self.hex(data)
+        }
+    }
+
+    fn net_request(&mut self, request: &[u8], port: &NetPort, bus: Bus) -> Vec<String> {
+        if self.settings.formatting && request.len() > 7 {
+            return vec!["?".into()];
+        }
+        if request.is_empty() {
+            return vec!["?".into()];
+        }
+        let frame = if self.settings.formatting {
+            let mut f = vec![request.len() as u8];
+            f.extend_from_slice(request);
+            f.resize(8, 0);
+            f
+        } else {
+            request.to_vec()
+        };
+        let frames = self.net_exchange(port, bus, &frame);
+        if !self.settings.responses {
+            return Vec::new();
+        }
+        if frames.is_empty() {
+            return vec!["NO DATA".into()];
+        }
+        let drop_rest = self.profile.drops_consecutive_frames;
+        let mut lines = Vec::new();
+        if !self.settings.formatting {
+            for (id, data) in &frames {
+                lines.push(self.frame_text(bus, *id, data));
+            }
+            return lines;
+        }
+        if self.settings.headers {
+            for (id, data) in &frames {
+                let kind = data.first().map_or(0, |p| p >> 4);
+                if kind == 3 || (drop_rest && kind == 2) {
+                    continue;
+                }
+                lines.push(self.frame_text(bus, *id, data));
+            }
+            return lines;
+        }
+        let sep = if self.settings.spaces { " " } else { "" };
+        let mut parts: BTreeMap<u32, Reassembler> = BTreeMap::new();
+        for (id, data) in &frames {
+            let kind = data.first().map_or(0, |p| p >> 4);
+            if kind == 1 {
+                let length = (usize::from(data[0] & 0x0F) << 8) | usize::from(data[1]);
+                lines.push(format!("{length:03X}"));
+                lines.push(format!("0:{sep}{}", self.hex(&data[2..])));
+            } else if kind == 2 && !drop_rest {
+                lines.push(format!(
+                    "{:X}:{sep}{}",
+                    data[0] & 0x0F,
+                    self.hex(&data[1..])
+                ));
+            }
+            let r = parts.entry(*id).or_default();
+            if let Ok(Fed::Message(payload)) = r.feed(Self::can_id(bus, *id), data)
+                && kind == 0
+            {
+                lines.push(self.hex(&payload));
+            }
+        }
+        lines
+    }
+
+    pub fn monitor_line(&self, bus: Bus, id: u32, data: &[u8]) -> Option<String> {
+        self.net_accepts(bus, id, true)
+            .then(|| self.frame_text(bus, id, data))
+    }
+
+    pub fn eol(&self) -> &'static str {
+        if self.settings.linefeeds {
+            "\r\n"
+        } else {
+            "\r"
+        }
+    }
+
+    pub fn echo(&self, raw_line: &str) -> Vec<u8> {
+        if self.settings.echo {
+            format!("{raw_line}{}", self.eol()).into_bytes()
+        } else {
+            Vec::new()
+        }
+    }
+
     fn obd(&mut self, request: &[u8], car: &mut Car) -> Outcome {
         let connect = match self.connect(car) {
             Ok(c) => c,
@@ -887,6 +1092,10 @@ impl Engine {
             lines.push(bus_init_text(p, true).to_string());
         }
         if car.bus.is_can() {
+            if let Some(port) = car.network.clone() {
+                lines.extend(self.net_request(request, &port, car.bus));
+                return Outcome::Obd { searching, lines };
+            }
             lines.extend(self.can_request(request, car));
             return Outcome::Obd { searching, lines };
         }

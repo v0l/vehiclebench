@@ -13,3 +13,8 @@ isotp.workspace = true
 kwp.workspace = true
 kline-sim.workspace = true
 clap.workspace = true
+can-net-sim.workspace = true
+
+[features]
+default = []
+socketcan = ["can-net-sim/socketcan"]

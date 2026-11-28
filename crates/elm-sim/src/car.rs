@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
+use can_net_sim::NetPort;
 use kline_sim::{InitSupport, KlineEcu};
 use obd::{Dtc, bitmap_from_supported, encode_calibration_ids, encode_cvns};
 
@@ -83,6 +84,7 @@ pub struct Car {
     pub bus_log: Vec<String>,
     pub moving: bool,
     pub ticks: u32,
+    pub network: Option<NetPort>,
 }
 
 pub const SIM_VIN: &str = "1D4GP00R55B123456";
@@ -119,6 +121,7 @@ impl Default for Car {
             bus_log: Vec::new(),
             moving: false,
             ticks: 0,
+            network: None,
         }
     }
 }
@@ -128,6 +131,21 @@ const SERVICE_NOT_SUPPORTED: u8 = 0x11;
 const CONDITIONS_NOT_CORRECT: u8 = 0x22;
 
 impl Car {
+    pub fn on_network(port: NetPort) -> Self {
+        let bus = if port.is_29bit() {
+            Bus::Can29
+        } else {
+            Bus::Can11
+        };
+        port.set_listening(false);
+        Car {
+            bus,
+            uds: None,
+            network: Some(port),
+            ..Car::default()
+        }
+    }
+
     fn supported(&self) -> Vec<u8> {
         let mut pids: Vec<u8> = self.values.keys().copied().collect();
         pids.push(0x01);

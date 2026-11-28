@@ -1,4 +1,5 @@
 use std::any::Any;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::thread::{self, JoinHandle};
@@ -16,6 +17,7 @@ pub struct Port {
     pub name: String,
     pub bus: usize,
     tx: Sender<(Nanos, CanFrame)>,
+    listening: Arc<AtomicBool>,
 }
 
 impl Node for Port {
@@ -24,7 +26,9 @@ impl Node for Port {
     }
 
     fn frame(&mut self, cx: &mut Cx, _bus: usize, frame: &CanFrame) {
-        let _ = self.tx.send((cx.now, frame.clone()));
+        if self.listening.load(Ordering::SeqCst) {
+            let _ = self.tx.send((cx.now, frame.clone()));
+        }
     }
 
     fn as_any(&self) -> &dyn Any {
@@ -110,6 +114,8 @@ impl Runner {
 
     pub fn port(&self, name: &str) -> NetPort {
         let (tx, rx) = channel();
+        let listening = Arc::new(AtomicBool::new(true));
+        let flag = listening.clone();
         let (node, bus, name) = self.with(|net| {
             let bus = net.tester_bus;
             let node = net.sim.add_node(
@@ -117,6 +123,7 @@ impl Runner {
                     name: name.to_string(),
                     bus,
                     tx,
+                    listening: flag,
                 }),
                 &[bus],
             );
@@ -128,6 +135,7 @@ impl Runner {
             bus,
             name,
             rx: Arc::new(Mutex::new(rx)),
+            listening,
         }
     }
 
@@ -178,6 +186,7 @@ pub struct NetPort {
     bus: usize,
     name: String,
     rx: Arc<Mutex<Receiver<(Nanos, CanFrame)>>>,
+    listening: Arc<AtomicBool>,
 }
 
 impl std::fmt::Debug for NetPort {
@@ -189,6 +198,17 @@ impl std::fmt::Debug for NetPort {
 impl NetPort {
     pub fn runner(&self) -> &Runner {
         &self.runner
+    }
+
+    pub fn set_listening(&self, on: bool) {
+        self.listening.store(on, Ordering::SeqCst);
+        if !on {
+            self.drain();
+        }
+    }
+
+    pub fn is_29bit(&self) -> bool {
+        self.runner.with(|n| n.file.is_29bit())
     }
 
     pub fn send_frame(&self, frame: CanFrame) {
