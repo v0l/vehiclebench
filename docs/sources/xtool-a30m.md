@@ -262,8 +262,8 @@ Only `60 C9`, `60 20` and `60 C0` were sent. Fixture: `tests/fixtures/xtool_a30m
 | Sequence echo | Both frames echo the request sequence, including 0 for a link test right after connect |
 | Check byte | XOR of all bytes of the frame including the check byte is 0 on every frame, for both frames |
 | Voltage | `30 83` and `30 8E` seen: 1 mV per bit, 12.42 V and 12.43 V against 12.47 V on the supply |
-| Firmware `60 C0` | Data item of 4 bytes. One run gave `77 10 27 80`, an earlier run `00 10 00 80`, so bytes 0 and 2 vary between runs and the meaning of the version bytes is not settled |
-| Stability | The dongle stopped answering after a few commands in each run and beeped. Cause not found, possibly an idle or watchdog timeout, or too fast a command rate |
+| Firmware `60 C0` | Data item of 4 bytes, `77 10 27 80` in all 20 reads of a second session (spaced 0.3 s to 100 s, across 8 separate connections). The app uses bytes 2 and 3, shown as `27.80`. The earlier `00 10 00 80` was not seen again, so it was likely read before the VCI had finished starting. Bytes 0 and 1 (`77 10`) are not used and their meaning is unknown |
+| Stability | Second session: no dropout and no beep. Commands at 0.3 s, 1.5 s, 5 s, 6 s, 30 s and 100 s gaps, 7 to 9 commands per connection, all answered with an acknowledge and data. Pacing and keep-alive are therefore not needed, and the earlier dropouts were not reproduced, so their cause is open (the jadx and ghidra dumps show no keep-alive timer). The supply was not logged, so a sag at a beep is not known. Fixture: six spaced `60 C0` reads |
 
 An answer to the voltage request, built by the script for sequence 2 and a reading of `0C 1C`, would look like:
 
