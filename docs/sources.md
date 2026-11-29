@@ -195,7 +195,7 @@ Not covered: GATT tables from a vendor document for vLinker and Vgate, the OBDLi
 
 Covered: all legislated OBD-II fault codes on any compliant car, services 03, 07 and 0A and clear with 04, with the DTC byte decoding from the standard. UDS fault reading through 0x19 and clearing through 0x14 on cars that speak UDS. Raw code numbers always show.
 
-Not covered: manufacturer code text. Generic code text is not copied from any source. Wal33D's generic files were compared with SAE J2012 2002 (54% close match on 200 codes, 68% ignoring location) and stay `study`. What ships instead is `data/dtc/generic.toml`: 1,964 generic code numbers that J2012 2002 confirms, each described by fields (part, fault, place) and rendered as a sentence from our own vocabulary, for example `Bank 1 sensor 2 oxygen sensor: circuit voltage low`. Other codes show system, range and group. No source holds manufacturer code text that we may ship; that comes only by user import from DDT, EDIABAS, ODX or CBF files.
+Not covered: manufacturer code text. Generic code text is not copied from any source. Wal33D's generic files were compared with SAE J2012 2002 (54% close match on 200 codes, 68% ignoring location) and stay `study`. What ships instead is `data/dtc/generic.toml`: 1,988 generic code numbers that J2012 2002 confirms, each described by fields (part, fault, place) and rendered as a sentence from our own vocabulary, for example `Bank 1 sensor 2 oxygen sensor: circuit voltage low`. Other codes show system, range and group. No source holds manufacturer code text that we may ship; that comes only by user import from DDT, EDIABAS, ODX or CBF files.
 
 ### Live data
 
@@ -225,4 +225,4 @@ Not covered: any shipped function for a named car. The two Mercedes JSON files i
 - Done: OBDLink, vLinker and Vgate documents (`docs/sources/elm327_adapters.md`). Open: GATT tables from a vendor, measurement on hardware.
 - Done: DBC repositories (`docs/sources/dbc_repos.md`).
 - Done: ISO 15031 titles and UDS identifier ranges (`docs/sources/iso_checks.md`). Open: edition years, 2013 and 2020 range tables, SAE J2012 titles.
-- Done: Wal33D cross-check (`docs/sources/dtc_crosscheck.md`) and our own descriptions for the confirmed codes (`data/dtc/generic.toml`, see "Our own descriptions" in the cross-check). Open: the 25 codes dropped for a bank, sensor, cylinder or letter that the scan and Wal33D disagree on need a person with the page open.
+- Done: Wal33D cross-check (`docs/sources/dtc_crosscheck.md`) and our own descriptions for the confirmed codes (`data/dtc/generic.toml`, see "Our own descriptions" in the cross-check). Open: P2605 is left out because its heater letter differs between the 2002 edition and later lists.

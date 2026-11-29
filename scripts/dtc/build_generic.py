@@ -1284,6 +1284,16 @@ def toml_value(v):
     return str(v) if isinstance(v, int) else f'"{v}"'
 
 
+CHECKED_BY_EYE = {
+    "P0042": {}, "P0053": {}, "P0132": {}, "P0150": {}, "P0153": {}, "P0211": {},
+    "P0261": {}, "P0284": {}, "P0293": {}, "P0393": {}, "P0681": {}, "P2117": {},
+    "P2209": {"drop": ["sensor"]}, "P2214": {}, "P2234": {}, "P2239": {}, "P2254": {},
+    "P2627": {}, "P2630": {}, "P3481": {}, "P3482": {}, "P3484": {}, "P3486": {},
+    "P3487": {},
+}
+
+EDITION_CONFLICT = {"P2605"}
+
 FIELDS = ["part", "fault", "bank", "sensor", "unit", "cylinder", "letter", "number", "module"]
 
 if __name__ == "__main__":
@@ -1292,10 +1302,15 @@ if __name__ == "__main__":
     rows = {}
     dropped = []
     for code in sorted(found):
-        if disagrees(code, known[code], scanned):
+        if code in EDITION_CONFLICT:
+            dropped.append(code)
+            continue
+        if code not in CHECKED_BY_EYE and disagrees(code, known[code], scanned):
             dropped.append(code)
             continue
         rows[code] = describe(code, known[code])
+        for field in CHECKED_BY_EYE.get(code, {}).get("drop", []):
+            rows[code].pop(field, None)
     for code, row in rows.items():
         template = PARTS[row["part"]].replace("{module}", MODULE_KEYS.get(row.get("module"), ""))
         for field in ("letter", "number"):

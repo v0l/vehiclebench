@@ -642,6 +642,7 @@ P0038 = { part = "oxygen_sensor_heater", fault = "control_high", bank = 1, senso
 P0039 = { part = "bypass_valve", fault = "control_range", letter = "A" }
 P0040 = { part = "oxygen_sensor_pair", fault = "swapped", sensor = 1 }
 P0041 = { part = "oxygen_sensor_pair", fault = "swapped", sensor = 2 }
+P0042 = { part = "oxygen_sensor_heater", fault = "control_circuit", bank = 1, sensor = 3 }
 P0043 = { part = "oxygen_sensor_heater", fault = "control_low", bank = 1, sensor = 3 }
 P0044 = { part = "oxygen_sensor_heater", fault = "control_high", bank = 1, sensor = 3 }
 P0045 = { part = "boost_control", fault = "open", letter = "A" }
@@ -652,6 +653,7 @@ P0049 = { part = "turbo", fault = "overspeed", letter = "A" }
 P0050 = { part = "oxygen_sensor_heater", fault = "control_circuit", bank = 2, sensor = 1 }
 P0051 = { part = "oxygen_sensor_heater", fault = "control_low", bank = 2, sensor = 1 }
 P0052 = { part = "oxygen_sensor_heater", fault = "control_high", bank = 2, sensor = 1 }
+P0053 = { part = "oxygen_sensor_heater_resistance", fault = "resistance_wrong", bank = 1, sensor = 1 }
 P0054 = { part = "oxygen_sensor_heater_resistance", fault = "resistance_wrong", bank = 1, sensor = 2 }
 P0055 = { part = "oxygen_sensor_heater_resistance", fault = "resistance_wrong", bank = 1, sensor = 3 }
 P0056 = { part = "oxygen_sensor_heater", fault = "control_circuit", bank = 2, sensor = 2 }
@@ -730,6 +732,7 @@ P0128 = { part = "thermostat", fault = "warms_too_slowly" }
 P0129 = { part = "barometric", fault = "below_limit" }
 P0130 = { part = "oxygen_sensor", fault = "circuit", bank = 1, sensor = 1 }
 P0131 = { part = "oxygen_sensor", fault = "low_voltage", bank = 1, sensor = 1 }
+P0132 = { part = "oxygen_sensor", fault = "high_voltage", bank = 1, sensor = 1 }
 P0133 = { part = "oxygen_sensor", fault = "slow_response", bank = 1, sensor = 1 }
 P0134 = { part = "oxygen_sensor", fault = "no_activity", bank = 1, sensor = 1 }
 P0135 = { part = "oxygen_sensor_heater", fault = "circuit", bank = 1, sensor = 1 }
@@ -747,8 +750,10 @@ P0146 = { part = "oxygen_sensor", fault = "no_activity", bank = 1, sensor = 3 }
 P0147 = { part = "oxygen_sensor_heater", fault = "circuit", bank = 1, sensor = 3 }
 P0148 = { part = "fuel_delivery", fault = "error" }
 P0149 = { part = "fuel_timing", fault = "error" }
+P0150 = { part = "oxygen_sensor", fault = "circuit", bank = 2, sensor = 1 }
 P0151 = { part = "oxygen_sensor", fault = "low_voltage", bank = 2, sensor = 1 }
 P0152 = { part = "oxygen_sensor", fault = "high_voltage", bank = 2, sensor = 1 }
+P0153 = { part = "oxygen_sensor", fault = "slow_response", bank = 2, sensor = 1 }
 P0154 = { part = "oxygen_sensor", fault = "no_activity", bank = 2, sensor = 1 }
 P0155 = { part = "oxygen_sensor_heater", fault = "circuit", bank = 2, sensor = 1 }
 P0156 = { part = "oxygen_sensor", fault = "circuit", bank = 2, sensor = 2 }
@@ -806,6 +811,7 @@ P0207 = { part = "injector", fault = "circuit", cylinder = 7, letter = "A" }
 P0208 = { part = "injector", fault = "circuit", cylinder = 8, letter = "A" }
 P0209 = { part = "injector", fault = "circuit", cylinder = 9, letter = "A" }
 P0210 = { part = "injector", fault = "circuit", cylinder = 10, letter = "A" }
+P0211 = { part = "injector", fault = "circuit", cylinder = 11, letter = "A" }
 P0212 = { part = "injector", fault = "circuit", cylinder = 12, letter = "A" }
 P0213 = { part = "cold_start_injector", fault = "fault", number = "1" }
 P0214 = { part = "cold_start_injector", fault = "fault", number = "2" }
@@ -855,6 +861,7 @@ P0257 = { part = "injection_pump", fault = "range", letter = "B" }
 P0258 = { part = "injection_pump", fault = "reads_low", letter = "B" }
 P0259 = { part = "injection_pump", fault = "reads_high", letter = "B" }
 P0260 = { part = "injection_pump", fault = "intermittent", letter = "B" }
+P0261 = { part = "injector", fault = "low", cylinder = 1, letter = "A" }
 P0262 = { part = "injector", fault = "high", cylinder = 1, letter = "A" }
 P0263 = { part = "cylinder_balance", fault = "out_of_balance", cylinder = 1 }
 P0264 = { part = "injector", fault = "low", cylinder = 2, letter = "A" }
@@ -877,6 +884,7 @@ P0280 = { part = "injector", fault = "high", cylinder = 7, letter = "A" }
 P0281 = { part = "cylinder_balance", fault = "out_of_balance", cylinder = 7 }
 P0282 = { part = "injector", fault = "low", cylinder = 8, letter = "A" }
 P0283 = { part = "injector", fault = "high", cylinder = 8, letter = "A" }
+P0284 = { part = "cylinder_balance", fault = "out_of_balance", cylinder = 8 }
 P0285 = { part = "injector", fault = "low", cylinder = 9, letter = "A" }
 P0286 = { part = "injector", fault = "high", cylinder = 9, letter = "A" }
 P0287 = { part = "cylinder_balance", fault = "out_of_balance", cylinder = 9 }
@@ -885,6 +893,7 @@ P0289 = { part = "injector", fault = "high", cylinder = 10, letter = "A" }
 P0290 = { part = "cylinder_balance", fault = "out_of_balance", cylinder = 10 }
 P0291 = { part = "injector", fault = "low", cylinder = 11, letter = "A" }
 P0292 = { part = "injector", fault = "high", cylinder = 11, letter = "A" }
+P0293 = { part = "cylinder_balance", fault = "out_of_balance", cylinder = 11 }
 P0294 = { part = "injector", fault = "low", cylinder = 12, letter = "A" }
 P0295 = { part = "injector", fault = "high", cylinder = 12, letter = "A" }
 P0296 = { part = "cylinder_balance", fault = "out_of_balance", cylinder = 12 }
@@ -979,6 +988,7 @@ P0389 = { part = "crank_sensor", fault = "intermittent", letter = "B" }
 P0390 = { part = "cam_sensor", fault = "circuit", bank = 2, letter = "B" }
 P0391 = { part = "cam_sensor", fault = "range", bank = 2, letter = "B" }
 P0392 = { part = "cam_sensor", fault = "low", bank = 2, letter = "B" }
+P0393 = { part = "cam_sensor", fault = "high", bank = 2, letter = "B" }
 P0394 = { part = "cam_sensor", fault = "intermittent", bank = 2, letter = "B" }
 P0400 = { part = "egr_flow", fault = "fault", letter = "A" }
 P0401 = { part = "egr_flow", fault = "flow_low_only", letter = "A" }
@@ -1252,6 +1262,7 @@ P0677 = { part = "glow_plug", fault = "open", cylinder = 7 }
 P0678 = { part = "glow_plug", fault = "open", cylinder = 8 }
 P0679 = { part = "glow_plug", fault = "open", cylinder = 9 }
 P0680 = { part = "glow_plug", fault = "open", cylinder = 10 }
+P0681 = { part = "glow_plug", fault = "open", cylinder = 11 }
 P0682 = { part = "glow_plug", fault = "open", cylinder = 12 }
 P0683 = { part = "glow_plug_module_link", fault = "circuit" }
 P0684 = { part = "glow_plug_module_link", fault = "range" }
@@ -1705,6 +1716,7 @@ P2113 = { part = "throttle_stop_min", fault = "performance", letter = "B" }
 P2114 = { part = "throttle_stop_min", fault = "performance", letter = "C" }
 P2115 = { part = "throttle_stop_min", fault = "performance", letter = "D" }
 P2116 = { part = "throttle_stop_min", fault = "performance", letter = "E" }
+P2117 = { part = "throttle_stop_min", fault = "performance", letter = "F" }
 P2118 = { part = "throttle_actuator_current", fault = "range", letter = "A" }
 P2119 = { part = "throttle_body", fault = "range", letter = "A" }
 P2120 = { part = "throttle_sensor", fault = "circuit", letter = "D" }
@@ -1796,10 +1808,12 @@ P2205 = { part = "nox_sensor_heater", fault = "control_open", bank = 1, sensor =
 P2206 = { part = "nox_sensor_heater", fault = "control_low", bank = 1, sensor = 1 }
 P2207 = { part = "nox_sensor_heater", fault = "control_high", bank = 1, sensor = 1 }
 P2208 = { part = "nox_sensor_heater_sense", fault = "circuit", bank = 1, sensor = 1 }
+P2209 = { part = "nox_sensor_heater_sense", fault = "range", bank = 1 }
 P2210 = { part = "nox_sensor_heater_sense", fault = "low", bank = 1, sensor = 1 }
 P2211 = { part = "nox_sensor_heater_sense", fault = "high", bank = 1, sensor = 1 }
 P2212 = { part = "nox_sensor_heater_sense", fault = "intermittent", bank = 1, sensor = 1 }
 P2213 = { part = "nox_sensor", fault = "circuit", bank = 2 }
+P2214 = { part = "nox_sensor", fault = "range", bank = 2 }
 P2215 = { part = "nox_sensor", fault = "low", bank = 2 }
 P2216 = { part = "nox_sensor", fault = "high", bank = 2 }
 P2217 = { part = "nox_sensor", fault = "intermittent", bank = 2 }
@@ -1819,10 +1833,12 @@ P2230 = { part = "barometric_sensor", fault = "intermittent", letter = "A" }
 P2231 = { part = "oxygen_sensor_short", fault = "shorted_to_heater", bank = 1, sensor = 1 }
 P2232 = { part = "oxygen_sensor_short", fault = "shorted_to_heater", bank = 1, sensor = 2 }
 P2233 = { part = "oxygen_sensor_short", fault = "shorted_to_heater", bank = 1, sensor = 3 }
+P2234 = { part = "oxygen_sensor_short", fault = "shorted_to_heater", bank = 2, sensor = 1 }
 P2235 = { part = "oxygen_sensor_short", fault = "shorted_to_heater", bank = 2, sensor = 2 }
 P2236 = { part = "oxygen_sensor_short", fault = "shorted_to_heater", bank = 2, sensor = 3 }
 P2237 = { part = "oxygen_sensor_positive", fault = "control_open", bank = 1, sensor = 1 }
 P2238 = { part = "oxygen_sensor_positive", fault = "control_low", bank = 1, sensor = 1 }
+P2239 = { part = "oxygen_sensor_positive", fault = "control_high", bank = 1, sensor = 1 }
 P2240 = { part = "oxygen_sensor_positive", fault = "control_open", bank = 2, sensor = 1 }
 P2241 = { part = "oxygen_sensor_positive", fault = "control_low", bank = 2, sensor = 1 }
 P2242 = { part = "oxygen_sensor_positive", fault = "control_high", bank = 2, sensor = 1 }
@@ -1837,6 +1853,7 @@ P2250 = { part = "oxygen_sensor_reference", fault = "high", bank = 2, sensor = 1
 P2251 = { part = "oxygen_sensor_negative", fault = "control_open", bank = 1, sensor = 1 }
 P2252 = { part = "oxygen_sensor_negative", fault = "control_low", bank = 1, sensor = 1 }
 P2253 = { part = "oxygen_sensor_negative", fault = "control_high", bank = 1, sensor = 1 }
+P2254 = { part = "oxygen_sensor_negative", fault = "control_open", bank = 2, sensor = 1 }
 P2255 = { part = "oxygen_sensor_negative", fault = "control_low", bank = 2, sensor = 1 }
 P2256 = { part = "oxygen_sensor_negative", fault = "control_high", bank = 2, sensor = 1 }
 P2257 = { part = "secondary_air_control", fault = "low", letter = "A" }
@@ -2082,8 +2099,10 @@ P2623 = { part = "injector_pressure_regulator", fault = "open" }
 P2624 = { part = "injector_pressure_regulator", fault = "low" }
 P2625 = { part = "injector_pressure_regulator", fault = "high" }
 P2626 = { part = "oxygen_sensor_trim", fault = "open", bank = 1, sensor = 1 }
+P2627 = { part = "oxygen_sensor_trim", fault = "low", bank = 1, sensor = 1 }
 P2628 = { part = "oxygen_sensor_trim", fault = "high", bank = 1, sensor = 1 }
 P2629 = { part = "oxygen_sensor_trim", fault = "open", bank = 2, sensor = 1 }
+P2630 = { part = "oxygen_sensor_trim", fault = "low", bank = 2, sensor = 1 }
 P2631 = { part = "oxygen_sensor_trim", fault = "high", bank = 2, sensor = 1 }
 P2632 = { part = "fuel_pump", fault = "control_open", letter = "B" }
 P2633 = { part = "fuel_pump", fault = "control_low", letter = "B" }
@@ -2307,8 +2326,13 @@ P3477 = { part = "exhaust_valve", fault = "control_open", cylinder = 10 }
 P3478 = { part = "exhaust_valve", fault = "control_performance", cylinder = 10 }
 P3479 = { part = "exhaust_valve", fault = "control_low", cylinder = 10 }
 P3480 = { part = "exhaust_valve", fault = "control_high", cylinder = 10 }
+P3481 = { part = "deactivation_valve", fault = "control_open", cylinder = 11 }
+P3482 = { part = "deactivation_valve", fault = "control_performance", cylinder = 11 }
 P3483 = { part = "deactivation_valve", fault = "control_low", cylinder = 11 }
+P3484 = { part = "deactivation_valve", fault = "control_high", cylinder = 11 }
 P3485 = { part = "exhaust_valve", fault = "control_open", cylinder = 11 }
+P3486 = { part = "exhaust_valve", fault = "control_performance", cylinder = 11 }
+P3487 = { part = "exhaust_valve", fault = "control_low", cylinder = 11 }
 P3488 = { part = "exhaust_valve", fault = "control_high", cylinder = 11 }
 P3489 = { part = "deactivation_valve", fault = "control_open", cylinder = 12 }
 P3490 = { part = "deactivation_valve", fault = "control_performance", cylinder = 12 }
