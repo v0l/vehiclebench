@@ -140,6 +140,8 @@ enum Command {
     Sim(sim_cmd::SimArgs),
     #[command(about = "J2534 pass-thru devices: list the installed ones")]
     J2534(j2534_cmd::J2534Args),
+    #[command(about = "CAN interfaces: list the gs_usb boards and the serial ports slcan can use")]
+    Can(can_cmd::CanArgs),
     #[command(
         about = "print the frames on a CAN link (slcan, socketcan, sim-can) in candump style without sending anything. Add listen to an slcan link to keep the adapter silent too"
     )]
@@ -348,6 +350,7 @@ fn obd_commands<O: ObdReads>(
         Command::Kwp(_) => unreachable!("kwp runs through run_kwp"),
         Command::Sim(_) => unreachable!("sim runs through sim_cmd"),
         Command::J2534(_) => unreachable!("j2534 runs through j2534_cmd"),
+        Command::Can(_) => unreachable!("can runs through can_cmd"),
         Command::Monitor { .. } => {
             return Err(ElmError::Usage(
                 "monitor needs a CAN link such as slcan:COM5 or socketcan:can0".into(),
@@ -439,6 +442,11 @@ fn main() -> ExitCode {
     if let Command::J2534(args) = &cli.command {
         return match args.command {
             j2534_cmd::J2534Command::List => j2534_cmd::list(),
+        };
+    }
+    if let Command::Can(args) = &cli.command {
+        return match args.command {
+            can_cmd::CanCommand::List => can_cmd::list(),
         };
     }
     let link_text = match (&cli.link, &cli.sim_net, cli.sim) {

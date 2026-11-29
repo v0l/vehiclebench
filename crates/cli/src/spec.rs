@@ -29,7 +29,8 @@ tcp[:HOST[:PORT]] (Wi-Fi, default 192.168.0.10:35000), \
 serial:PATH[@BAUD] or a bare /dev path (USB, or Bluetooth classic bound to /dev/rfcommN; default 38400 baud), \
 kline:PATH (a dumb KKL cable on a USB serial port, kwp commands only, needs a build with --features kline), \
 ble:ADDRESS_OR_NAME (Bluetooth LE, needs a build with --features ble), \
-slcan:PORT[@BAUD][?bitrate=500000&listen] (a CANable or WiCAN with slcan firmware on a serial port such as COM5 or /dev/ttyACM0; listen only never transmits; uds and monitor commands), \
+slcan:PORT[@BAUD][?bitrate=500000&listen] (a CANable or WiCAN with slcan firmware on a serial port such as COM5 or /dev/ttyACM0; listen only never transmits; uds, scan and monitor commands), \
+gsusb:[SERIAL][?bitrate=500000&fd=2000000&listen&loopback] (a CANable or candleLight board with gs_usb firmware over USB, first device or the one with that serial, no driver on Linux or Windows with WinUSB; see `vehiclebench can list`), \
 socketcan:IFACE (Linux SocketCAN such as can0 or vcan0, uds commands only, needs a build with --features socketcan), \
 j2534:NAME_OR_LIBRARY[@BITRATE] (a J2534 pass-thru device by its name in `vehiclebench j2534 list`, or the path to its .so; j2534:sim is the built in simulator library; every command works, kwp uses the device's ISO 14230 or ISO 9141 channel), \
 xtool:PATH[@BAUD][?can=250000] (an XTOOL A30M: Bluetooth classic bound to /dev/rfcommN, xtool:ble:NAME_OR_ADDRESS for its LE variant, or xtool:sim[:NETWORK] for the built in xtool-sim; every command works)";
@@ -43,6 +44,45 @@ pub struct SlcanSpec {
 }
 
 pub const SLCAN_BAUD: u32 = 115_200;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GsUsbSpec {
+    pub serial: Option<String>,
+    pub config: canif::GsUsbConfig,
+}
+
+impl GsUsbSpec {
+    pub fn parse(rest: &str) -> Result<Self, String> {
+        let (serial, options) = rest.split_once('?').unwrap_or((rest, ""));
+        let mut config = canif::GsUsbConfig::default();
+        for option in options.split('&').filter(|o| !o.is_empty()) {
+            match option.split_once('=') {
+                Some(("bitrate", v)) => {
+                    config.bitrate = v
+                        .parse::<u32>()
+                        .map_err(|_| format!("bad CAN bit rate {v:?}"))?;
+                }
+                Some(("fd", v)) => {
+                    config.data_bitrate = Some(
+                        v.parse::<u32>()
+                            .map_err(|_| format!("bad CAN FD data bit rate {v:?}"))?,
+                    );
+                }
+                None if option == "listen" => config.listen_only = true,
+                None if option == "loopback" => config.loopback = true,
+                _ => {
+                    return Err(format!(
+                        "unknown gsusb option {option:?}, use bitrate=250000, fd=2000000, listen or loopback"
+                    ));
+                }
+            }
+        }
+        Ok(GsUsbSpec {
+            serial: (!serial.is_empty()).then(|| serial.to_string()),
+            config,
+        })
+    }
+}
 
 impl SlcanSpec {
     pub fn parse(rest: &str) -> Result<Self, String> {
@@ -95,6 +135,7 @@ pub enum LinkSpec {
     Replay { path: String },
     SocketCan { interface: String },
     Slcan(SlcanSpec),
+    GsUsb(GsUsbSpec),
     SimCan,
     Kline { path: String },
     SimKline,
@@ -191,6 +232,7 @@ impl LinkSpec {
                 })
             }
             "slcan" => Ok(LinkSpec::Slcan(SlcanSpec::parse(rest)?)),
+            "gsusb" | "candlelight" => Ok(LinkSpec::GsUsb(GsUsbSpec::parse(rest)?)),
             "ble" => {
                 if rest.is_empty() {
                     return Err("ble needs an address or a name, for example ble:vLinker".into());
@@ -331,6 +373,7 @@ pub fn open(spec: &LinkSpec, ble_scan: Duration, sim: &SimOptions) -> Result<Ope
         LinkSpec::Ble { target } => open_ble(target, ble_scan),
         LinkSpec::SocketCan { interface } => open_socketcan(interface),
         LinkSpec::Slcan(s) => open_slcan(s),
+        LinkSpec::GsUsb(s) => open_gsusb(s),
         LinkSpec::SimKline => {
             let (line, _ecu) = SimKLine::new(KlineEcu::default());
             Ok(kline(Box::new(line.with_idle_bus())))
@@ -440,6 +483,31 @@ impl Opened {
         }
         self
     }
+}
+
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
+fn open_gsusb(spec: &GsUsbSpec) -> Result<Opened, LinkError> {
+    let target = format!("gsusb {}", spec.serial.as_deref().unwrap_or("first device"));
+    let io = canif::NusbGs::open(spec.serial.as_deref()).map_err(|reason| LinkError::Open {
+        target: target.clone(),
+        reason,
+    })?;
+    let bus = canif::GsUsbBus::open(io, spec.config).map_err(|e| LinkError::Open {
+        target,
+        reason: e.to_string(),
+    })?;
+    Ok(Opened {
+        can_bitrate: spec.config.bitrate,
+        ..can(Box::new(bus))
+    })
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
+fn open_gsusb(_spec: &GsUsbSpec) -> Result<Opened, LinkError> {
+    Err(LinkError::Open {
+        target: "gsusb".into(),
+        reason: "gs_usb is opened through the Android USB host in the app only".into(),
+    })
 }
 
 fn open_slcan(spec: &SlcanSpec) -> Result<Opened, LinkError> {

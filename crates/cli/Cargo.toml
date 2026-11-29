@@ -32,9 +32,9 @@ j2534.workspace = true
 xtool.workspace = true
 xtool-sim.workspace = true
 clap.workspace = true
+serialport.workspace = true
 
 [dev-dependencies]
 canif-sim.workspace = true
-serialport.workspace = true
 j2534-sim.workspace = true
 xtool-sim.workspace = true

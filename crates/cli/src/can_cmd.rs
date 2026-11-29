@@ -1,4 +1,7 @@
+use std::process::ExitCode;
 use std::time::{Duration, Instant};
+
+use clap::{Args, Subcommand};
 
 use elm::{CanObd, CanObdTiming, ElmError, ObdReads, Protocol};
 use isotp::{CanBus, CanChannel, CanId, IsoTpConfig};
@@ -7,6 +10,63 @@ use writes::{Function, ObdCanTarget};
 use crate::Out;
 
 pub type Channel = CanChannel<Box<dyn CanBus>>;
+
+#[derive(Args, Clone, Debug)]
+pub struct CanArgs {
+    #[command(subcommand)]
+    pub command: CanCommand,
+}
+
+#[derive(Subcommand, Clone, Debug)]
+pub enum CanCommand {
+    #[command(about = "list gs_usb and candleLight boards and the serial ports for slcan")]
+    List,
+}
+
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
+fn gs_usb_lines() -> Vec<String> {
+    canif::list_gs_usb()
+        .iter()
+        .map(|d| {
+            let serial = if d.serial.is_empty() {
+                String::new()
+            } else {
+                d.serial.clone()
+            };
+            format!("  gsusb:{serial}  {}", d.label())
+        })
+        .collect()
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
+fn gs_usb_lines() -> Vec<String> {
+    Vec::new()
+}
+
+pub fn list() -> ExitCode {
+    let boards = gs_usb_lines();
+    if boards.is_empty() {
+        println!("gs_usb boards: none found");
+    } else {
+        println!("gs_usb boards ({}):", boards.len());
+        for b in &boards {
+            println!("{b}");
+        }
+    }
+    let ports = serialport::available_ports().unwrap_or_default();
+    if ports.is_empty() {
+        println!("serial ports for slcan: none found");
+    } else {
+        println!("serial ports for slcan ({}):", ports.len());
+        for p in &ports {
+            println!("  slcan:{}", p.port_name);
+        }
+    }
+    println!(
+        "a CANable with candleLight firmware shows as gs_usb, with slcan firmware as a serial port"
+    );
+    ExitCode::SUCCESS
+}
 
 fn protocol(extended: bool, bitrate: u32) -> Protocol {
     let number = match (extended, bitrate) {
