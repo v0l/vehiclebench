@@ -53,6 +53,38 @@ jobs:
         run: cargo test --locked -p link -p vehiclebench --features ble
       - name: Test the app library
         run: cargo test --locked -p vehiclebench-app --lib
+      - name: CLI against elm-sim over TCP
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo build --locked -p elm-sim -p vehiclebench
+          target/debug/elm-sim.exe --listen 127.0.0.1:35000 &
+          sim=$!
+          sleep 3
+          target/debug/vehiclebench.exe --link tcp:127.0.0.1:35000 scan | tee scan.txt
+          target/debug/vehiclebench.exe --link tcp:127.0.0.1:35000 vin | tee vin.txt
+          kill $sim || true
+          grep -q "ELM327" scan.txt
+      - name: CLI against j2534_sim.dll
+        shell: bash
+        run: |
+          set -euo pipefail
+          ls target/debug/j2534_sim.dll
+          export VEHICLEBENCH_J2534_SIM_LIBRARY="$PWD/target/debug/j2534_sim.dll"
+          target/debug/vehiclebench.exe j2534 list | tee list.txt
+          grep -q "sim (vehiclebench simulator)" list.txt
+          target/debug/vehiclebench.exe --link j2534:sim vin | tee j2534-vin.txt
+      - name: Screenshot Connect at 1280x800 (DX12 WARP)
+        shell: bash
+        env:
+          SCREENS_DIR: ${{ github.workspace }}/screens
+        run: cargo test --locked -p vehiclebench-app --test ui connect_to_the_simulator_shows_the_adapter -- --nocapture
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-connect-screenshot
+          path: screens/*.png
+          if-no-files-found: warn
 
   android:
     runs-on: ubuntu-latest

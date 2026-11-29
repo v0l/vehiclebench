@@ -11,7 +11,11 @@ fn shared() -> WgpuSetupExisting {
         .get_or_init(|| {
             let mut setup = default_wgpu_setup();
             if let WgpuSetup::CreateNew(create) = &mut setup {
-                create.instance_descriptor.backends = wgpu::Backends::VULKAN;
+                create.instance_descriptor.backends = if cfg!(windows) {
+                    wgpu::Backends::DX12
+                } else {
+                    wgpu::Backends::VULKAN
+                };
             }
             let state = create_render_state(setup, eframe::egui_wgpu::RendererOptions::PREDICTABLE);
             WgpuSetupExisting {

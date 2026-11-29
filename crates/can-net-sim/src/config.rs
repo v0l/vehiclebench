@@ -605,8 +605,9 @@ impl<'a> Locator<'a> {
 
     fn nth_header(&self, name: &str, n: usize, from: usize, until: usize) -> Option<usize> {
         let mut seen = 0;
-        for i in from..until.min(self.lines.len()) {
-            if Self::header(self.lines[i]).as_deref() == Some(name) {
+        let end = until.min(self.lines.len());
+        for (i, line) in self.lines.iter().enumerate().take(end).skip(from) {
+            if Self::header(line).as_deref() == Some(name) {
                 if seen == n {
                     return Some(i);
                 }
@@ -625,8 +626,9 @@ impl<'a> Locator<'a> {
     }
 
     fn key_line(&self, key: &str, from: usize, until: usize) -> Option<usize> {
-        for i in from..until.min(self.lines.len()) {
-            let t = self.lines[i].trim_start();
+        let end = until.min(self.lines.len());
+        for (i, line) in self.lines.iter().enumerate().take(end).skip(from) {
+            let t = line.trim_start();
             if i > from && t.starts_with('[') {
                 return None;
             }
