@@ -198,7 +198,8 @@ fn hard_limits(
         return Ok(refuse(
             Rule::DefinitionRange,
             format!(
-                "{at}: {value} is outside the definition range {}",
+                "{at}: {} is outside the definition range {}",
+                shown(value),
                 span(min, max)
             ),
         ));
@@ -288,8 +289,9 @@ pub fn check_values(
                 Severity::Confirm,
                 Some(index),
                 format!(
-                    "{}: {value} is outside the soft limit {}",
+                    "{}: {} is outside the soft limit {}",
                     cell(index, new.len()),
+                    shown(value),
                     span(soft_min, soft_max)
                 ),
             ));
@@ -317,6 +319,12 @@ pub fn check_values(
     }
     out.extend(jumps(def, p, kind, stock, new)?);
     Ok(out)
+}
+
+fn shown(v: f64) -> String {
+    let s = format!("{v:.6}");
+    let s = s.trim_end_matches('0').trim_end_matches('.');
+    if s == "-0" { "0".into() } else { s.to_string() }
 }
 
 fn largest_step(values: &[f64], pairs: &[(usize, usize)]) -> f64 {
@@ -358,14 +366,20 @@ fn jumps(
             if over_kind || over_stock {
                 let reference = match max_step {
                     Some(m) if over_kind => format!("the limit file allows {m}"),
-                    _ => format!("the largest step along {label} in the stock map is {stock_step}"),
+                    _ => format!(
+                        "the largest step along {label} in the stock map is {}",
+                        shown(stock_step)
+                    ),
                 };
                 out.push(Finding::new(
                     &p.name,
                     Rule::NeighbourJump,
                     Severity::Warn,
                     Some(a),
-                    format!("cells {a} and {b} differ by {step} along {label}; {reference}"),
+                    format!(
+                        "cells {a} and {b} differ by {} along {label}; {reference}",
+                        shown(step)
+                    ),
                 ));
             }
         }
