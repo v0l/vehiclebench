@@ -227,16 +227,16 @@ impl<L: Link> Elm<L> {
                 });
                 Ok(reply)
             }
-            Err(LinkError::Timeout { waited, partial }) => {
+            Err(LinkError::Timeout { partial, .. }) => {
                 let partial = String::from_utf8_lossy(&partial).trim().to_string();
                 self.transcript.push(Exchange {
                     command: command.to_string(),
-                    answer: format!("no prompt within {} ms", waited.as_millis()),
+                    answer: format!("no prompt within {} ms", timeout.as_millis()),
                 });
                 self.recover();
                 Err(ElmError::Timeout {
                     command: command.to_string(),
-                    waited,
+                    waited: timeout,
                     partial,
                 })
             }

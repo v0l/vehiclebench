@@ -331,3 +331,41 @@ fn closed_link_is_an_error_not_a_panic() {
     let err = elm.initialize().unwrap_err();
     assert!(!err.to_string().is_empty());
 }
+
+struct Overshoot;
+
+impl Link for Overshoot {
+    fn send(&mut self, _bytes: &[u8]) -> Result<(), link::LinkError> {
+        Ok(())
+    }
+    fn read_until(&mut self, _delimiter: u8) -> Result<Vec<u8>, link::LinkError> {
+        Err(link::LinkError::Timeout {
+            waited: Duration::from_millis(137),
+            partial: Vec::new(),
+        })
+    }
+    fn set_timeout(&mut self, _timeout: Duration) {}
+    fn timeout(&self) -> Duration {
+        Duration::from_millis(100)
+    }
+    fn discard_input(&mut self) -> Result<Vec<u8>, link::LinkError> {
+        Ok(Vec::new())
+    }
+    fn close(&mut self) -> Result<(), link::LinkError> {
+        Ok(())
+    }
+    fn describe(&self) -> String {
+        "overshoot".into()
+    }
+}
+
+#[test]
+fn a_timeout_names_the_configured_wait_not_the_measured_one() {
+    let mut short = fast();
+    short.command = Duration::from_millis(100);
+    let mut elm = Elm::with_timeouts(Overshoot, short);
+    let err = elm.command("0100").unwrap_err();
+    assert!(err.to_string().contains("within 100 ms"), "{err}");
+    let last = elm.transcript().last().unwrap().answer.clone();
+    assert!(last.contains("within 100 ms"), "{last}");
+}
