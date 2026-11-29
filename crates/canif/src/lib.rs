@@ -2,8 +2,14 @@ mod gsusb;
 mod gsusb_bus;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 mod gsusb_nusb;
+mod gsusb_usbio;
+mod obd;
 mod slcan;
 pub mod slcan_codec;
+
+pub use obd::{BoxedChannel, obd_protocol, open_obd};
+
+pub use gsusb_usbio::UsbIoGs;
 
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 pub use gsusb_nusb::{GsUsbInfo, NusbGs, list_gs_usb};

@@ -439,6 +439,7 @@ dependencies = [
 name = "canif"
 version = "0.1.0"
 dependencies = [
+ "elm",
  "isotp",
  "link",
  "nusb",
