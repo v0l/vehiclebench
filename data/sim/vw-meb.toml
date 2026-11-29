@@ -12,9 +12,13 @@ name = "bms"
 kind = "other"
 request_id = "7E5"
 response_id = "7ED"
-protocols = ["uds"]
+protocols = ["obd", "uds"]
 vin = "WAUZZZF4XXX000001"
 answer_delay_ms = 3
+
+[[module.pid]]
+pid = 0x0D
+value = 0
 
 [[module.signal]]
 name = "pack_volts"

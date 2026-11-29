@@ -16,7 +16,9 @@ fn kia_profile_addresses_the_bms_on_7e4() {
     let dids: Vec<u16> = bms.dids.iter().map(|d| d.number()).collect();
     assert_eq!(
         dids,
-        [0x0101, 0x0105, 0x0102, 0x0103, 0x0104, 0x010A, 0x010B, 0x010C]
+        [
+            0x0101, 0x0105, 0x0102, 0x0103, 0x0104, 0x010A, 0x010B, 0x010C
+        ]
     );
 }
 
@@ -43,5 +45,8 @@ response = "7XX"
         Profile::parse(text),
         Err(ProfileError::Invalid(m)) if m.contains("bad CAN id")
     ));
-    assert!(matches!(Profile::parse("nope"), Err(ProfileError::Parse(_))));
+    assert!(matches!(
+        Profile::parse("nope"),
+        Err(ProfileError::Parse(_))
+    ));
 }

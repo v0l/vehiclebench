@@ -179,7 +179,10 @@ impl Profile {
             }
             for did in &ecu.dids {
                 if parse_hex_id(&did.id).is_none_or(|v| v > 0xFFFF) || did.span == 0 {
-                    return bad(format!("ecu {} did {:?} is not a 16 bit hex id", ecu.name, did.id));
+                    return bad(format!(
+                        "ecu {} did {:?} is not a 16 bit hex id",
+                        ecu.name, did.id
+                    ));
                 }
                 for s in &did.signals {
                     if !(1..=4).contains(&s.length) || s.scale == 0.0 || s.name.is_empty() {
@@ -207,10 +210,7 @@ pub const SHIPPED: &[(&str, &str)] = &[
         "kia-egmp",
         include_str!("../../../data/vehicles/kia-egmp.toml"),
     ),
-    (
-        "vw-meb",
-        include_str!("../../../data/vehicles/vw-meb.toml"),
-    ),
+    ("vw-meb", include_str!("../../../data/vehicles/vw-meb.toml")),
 ];
 
 pub fn shipped() -> Vec<Profile> {

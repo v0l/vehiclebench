@@ -99,12 +99,3 @@ length = 4
 signed = true
 scale = -0.0001165084
 unit = "kWh"
-
-[[ecu.did]]
-id = "1E40"
-span = 96
-[ecu.did.cells]
-start = 0
-count = 1
-length = 2
-scale = 0.000244140625
