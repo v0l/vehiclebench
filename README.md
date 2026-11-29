@@ -94,6 +94,7 @@ Everything above runs in the tests against `elm-sim`, over the in-memory pipe, a
   - the ELM327 side: what a real chip prints for `ATFI`, `ATSI` and `ATKW` is taken from the datasheet (pages 17 to 39), and what clones do with `ATIIA`, `ATFI` and a physical `ATSH 81 xx F1` header is not known. An ELM327 sends at most 7 data bytes per request and hears only what arrives before its prompt, so a slow NRC 78 answer can be missed (the error says so);
   - any real ECU's key bytes, ECU id options, local identifiers and status bytes.
 - SocketCAN on a physical interface such as `can0` (bit rate set with `ip link set can0 type can bitrate 500000`).
+- slcan and gs_usb on a real CANable or WiCAN, on Linux, Windows (`ssh win`) and an Android tablet, in both firmwares, in loopback and on the bench with a vLinker FS: only `crates/canif-sim` has run, written from the Lawicel and Linux gs_usb driver structs, so a misreading of those would not show. The gs_usb open sequence fixture `tests/fixtures/gsusb_open_500k.txt` was produced by the simulator, not captured from hardware. Windows runs the build, the tests and `vehiclebench can list` (no board attached); the Android USB host path for gs_usb is compiled but has not run.
 - J2534 on any real device (OpenPort 2.0, Mongoose and others), on Linux and on Windows: only `crates/j2534-sim` has been loaded (as `libj2534_sim.so` and as `j2534_sim.dll`). The registry reader, the 32 bit refusal, COM port naming and WinRT Bluetooth LE have run on no real dongle. The 64 bit layout of `PASSTHRU_MSG` follows the open OpenPort library's header (`unsigned long` fields, 32 bit on Windows); a library built with other field sizes would not match.
 - The XTOOL A30M: everything runs only against `xtool-sim`, which was written from the same notes as the client, so it cannot catch a reading of the notes that is wrong. Each of these is one named constant or option in `crates/xtool`, so a live probe can fix it in one place:
   - the battery voltage scale of `60 20`, `VOLTAGE_VOLTS_PER_BIT` (1/256 V per bit, a guess: the notes' example `0C 1C` reads 12.1 V with it);
@@ -141,6 +142,11 @@ vehiclebench --sim uds read-did F190 F187 F18C F195
 vehiclebench --sim uds dtc --supported --extended P0300-00
 vehiclebench --link /dev/ttyUSB0 uds --tx 7E1 session 3
 vehiclebench --link socketcan:can0 uds read-did F190
+vehiclebench --link slcan:/dev/ttyACM0 uds read-did F190
+vehiclebench --link slcan:COM5?bitrate=250000 scan
+vehiclebench --link gsusb: uds read-did F190
+vehiclebench --link gsusb:?listen monitor --seconds 10
+vehiclebench can list
 vehiclebench --link sim --record session.log uds read-did F190
 vehiclebench --link replay:session.log uds read-did F190
 
