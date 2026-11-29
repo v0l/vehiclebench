@@ -350,7 +350,10 @@ impl Session {
         limits: LimitSet,
     ) -> Result<Session, String> {
         if let Some(f) = check_identity(&def, &image) {
-            return Err(format!("this image does not fit the definition: {}", f.message));
+            return Err(format!(
+                "this image does not fit the definition: {}",
+                f.message
+            ));
         }
         for p in &def.parameters {
             read_values(&def, &image, &p.name).map_err(text)?;
@@ -461,11 +464,7 @@ impl Session {
 
     pub fn dims(&self, name: &str) -> [usize; 3] {
         let len = |i: usize, axes: &[&calib::Axis]| axes.get(i).map(|a| a.len()).unwrap_or(1);
-        match self
-            .def
-            .parameter(name)
-            .and_then(|p| self.def.axes_of(p))
-        {
+        match self.def.parameter(name).and_then(|p| self.def.axes_of(p)) {
             Ok(axes) => [len(0, &axes), len(1, &axes), len(2, &axes)],
             Err(_) => [1, 1, 1],
         }
@@ -473,7 +472,9 @@ impl Session {
 
     pub fn findings(&self, name: &str) -> Vec<Finding> {
         match (self.stock_values(name), self.values(name)) {
-            (Ok(a), Ok(b)) => check_values(&self.def, &self.limits, name, &a, &b).unwrap_or_default(),
+            (Ok(a), Ok(b)) => {
+                check_values(&self.def, &self.limits, name, &a, &b).unwrap_or_default()
+            }
             _ => Vec::new(),
         }
     }
@@ -515,10 +516,7 @@ impl Session {
     pub fn set_switch(&mut self, name: &str, on: bool) -> Result<(), String> {
         let mut next = self.image.clone();
         write_switch(&self.def, &mut next, name, on).map_err(text)?;
-        self.commit(
-            format!("{name}: {}", if on { "on" } else { "off" }),
-            next,
-        );
+        self.commit(format!("{name}: {}", if on { "on" } else { "off" }), next);
         Ok(())
     }
 
@@ -653,7 +651,9 @@ fn snap(v: f64, step: f64) -> f64 {
 pub fn practice_image(def: &Definition) -> Vec<u8> {
     let mut image = vec![0xFFu8; 0x400];
     image[..8].copy_from_slice(b"PRACTICE");
-    let rpm = [800.0, 1500.0, 2000.0, 3000.0, 4000.0, 5000.0, 6000.0, 7000.0];
+    let rpm = [
+        800.0, 1500.0, 2000.0, 3000.0, 4000.0, 5000.0, 6000.0, 7000.0,
+    ];
     let load = [20.0, 40.0, 60.0, 80.0, 100.0, 120.0];
     write_axis(&mut image, def.shared_axis("rpm").expect("rpm"), &rpm).expect("rpm axis");
     let mut put = |name: &str, values: Vec<f64>| {
@@ -673,10 +673,7 @@ pub fn practice_image(def: &Definition) -> Vec<u8> {
     put(
         "Fuel map",
         grid(8, 6, |x, y| {
-            snap(
-                0.8 + 0.09 * load[y] * (0.9 + 0.1 * rpm[x] / 7000.0),
-                0.01,
-            )
+            snap(0.8 + 0.09 * load[y] * (0.9 + 0.1 * rpm[x] / 7000.0), 0.01)
         }),
     );
     put(
@@ -758,9 +755,17 @@ mod tests {
     fn interpolate_fills_a_block_from_its_corners() {
         let values = vec![0.0, 9.0, 9.0, 4.0, 9.0, 9.0, 9.0, 9.0, 8.0, 8.0, 9.0, 12.0];
         let dims = [4, 3, 1];
-        let out = apply_op(&values, dims, &Selection::span((0, 0), (3, 2), 0), Op::Interpolate);
+        let out = apply_op(
+            &values,
+            dims,
+            &Selection::span((0, 0), (3, 2), 0),
+            Op::Interpolate,
+        );
         let near = |a: f64, b: f64| (a - b).abs() < 1e-9;
-        assert!(near(out[1], 4.0 / 3.0) && near(out[2], 8.0 / 3.0), "{out:?}");
+        assert!(
+            near(out[1], 4.0 / 3.0) && near(out[2], 8.0 / 3.0),
+            "{out:?}"
+        );
         assert_eq!((out[0], out[3]), (0.0, 4.0));
         assert_eq!(out[index_of(dims, 0, 1, 0)], 4.0);
         assert_eq!(out[index_of(dims, 3, 2, 0)], 12.0);
