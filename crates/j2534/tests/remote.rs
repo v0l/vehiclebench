@@ -44,7 +44,10 @@ fn uds_read_did_f190_runs_through_the_helper() {
 #[test]
 fn a_status_error_from_the_library_keeps_its_code_through_the_helper() {
     let dev = through_helper().open(None).expect("opens");
-    let e = dev.connect(0xFF, 0, 500_000).expect_err("refused");
+    let e = dev
+        .connect(0xFF, 0, 500_000)
+        .map(|_| ())
+        .expect_err("refused");
     assert!(matches!(e, J2534Error::Status { .. }), "{e}");
     assert_eq!(e.code(), Some(j2534::ffi::ERR_INVALID_PROTOCOL_ID));
 }
