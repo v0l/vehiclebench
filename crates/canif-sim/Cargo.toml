@@ -1,0 +1,19 @@
+[package]
+name = "canif-sim"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+canif.workspace = true
+isotp.workspace = true
+link.workspace = true
+serialport.workspace = true
+
+[dev-dependencies]
+can-net-sim.workspace = true
+elm-sim.workspace = true
+elm.workspace = true
+uds.workspace = true
