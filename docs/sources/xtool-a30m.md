@@ -125,6 +125,135 @@ Examples built by the check script, the link test payload `01 00 02 60 C9`. The 
 
 | Step | Payload | Answer | Confidence |
 |---|---|---|---|
-| Link test (`CIcm::TestVCI` 0xdef48) | `01 00 02 60 C9`, 200 ms timeout, sent up to twice | at least 5 bytes, bytes 3 and 4 both `00` means the VCI is alive | code |
-| Reset (`CIcm::Reset` 0xdcc48) | the same 5 bytes `01 00 02 60 C9`, answer up to 8 bytes | any answer counts | code |
+| Link test (`CIcm::TestVCI` 0xdef48) | `01 00 02 60 C9` (a batch holding `60 C9`), 200 ms timeout, sent up to twice | at least 5 bytes, bytes 3 and 4 (the first two data bytes of the first item) both `00` means the VCI is alive | code |
+| Reset (`CIcm::Reset` 0xdcc48) | the same `01 00 02 60 C9`, answer up to 8 bytes | any answer counts | code |
 | Identity (`CIcm::GetIdentity` 0xdf068) | no traffic, returns a string stored in the object | | code |
+| Connect (`initBox`) | link test, version `60 C0`, identity `60 C1`, mode `60 CB`, then the firmware check below | | code |
+## Payload: a batch of sub-commands
+
+The frame payload is never a bare command. It is a batch, built by `CBatchBuffer::Add` (r27d 0xc6ff0) and by the inlined copies in `CCommEcu` (libvin):
+
+```
+offset  size  field
+0       1     number of sub-commands K
+1       2     length L1 of sub-command 1, big endian
+3       L1    sub-command 1
+...           repeated K times
+```
+
+The answer payload has the same layout, one item per answer. A length of `FFFF` ends the list early (code, r27d 0x1a9024 and libvin `CCommEcu::RunBatch` 0x37aa44). `BeginBatch` and `EndBatch` let the app put several sub-commands in one frame, so one frame can set the protocol, the times and the filter at once.
+
+Each sub-command starts with a group byte (`60` or `61`) and a command byte. So the link test payload `01 00 02 60 C9` is one sub-command, `60 C9`, of length 2. The builder rebuilt in the check script round trips batches of one and two items.
+
+## Sub-commands
+
+Found in `CCommEcu` in `libvin.so` (the diagnostic layer every vehicle module calls) and in the box functions of `libxtool_r27d.so`. Numbers are big endian. Confidence is code for the bytes. The meaning column is from the function name and how the app calls it.
+
+### Box, read only
+
+| Bytes | Answer | Meaning | Confidence |
+|---|---|---|---|
+| `60 20` | 2 bytes, big endian | battery voltage on the OBD socket (`GetPowerVolt`, `shareReadVehicleVoltage`). The scale is not in the code we read | bytes code, scale unverified |
+| `60 C0` | 4 bytes, the app keeps bytes 2 and 3 | firmware version (`shareGetVciVersion`). Timeout 2000 ms on Bluetooth | code |
+| `60 D0` | 4 bytes, bytes 2 and 3 kept | boot loader version. The app only asks for it after `60 C8` | code |
+| `60 CB` | 1 byte | which program runs (boot loader or application); polled up to three times after `60 C8` and `60 C9` | bytes code, meaning inferred |
+| `60 C9` | at least 5 bytes, first two data bytes `00 00` | start or confirm the application; this is the link test | code, meaning inferred |
+| `60 C1` | 16 bytes, obfuscated | serial number and hardware type, see the stop point below | code |
+
+### Box, writes (never send in a probe)
+
+| Bytes | Meaning | Confidence |
+|---|---|---|
+| `60 C8` | enter the boot loader | inferred (sent only on the firmware path and before `60 D0`) |
+| `60 CA a3 a2 a1 a0 data...` | write a firmware block at a 32 bit address | code |
+| `60 FE m` | work mode | code, meaning unknown |
+
+### Bus setup
+
+| Bytes | Meaning | Confidence |
+|---|---|---|
+| `60 05 p f` | select protocol `p`, `f` is a 0 or 1 flag. Id `23` is sent as `1A`. The 11 or 29 bit choice is not sent, the host keeps it (see CAN frames) | code |
+| `60 01 b x` | select the bus lines: `x` holds two 4 bit line numbers. The CAN FD path sends `60 01 00 31` | bytes code, meaning inferred |
+| `60 02 r3 r2 r1 r0 a b` | serial bus speed `r` in baud, plus two option bytes (likely parity and format) for K-line | bytes code, options unverified |
+| `60 12 n3 n2 n1 n0 d3 d2 d1 d0` | CAN speed, two 32 bit rates (nominal and data phase, inferred from the CAN FD use) | bytes code, meaning inferred |
+| `60 03 t4 t4 t3 t3 t2 t2 t1 t1` | four 16 bit timing values (`SetCommTime(t1, t2, t3, t4)`), K-line byte and frame times. The CAN FD path uses `t3 = 50`, `t4 = 10` | bytes code, units unverified |
+| `60 0E x` | VCI handles ISO 15765 flow control itself when `x` is 1 (`AutoFlowControl`) | bytes code, meaning inferred |
+| `60 06 x` | VCI sends the keep alive (tester present) by itself when on (`KeepCommLink`) | bytes code, meaning inferred |
+| `60 10 c` | select logical channel 0 or 1; the host keeps a separate protocol state per channel | code |
+| `61 06 data...` | receive filter (`SetCommFilter`), up to 254 bytes, layout not read | bytes code |
+| `61 17 x` | CAN 120 ohm termination on or off | bytes code, meaning from the name |
+| `61 18 x` | level of OBD pin 7 (K line) | bytes code, meaning from the name |
+| `61 13 t3 t2 t1 t0` | busy time, 32 bit | bytes code, meaning unknown |
+| `61 05 a b c 00 00 00 k3 k2 k1 k0` | 5 baud address init (`AddressCodeEnter`). The host raises its timeout to at least 6000 ms while it runs | bytes code, field meaning inferred |
+
+Protocol ids, from the switch in `CProtocol::Pack` (libvin 0x376b74):
+
+| Id | Frame packing used by the host |
+|---|---|
+| `01`, `0A` | KWP2000 (ISO 14230) |
+| `02` | ISO 9141 |
+| `03`, `04` | SAE J1850 VPW and PWM |
+| `05` | Bosch KW1281 style |
+| `07`, `08`, `09`, `11`, `1E`, `21` | CAN. `07` is the plain CAN id the library falls back to when CAN FD is missing |
+| `15`, `16`, `17` | BMW variants |
+| `1A`, `1B`, `23` | DoIP |
+| `1C` | CAN FD |
+
+Which of `07`, `08`, `09` is ISO 15765 at 500 or 250 k is not fixed by the id: the speed goes in `60 12`. Unverified.
+
+### Sending and receiving bus frames
+
+| Bytes | Meaning | Confidence |
+|---|---|---|
+| `61 04 L1 L0 frame... c` | send one bus frame (`AddFrameToBuff`). `L` is the frame length, `frame` is packed as below, `c` is one control byte from the caller | code |
+| `61 25`, `61 26`, `61 27`, `61 28` | other send forms used for some protocols, same length prefix, not studied | code |
+| no send | `ReceiveOnly` reads one answer frame without sending anything | code |
+
+The control byte `c`: the values `FE` and `F9` make the library stop reading the battery voltage while the bus is busy, and `FD` is sent as `00`. That it is the count of answers to wait for is inferred.
+
+The answer to a send is a batch with one item per frame the VCI heard back, each in the same packed form.
+
+Packed CAN frame (`CProtocol::CAN_Pack` 0x377374, `CAN_Unpack` 0x37839c):
+
+```
+11 bit id:  [len] [id1] [id0] [data...]
+29 bit id:  [80 | len] [id3] [id2] [id1] [id0] [data...]
+```
+
+Bit 7 of the first byte marks a 29 bit id. With padding on, the data is filled to 8 bytes with the pad byte and `len` is 8. Unpack strips 3 or 5 header bytes. Whether the host or the VCI splits ISO 15765 messages longer than 7 bytes is not settled; `60 0E` suggests the VCI can (unverified).
+
+K-line frames are built whole by the host: the KWP2000 header in one of its forms (format byte with target and source, length byte, or none) and then a check byte computed by the host (`CalcCheck`: sum, inverted sum, negated sum, CRC or XOR, chosen per module). So the VCI sends K-line bytes as given (code for the host side, inferred for the VCI).
+
+## Stop point: the identity answer is obfuscated
+
+The 16 byte answer to `60 C1` is run through a routine named `_SeqEncDec` twice, each time with a 32 bit constant compiled into the app, before the app reads the serial number from it, and byte 15 of the result is the hardware type the library uses to decide CAN FD support (`CCommEcu::IsSupportCANFD` libvin 0x37df78). That is a key in the app, so by the issue's rule we stopped here: the routine was not read and the constants are not recorded anywhere.
+
+What this means for a carrier:
+
+- Nothing we saw makes the VCI demand a challenge, a key or a licence before it accepts the bus commands above. No unlock step sits between the link test and `60 05`.
+- Without the decode, diagbench cannot show the A30M serial number or read the hardware type. Plain CAN (`07`) and K-line need neither.
+- The firmware update path also has a key step (`CVCXPlusDevc::WriteFWKey`). Not studied, and diagbench should never update firmware.
+
+Whether to read `_SeqEncDec` is the user's decision.
+
+## Firmware update (described, not touched)
+
+`initBox` runs on every connect. It reads `60 C0`, compares it with a firmware file `vci<type>.bin` the app keeps, and when they differ it sends `60 C8`, polls `60 CB`, writes the file in `60 CA` blocks, runs the key step above, then `60 C9` and polls `60 CB` again (code, r27d 0x1ab228). `MyExport.ignoreDownloadVci(true)` skips the check and `shareForceDownloadVci` forces it. A probe must never send `60 C8` or `60 CA`.
+
+## First live probe (read only)
+
+Pair the A30M (its name should start `A30M-`), open RFCOMM on UUID `00001101-0000-1000-8000-00805F9B34FB`, then send these frames one at a time and wait up to 2 s for answers. Each command should bring back an acknowledge frame and then a data frame starting `AA 55`. All were built and checked with the script:
+
+| Step | Frame | Expect |
+|---|---|---|
+| link test | `55 AA 00 01 00 05 FF FA 01 00 02 60 C9 54` | answer payload `01 00 LL 00 00 ...` |
+| battery voltage | `55 AA 00 02 00 05 FF FA 01 00 02 60 20 BE` | one 2 byte item; compare with a meter to fix the scale |
+| firmware version | `55 AA 00 03 00 05 FF FA 01 00 02 60 C0 5F` | one 4 byte item |
+
+Check on each answer: the start bytes, that the length and its complement XOR to `FFFF`, that the XOR of the whole frame is `00`, and whether the sequence echoes the request. Record which of the two answers is the acknowledge. Do not send `60 C8`, `60 CA`, `60 FE` or any `61` command in the first probe.
+
+An answer to the voltage request, built by the script for sequence 2 and a reading of `0C 1C`, would look like:
+
+```
+AA 55 00 02 00 05 FF FA 01 00 02 0C 1C EE
+```
