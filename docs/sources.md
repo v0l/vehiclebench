@@ -215,7 +215,29 @@ Covered: only the import path. odxtools shows how to read ODX and PDX, ediabasli
 
 Not covered: any shipped function for a named car. The two Mercedes JSON files in the MC2k fork must not be used. The user supplies dealer files and each function carries a verified-on record from a real car.
 
+## Tuning: calibration definitions, checksums, flashing, legal
+
+Details, decisions and the build matrix are in `docs/sources/tuning.md`.
+
+| Source | Holds | Licence | Status | Use |
+|---|---|---|---|---|
+| RomRaider and ECUFlash XML (`ecu_defs.dtd`) | Public DTD: table2d, table3d, parameter, switch, scales with storage type, endian and to_real and to_byte expressions, addresses. No checksum element | GPL-2.0 (RomRaider repo) | read (DTD, licence) | format: import, we write our own parser. Tool code: study |
+| TunerPro XDF | XML tables, axes, embedded data with address, element size, strides, flags, MATH equations | closed freeware tool, no format licence | read (home, support and definitions pages, converter source). No specification found | format: import, learn from user files. No spec |
+| ASAM MCD-2 MC (A2L) | Characteristics, axes, record layouts, compu methods, memory segments | ASAM standard, free for members | read (ASAM page, pyA2L README and licence). Spec text not opened | import (maker files). Own parser, no pyA2L code |
+| christoph2/pyA2L | A2L 1.7.1 parser in Python. Last push 29 Nov 2026 | GPL-2.0 | read (README, LICENSE, API) | study |
+| WinOLS OLS and KP | Project and map pack files | closed | listed, vendor site not reachable | no |
+| RomRaider/SubaruDefs | Subaru definitions for RomRaider and ECUFlash. Last push 25 Jun 2024 | none | read (README, API) | import only, never ship |
+| TunerPro definitions page | Community XDF and ADX files for many makes | none, community, unverified | read | import only, never ship |
+| bri3d/a2l2xdf | A2L to XDF converter. Last push 18 Oct 2022 | none reported | read (source grep) | study |
+| nyetlabs/ME7Sum | Check and fix Bosch ME7.1, 7.5, 7.2 checksums, offsets documented | README says BSD, no LICENSE file | read (README, API) | study the scheme, no code copy until a LICENSE exists |
+| bri3d/VW_Flash | UDS flashing and checksum fix for Simos18, DQ250, DQ381, Haldex Gen5 | BSD-2-Clause | read (README, LICENSE) | study |
+| driftregion/iso14229 header | UDS 0x23, 0x34, 0x35, 0x36, 0x37, 0x31 shapes, NRCs, with ISO 14229-1:2013 table references | MIT | read (`iso14229.h` parts) | study |
+| ISO 14229-1 | Full service text, annex F routine ranges | paid | not opened | study via public summaries. Seed and key algorithms are maker data, no |
+| EU 715/2007, C&U 1986 reg 61A, MOT manual 8.2.2.1, 42 U.S.C. 7522, 40 CFR 1068.101 | Defeat device and tampering rules for the legal notice | public law | read | quote in the notice. Ireland is unchecked |
+
 ## To do
+
+- Done: tuning sources (`docs/sources/tuning.md`). Open: a real XDF file to confirm checksum and limit fields, Irish NCT and statute text, ISO 14229-1 annex F, WinOLS vendor docs, a LICENSE file for ME7Sum.
 
 - Done: both fork branches and the MC2k fork (see table).
 - Done: Wal33D provenance (see table).
