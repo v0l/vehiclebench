@@ -141,18 +141,40 @@ fn duplicate_response_ids_and_maker_style_keys_are_refused() {
 
 #[test]
 fn the_readme_example_parses() {
-    let readme =
-        std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../README.md")).unwrap();
-    let start = readme.find("### Writing a network file").unwrap();
-    let block = &readme[start..];
-    let body = block
-        .split("```toml\n")
-        .nth(1)
+    let readme = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../README.md"))
         .unwrap()
+        .replace("\r\n", "\n");
+    readme_example(&readme);
+}
+
+#[test]
+fn the_readme_example_parses_with_windows_line_endings() {
+    let readme = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../README.md"))
+        .unwrap()
+        .replace("\r\n", "\n")
+        .replace('\n', "\r\n");
+    assert!(readme.contains("\r\n"));
+    readme_example(&readme.replace("\r\n", "\n"));
+    let body = readme_block(&readme);
+    let net = parse(&body).unwrap_or_else(|e| panic!("{e:?}"));
+    assert_eq!(net.modules[0].broadcasts.len(), 1);
+}
+
+fn readme_block(readme: &str) -> String {
+    let start = readme.find("### Writing a network file").unwrap();
+    let after = readme[start..].split("```toml").nth(1).unwrap();
+    after
+        .trim_start_matches('\r')
+        .trim_start_matches('\n')
         .split("```")
         .next()
-        .unwrap();
-    let net = parse(body).unwrap_or_else(|e| panic!("{e:?}"));
+        .unwrap()
+        .to_string()
+}
+
+fn readme_example(readme: &str) {
+    let body = readme_block(readme);
+    let net = parse(&body).unwrap_or_else(|e| panic!("{e:?}"));
     assert_eq!(net.modules[0].broadcasts.len(), 1);
 }
 

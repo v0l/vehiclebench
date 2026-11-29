@@ -233,11 +233,20 @@ pub fn simulator_library() -> Option<PathBuf> {
     }
     let exe = std::env::current_exe().ok()?;
     let dir = exe.parent()?;
-    let mut candidates = vec![dir.join(SIM_FILE), dir.join("deps").join(SIM_FILE)];
-    if let Some(up) = dir.parent() {
-        candidates.push(up.join(SIM_FILE));
-    }
-    candidates.into_iter().find(|p| p.exists())
+    dir.ancestors().take(6).find_map(|d| {
+        [d.join(SIM_FILE), d.join("deps").join(SIM_FILE)]
+            .into_iter()
+            .find(|p| p.exists())
+            .or_else(|| in_build_layout(d))
+            .or_else(|| in_build_layout(&d.join("build")))
+    })
+}
+
+fn in_build_layout(root: &Path) -> Option<PathBuf> {
+    let read = std::fs::read_dir(root.join("j2534-sim")).ok()?;
+    read.filter_map(|e| e.ok())
+        .map(|e| e.path().join("out").join(SIM_FILE))
+        .find(|p| p.exists())
 }
 
 pub fn simulator_entry() -> Option<DeviceEntry> {
