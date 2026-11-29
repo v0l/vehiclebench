@@ -1,3 +1,5 @@
+mod common;
+
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
@@ -33,7 +35,7 @@ impl Rig {
             live: Vec::new(),
             scrub: true,
         };
-        let h = Harness::builder()
+        let h = common::with_shared_device(Harness::builder())
             .with_size(size)
             .with_pixels_per_point(1.0)
             .build_ui_state(|ui, app: &mut App| app.show(ui), App::new(saved));
@@ -551,7 +553,7 @@ fn on_network(network: &str, size: egui::Vec2) -> Rig {
         live: Vec::new(),
         scrub: true,
     };
-    let h = Harness::builder()
+    let h = common::with_shared_device(Harness::builder())
         .with_size(size)
         .with_pixels_per_point(1.0)
         .build_ui_state(|ui, app: &mut App| app.show(ui), App::new(saved));
@@ -680,7 +682,7 @@ fn on_j2534(size: egui::Vec2) -> Rig {
         live: Vec::new(),
         scrub: true,
     };
-    let h = Harness::builder()
+    let h = common::with_shared_device(Harness::builder())
         .with_size(size)
         .with_pixels_per_point(1.0)
         .build_ui_state(|ui, app: &mut App| app.show(ui), App::new(saved));
@@ -698,6 +700,7 @@ static ONE_J2534: std::sync::Mutex<()> = std::sync::Mutex::new(());
 #[test]
 fn the_record_switch_says_it_does_not_cover_a_j2534_session() {
     let _one = ONE_J2534.lock().unwrap_or_else(|e| e.into_inner());
+    wait_for_the_sim_device_to_close();
     let dir = scratch("j2534");
     let mut rig = on_j2534(DESKTOP);
     rig.h.state_mut().dir = dir.clone();

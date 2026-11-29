@@ -1,3 +1,5 @@
+mod common;
+
 use std::io;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -238,7 +240,7 @@ impl Rig {
             live: Vec::new(),
             scrub: true,
         };
-        let h = Harness::builder()
+        let h = common::with_shared_device(Harness::builder())
             .with_size(size)
             .with_pixels_per_point(1.0)
             .build_ui_state(
@@ -491,7 +493,7 @@ fn a_saved_usb_adapter_that_is_unplugged_is_named_and_connect_waits() {
         live: Vec::new(),
         scrub: true,
     };
-    let mut h = Harness::builder()
+    let mut h = common::with_shared_device(Harness::builder())
         .with_size(PHONE)
         .with_pixels_per_point(1.0)
         .build_ui_state(
