@@ -47,6 +47,12 @@ jobs:
         run: cargo test --locked --workspace --all-features
       - name: Disk after Test with all features
         run: df -h
+      - name: Disk before Test app and cli with default features
+        run: df -h
+      - name: Test app and cli with default features
+        run: cargo test --locked -p vehiclebench -p vehiclebench-app
+      - name: Disk after Test app and cli with default features
+        run: df -h
       - name: Kernel module for vcan
         id: vcan
         run: |
