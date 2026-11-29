@@ -10,8 +10,13 @@ env:
 jobs:
   test:
     runs-on: ubuntu-latest
+    env:
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
+      CARGO_INCREMENTAL: 0
     steps:
       - uses: actions/checkout@v4
+      - name: Free unused runner space
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android
       - name: System libraries for the ble feature and the app
         run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev pkg-config libudev-dev mesa-vulkan-drivers libxkbcommon-dev libwayland-dev
       - uses: dtolnay/rust-toolchain@stable
@@ -35,12 +40,6 @@ jobs:
       - name: Clippy with all features
         run: cargo clippy --workspace --all-targets --all-features -- -D warnings
       - name: Disk after Clippy with all features
-        run: df -h
-      - name: Disk before Test
-        run: df -h
-      - name: Test
-        run: cargo test --locked --workspace
-      - name: Disk after Test
         run: df -h
       - name: Disk before Test with all features
         run: df -h
