@@ -49,7 +49,7 @@ impl App {
             .map(|p| p.vehicle.id);
         section(ui, "car", "pick the battery layout", |ui| {
             match (&auto, &self.battery_pick) {
-                (Some(id), None) => note(ui, &format!("The VIN matches the {id} profile."), LEGEND),
+                (Some(id), None) => note(ui, format!("The VIN matches the {id} profile."), LEGEND),
                 (None, None) => note(
                     ui,
                     "Read the vehicle tab for the VIN, or pick a car here.",
@@ -134,18 +134,18 @@ impl App {
             Line::new().note("min").hanging(
                 ui,
                 120.0_f32.min(ui.available_width() * 0.5),
-                Line::new().value(&fmt(s.cell_min, 3, "V")).size(12.0),
+                Line::new().value(fmt(s.cell_min, 3, "V")).size(12.0),
             );
             Line::new().note("max").hanging(
                 ui,
                 120.0_f32.min(ui.available_width() * 0.5),
-                Line::new().value(&fmt(s.cell_max, 3, "V")).size(12.0),
+                Line::new().value(fmt(s.cell_max, 3, "V")).size(12.0),
             );
             Line::new().note("spread").hanging(
                 ui,
                 120.0_f32.min(ui.available_width() * 0.5),
                 Line::new()
-                    .value(&fmt(s.cell_spread.map(|v| v * 1000.0), 0, "mV"))
+                    .value(fmt(s.cell_spread.map(|v| v * 1000.0), 0, "mV"))
                     .size(12.0),
             );
             cell_chart(ui, &read.snapshot.cells);
@@ -157,8 +157,8 @@ impl App {
             ui.horizontal_wrapped(|ui| {
                 for (n, v) in &s.temperatures {
                     Line::new()
-                        .note(&format!("{}", n.trim_start_matches("temp_")))
-                        .value(&format!("{v:.1}"))
+                        .note(n.trim_start_matches("temp_"))
+                        .value(format!("{v:.1}"))
                         .size(12.0)
                         .show(ui);
                 }

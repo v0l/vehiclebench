@@ -201,7 +201,7 @@ impl Profile {
 
     pub fn matches_vin(&self, vin: &str) -> bool {
         let wmi: String = vin.chars().take(3).collect::<String>().to_uppercase();
-        self.vehicle.wmi.iter().any(|w| *w == wmi)
+        self.vehicle.wmi.contains(&wmi)
     }
 }
 
