@@ -244,6 +244,42 @@ fn the_map_editor_journey_on_a_phone() {
 }
 
 #[test]
+fn a_definition_and_an_image_open_from_files() {
+    let mut rig = Rig::new(TABLET);
+    let dir = rig.h.state().dir.clone();
+    let def = calib::Definition::from_toml(vehiclebench_app::tuning::PRACTICE).unwrap();
+    let mut image = vehiclebench_app::tuning::practice_image(&def);
+    std::fs::write(
+        dir.join("practice.toml"),
+        vehiclebench_app::tuning::PRACTICE,
+    )
+    .unwrap();
+    std::fs::write(dir.join("stock.bin"), &image).unwrap();
+    image[..8].copy_from_slice(b"OTHERECU");
+    std::fs::write(dir.join("other.bin"), &image).unwrap();
+    let open = |rig: &mut Rig, key: &str, file: &str| {
+        rig.press(key);
+        assert!(rig.h.state().browsing(), "{}", rig.text());
+        rig.type_into("path to a file or folder", file);
+        rig.h.key_press(egui::Key::Enter);
+        rig.frames(4);
+        assert!(!rig.h.state().browsing(), "{}", rig.text());
+    };
+    open(&mut rig, "open definition", "practice.toml");
+    assert!(rig.text().contains("now open the image"), "{}", rig.text());
+    open(&mut rig, "open image", "other.bin");
+    let t = rig.text();
+    assert!(rig.h.state().tuning.session.is_none());
+    assert!(t.contains("OTHERECU"), "{t}");
+    open(&mut rig, "open image", "stock.bin");
+    let t = rig.text();
+    assert!(t.contains("opened stock.bin with practice.toml"), "{t}");
+    let s = rig.h.state().tuning.session.as_ref().unwrap();
+    assert_eq!(s.values("Rev limit").unwrap(), vec![6800.0]);
+    rig.shot("tuning-opened-files-tablet");
+}
+
+#[test]
 fn curves_scalars_and_3d_maps_show_stock_and_edits() {
     let mut rig = Rig::new(TABLET);
     rig.press("practice ECU");
