@@ -10,24 +10,49 @@ env:
 jobs:
   test:
     runs-on: ubuntu-latest
+    env:
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
+      CARGO_INCREMENTAL: 0
     steps:
       - uses: actions/checkout@v4
+      - name: Free unused runner space
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android
       - name: System libraries for the ble feature and the app
         run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev pkg-config libudev-dev mesa-vulkan-drivers libxkbcommon-dev libwayland-dev
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy, rustfmt
       - uses: Swatinem/rust-cache@v2
+      - name: Disk before Format
+        run: df -h
       - name: Format
         run: cargo fmt --all --check
+      - name: Disk after Format
+        run: df -h
+      - name: Disk before Clippy
+        run: df -h
       - name: Clippy
         run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Disk after Clippy
+        run: df -h
+      - name: Disk before Clippy with all features
+        run: df -h
       - name: Clippy with all features
         run: cargo clippy --workspace --all-targets --all-features -- -D warnings
-      - name: Test
-        run: cargo test --locked --workspace
+      - name: Disk after Clippy with all features
+        run: df -h
+      - name: Disk before Test with all features
+        run: df -h
       - name: Test with all features
         run: cargo test --locked --workspace --all-features
+      - name: Disk after Test with all features
+        run: df -h
+      - name: Disk before Test app and cli with default features
+        run: df -h
+      - name: Test app and cli with default features
+        run: cargo test --locked -p vehiclebench -p vehiclebench-app
+      - name: Disk after Test app and cli with default features
+        run: df -h
       - name: Kernel module for vcan
         id: vcan
         run: |
@@ -42,6 +67,9 @@ jobs:
       - name: ISO-TP and UDS over vcan0
         if: steps.vcan.outputs.ok == 'true'
         run: scripts/vcan-test.sh --sudo
+      - name: Disk after vcan tests
+        if: steps.vcan.outputs.ok == 'true'
+        run: df -h
 
   windows:
     runs-on: windows-latest
