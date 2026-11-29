@@ -82,6 +82,7 @@ Coverage is generic OBD-II and standard UDS only. No maker data is used, no seed
 
 Everything above runs in the tests against `elm-sim`, over the in-memory pipe, a loopback TCP socket and a pseudo terminal. ISO-TP and the `uds` commands also run over a real Linux `vcan0` with SocketCAN (`scripts/vcan-test.sh`, which makes the interface in a user and network namespace, so it needs no root; in CI it uses `sudo`). Nothing has run against a real adapter, a real CAN bus or a real car yet. In particular these are unverified on hardware:
 
+- the EV battery profiles `data/vehicles/kia-egmp.toml` and `vw-meb.toml` (`vehiclebench battery`, the Battery tab). Kia byte positions come from one community lineage, and the MEB layout is the VW e-Up one. Nothing was read from a real EV6 or Q4 e-tron, so both profiles are `confirmed = false`;
 - the BLE transport and its layout detection (FFF0 with FFF1 and FFF2, 18F0 with 2AF0 and 2AF1, FFE0 with FFE1, Nordic UART, Microchip UART, then any service with one notify and one write characteristic), which comes from client code, not vendor documents;
 - the Wi-Fi default 192.168.0.10 port 35000;
 - the clone checks on a physical clone. The simulator "clone" profile reproduces the documented behaviour: it claims v2.1, refuses `AT@1` and `ATCTM1`, and drops consecutive frames of multi-frame answers;
