@@ -59,7 +59,7 @@ pub fn adapter_report(vci: &SharedVci) -> elm::AdapterReport {
             name: "voltage 60 20",
             result: CheckResult::Info,
             detail: format!(
-                "{volts:.1} V, read with an unverified scale of {VOLTAGE_VOLTS_PER_BIT} V per bit"
+                "{volts:.2} V, {VOLTAGE_VOLTS_PER_BIT} V per bit, checked against a bench supply meter"
             ),
         },
         Err(e) => Check {

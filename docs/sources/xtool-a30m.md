@@ -153,7 +153,7 @@ Found in `CCommEcu` in `libvin.so` (the diagnostic layer every vehicle module ca
 
 | Bytes | Answer | Meaning | Confidence |
 |---|---|---|---|
-| `60 20` | 2 bytes, big endian | battery voltage on the OBD socket (`GetPowerVolt`, `shareReadVehicleVoltage`). The scale is not in the code we read | bytes code, scale unverified |
+| `60 20` | 2 bytes, big endian | battery voltage on the OBD socket (`GetPowerVolt`, `shareReadVehicleVoltage`). Live probe: 1 mV per bit (`30 83` = 12419 = 12.42 V against a bench supply meter at 12.47 V) | code, scale probed |
 | `60 C0` | 4 bytes, the app keeps bytes 2 and 3 | firmware version (`shareGetVciVersion`). Timeout 2000 ms on Bluetooth | code |
 | `60 D0` | 4 bytes, bytes 2 and 3 kept | boot loader version. The app only asks for it after `60 C8` | code |
 | `60 CB` | 1 byte | which program runs (boot loader or application); polled up to three times after `60 C8` and `60 C9` | bytes code, meaning inferred |
@@ -247,10 +247,23 @@ Pair the A30M (its name should start `A30M-`), open RFCOMM on UUID `00001101-000
 | Step | Frame | Expect |
 |---|---|---|
 | link test | `55 AA 00 01 00 05 FF FA 01 00 02 60 C9 54` | answer payload `01 00 LL 00 00 ...` |
-| battery voltage | `55 AA 00 02 00 05 FF FA 01 00 02 60 20 BE` | one 2 byte item; compare with a meter to fix the scale |
+| battery voltage | `55 AA 00 02 00 05 FF FA 01 00 02 60 20 BE` | one 2 byte item, 1 mV per bit |
 | firmware version | `55 AA 00 03 00 05 FF FA 01 00 02 60 C0 5F` | one 4 byte item |
 
 Check on each answer: the start bytes, that the length and its complement XOR to `FFFF`, that the XOR of the whole frame is `00`, and whether the sequence echoes the request. Record which of the two answers is the acknowledge. Do not send `60 C8`, `60 CA`, `60 FE` or any `61` command in the first probe.
+
+## Live probe results (real A30M, classic SPP on RFCOMM channel 4, bench supply 12.47 V)
+
+Only `60 C9`, `60 20` and `60 C0` were sent. Fixture: `tests/fixtures/xtool_a30m_probe.log`, replayed by `crates/xtool/tests/replay.rs`.
+
+| Question | Result |
+|---|---|
+| Acknowledge | Every command gets two frames with the same sequence. The first, payload `00 00 02 00 00`, is the acknowledge. The second is the data, payload `01 00 LL ...` |
+| Sequence echo | Both frames echo the request sequence, including 0 for a link test right after connect |
+| Check byte | XOR of all bytes of the frame including the check byte is 0 on every frame, for both frames |
+| Voltage | `30 83` and `30 8E` seen: 1 mV per bit, 12.42 V and 12.43 V against 12.47 V on the supply |
+| Firmware `60 C0` | Data item of 4 bytes. One run gave `77 10 27 80`, an earlier run `00 10 00 80`, so bytes 0 and 2 vary between runs and the meaning of the version bytes is not settled |
+| Stability | The dongle stopped answering after a few commands in each run and beeped. Cause not found, possibly an idle or watchdog timeout, or too fast a command rate |
 
 An answer to the voltage request, built by the script for sequence 2 and a reading of `0C 1C`, would look like:
 

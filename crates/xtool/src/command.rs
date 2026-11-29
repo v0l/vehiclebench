@@ -14,7 +14,7 @@ pub const PROTOCOL_ISO9141: u8 = 0x02;
 pub const PROTOCOL_CAN: u8 = 0x07;
 
 pub const SEND_CONTROL: u8 = 0x00;
-pub const VOLTAGE_VOLTS_PER_BIT: f32 = 1.0 / 256.0;
+pub const VOLTAGE_VOLTS_PER_BIT: f32 = 0.001;
 pub const TIMING_UNIT_MS: u16 = 1;
 pub const SETUP_DONE: u8 = 0x00;
 
