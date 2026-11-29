@@ -209,6 +209,7 @@ fn kline(line: Box<dyn KLine>) -> Opened {
 pub struct SimOptions {
     pub allow_clear: bool,
     pub volts: Option<f32>,
+    pub record: bool,
 }
 
 pub fn open(spec: &LinkSpec, ble_scan: Duration, sim: &SimOptions) -> Result<Opened, LinkError> {
@@ -317,9 +318,10 @@ pub fn open(spec: &LinkSpec, ble_scan: Duration, sim: &SimOptions) -> Result<Ope
             })
         }
         LinkSpec::Xtool(x) => {
-            let opened = crate::xtool_cmd::open(x, ble_scan, sim.volts)?;
+            let (opened, recording) = crate::xtool_cmd::open(x, ble_scan, sim.volts, sim.record)?;
             Ok(Opened {
                 carrier: Carrier::Xtool(Box::new(opened)),
+                recording,
                 ..elm(Box::new(link::pipe_links("unused").0))
             })
         }

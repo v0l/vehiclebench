@@ -73,3 +73,17 @@ fn the_live_a30m_probe_replays_link_test_voltage_and_version() {
     assert!((volts - 12.419).abs() < 0.001, "{volts}");
     assert_eq!(vci.firmware().unwrap(), "27.80");
 }
+
+#[test]
+fn the_live_can_setup_batch_answered_by_two_acks_counts_as_done() {
+    let mut vci = Vci::new(Replay::new(PROBE), VciOptions::default());
+    vci.link_test().unwrap();
+    vci.voltage().unwrap();
+    vci.firmware().unwrap();
+    let setup = xtool::CanSetup {
+        extended: false,
+        bitrate: 500_000,
+    };
+    let items = vci.run_each(&setup.commands()).unwrap();
+    assert_eq!(items, vec![vec![0u8]; 3]);
+}

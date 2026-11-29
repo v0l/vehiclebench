@@ -4,13 +4,17 @@ use std::time::{Duration, Instant};
 use link::{Link, LinkError};
 use thiserror::Error;
 
-use crate::command::{Command, batch, describe, parse_batch};
+use crate::command::{Command, SETUP_DONE, batch, describe, parse_batch};
 use crate::frame::{BadFrame, Deframer, Frame, FrameError, Header, MAX_ANSWER, encode, hex};
 
 pub const ACK_MAX: usize = 16;
 pub const LINK_TEST_TIMEOUT: Duration = Duration::from_millis(200);
 pub const LINK_TEST_TRIES: usize = 2;
 pub const FIRMWARE_TIMEOUT: Duration = Duration::from_millis(2000);
+
+fn is_ack_shaped(payload: &[u8]) -> bool {
+    payload.len() <= ACK_MAX && payload.first() == Some(&0)
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct VciOptions {
@@ -390,6 +394,9 @@ impl<L: Link> Vci<L> {
             });
         };
         self.done = Some(seq);
+        if commands.iter().all(Command::is_setup) && is_ack_shaped(&data.payload) {
+            return Ok(vec![vec![SETUP_DONE]; commands.len()]);
+        }
         parse_batch(&data.payload).map_err(|reason| XtoolError::BadAnswer {
             command: name,
             answer: hex(&data.payload),

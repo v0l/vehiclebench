@@ -21,6 +21,12 @@ fn printable_lines(bytes: &[u8]) -> Vec<String> {
         .collect()
 }
 
+fn is_text(bytes: &[u8]) -> bool {
+    bytes
+        .iter()
+        .all(|b| matches!(b, b'\r' | b'\n' | 0x20..=0x7E))
+}
+
 impl<L: Link> RecordingLink<L> {
     pub fn new(inner: L) -> (Self, Recording) {
         Self::with_switch(inner, Arc::new(AtomicBool::new(true)))
@@ -51,6 +57,11 @@ impl<L: Link> RecordingLink<L> {
 
 impl<L: Link> Link for RecordingLink<L> {
     fn send(&mut self, bytes: &[u8]) -> Result<(), LinkError> {
+        if !is_text(bytes) {
+            let hex: Vec<String> = bytes.iter().map(|b| format!("{b:02X}")).collect();
+            self.push(format!("> {}", hex.join(" ")));
+            return self.inner.send(bytes);
+        }
         for l in printable_lines(bytes) {
             self.push(format!("> {l}"));
         }

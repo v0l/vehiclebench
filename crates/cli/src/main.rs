@@ -450,6 +450,7 @@ fn main() -> ExitCode {
         &spec::SimOptions {
             allow_clear: cli.sim_allow_clear,
             volts: cli.sim_volts,
+            record: cli.record.is_some(),
         },
     ) {
         Ok(o) => o,

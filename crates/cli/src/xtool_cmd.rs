@@ -110,7 +110,12 @@ fn open_ble(target: &str, _scan: Duration) -> Result<Box<dyn link::Link>, LinkEr
     ))
 }
 
-pub fn open(spec: &XtoolSpec, ble_scan: Duration, volts: Option<f32>) -> Result<Opened, LinkError> {
+pub fn open(
+    spec: &XtoolSpec,
+    ble_scan: Duration,
+    volts: Option<f32>,
+    record: bool,
+) -> Result<(Opened, Option<link::Recording>), LinkError> {
     let (link, sim, name): (Box<dyn link::Link>, Option<SimHandle>, String) = match &spec.target {
         XtoolTarget::Serial { path, baud } => (
             Box::new(link::open_serial(path, *baud)?),
@@ -131,17 +136,26 @@ pub fn open(spec: &XtoolSpec, ble_scan: Duration, volts: Option<f32>) -> Result<
             (Box::new(link), Some(handle), format!("sim:{network}"))
         }
     };
+    let (link, recording) = if record {
+        let (rec, lines) = link::RecordingLink::new(link);
+        (Box::new(rec) as Box<dyn link::Link>, Some(lines))
+    } else {
+        (link, None)
+    };
     let vci = xtool::connect(link, VciOptions::default()).map_err(|e| {
         open_err(
             &name,
             format!("{e}. Check the A30M is powered from the OBD socket, paired, and that this is its port"),
         )
     })?;
-    Ok(Opened {
-        vci,
-        can_bitrate: spec.can_bitrate,
-        sim,
-    })
+    Ok((
+        Opened {
+            vci,
+            can_bitrate: spec.can_bitrate,
+            sim,
+        },
+        recording,
+    ))
 }
 
 pub fn expected(opened: &Opened) -> Vec<can_net_sim::ModuleInfo> {
