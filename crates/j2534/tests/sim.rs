@@ -259,10 +259,15 @@ fn a_passthru_json_file_is_read() {
     std::fs::create_dir_all(&dir).unwrap();
     let lib = dir.join("libfake.so");
     std::fs::write(&lib, b"x").unwrap();
-    let text = format!(
-        r#"{{"NAME": "Fake Cable", "VENDOR": "Nobody", "FUNCTION_LIB": "{}", "CAN": true, "ISO15765": true, "ISO9141": false}}"#,
-        lib.display()
-    );
+    let text = serde_json::json!({
+        "NAME": "Fake Cable",
+        "VENDOR": "Nobody",
+        "FUNCTION_LIB": lib.display().to_string(),
+        "CAN": true,
+        "ISO15765": true,
+        "ISO9141": false,
+    })
+    .to_string();
     let path = dir.join("fake.json");
     let e = parse_json(&text, &path).expect("parses");
     assert_eq!(e.name, "Fake Cable");
