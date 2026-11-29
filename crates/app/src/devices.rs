@@ -26,8 +26,13 @@ pub trait Devices: Send + Sync {
     fn open_gsusb(
         &self,
         serial: &str,
-        config: canif::GsUsbConfig,
-    ) -> Result<Box<dyn isotp::CanBus>, LinkError>;
+        _config: canif::GsUsbConfig,
+    ) -> Result<Box<dyn isotp::CanBus>, LinkError> {
+        Err(unsupported(
+            format!("gs_usb {serial}"),
+            "this build cannot open gs_usb boards",
+        ))
+    }
     fn gs_usb_boards(&self) -> Vec<GsBoard> {
         Vec::new()
     }

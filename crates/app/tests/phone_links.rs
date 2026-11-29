@@ -597,7 +597,9 @@ fn the_desktop_build_keeps_its_links_adds_j2534_and_new_settings_round_trip() {
             Kind::Serial,
             Kind::Wifi,
             Kind::Ble,
-            Kind::J2534
+            Kind::J2534,
+            Kind::Slcan,
+            Kind::GsUsb
         ]
     );
     let old: Saved =
