@@ -169,11 +169,11 @@ fn codes_show_stored_pending_and_permanent_with_their_meaning() {
         assert!(t.contains(code), "{code} missing:\n{t}");
     }
     assert!(
-        t.contains("powertrain, standard code: fuel and air metering"),
+        t.contains("Bank 1 sensor 1 oxygen sensor: answers too slowly"),
         "{t}"
     );
     assert!(
-        t.contains("powertrain, standard code: ignition system or misfire"),
+        t.contains("Combustion: misfire on random or several cylinders"),
         "{t}"
     );
     assert_eq!(t.matches("P0420").count(), 2, "{t}");
@@ -223,6 +223,35 @@ fn codes_show_the_freeze_frame_under_each_stored_code_on_desktop() {
 #[test]
 fn codes_show_the_freeze_frame_under_each_stored_code_on_a_phone() {
     codes_with_freeze(PHONE, "phone");
+}
+
+fn codes_with_and_without_a_description(size: egui::Vec2, name: &str) {
+    let mut rig = on_network("ev", size);
+    rig.connect();
+    rig.tab(Tab::Codes);
+    rig.until("codes", |a| a.codes.is_some() && !a.codes_busy);
+    let t = rig.text();
+    for want in [
+        "P0562",
+        "Supply voltage: reading low",
+        "P0A80",
+        "powertrain, standard code: hybrid propulsion",
+        "in our own words",
+    ] {
+        assert!(t.contains(want), "{want} missing:\n{t}");
+    }
+    assert_eq!(rig.overflow(), None, "codes overflow {name}");
+    rig.shot(&format!("codes-described-{name}"));
+}
+
+#[test]
+fn codes_show_a_description_or_the_summary_on_desktop() {
+    codes_with_and_without_a_description(DESKTOP, "desktop");
+}
+
+#[test]
+fn codes_show_a_description_or_the_summary_on_a_phone() {
+    codes_with_and_without_a_description(PHONE, "phone");
 }
 
 fn readiness_journey(network: &str, size: egui::Vec2, name: &str) -> String {

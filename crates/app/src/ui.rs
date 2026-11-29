@@ -1598,7 +1598,7 @@ impl App {
                             .measured(code.to_string())
                             .size(13.0)
                             .gap(10.0)
-                            .note(m.summary())
+                            .note(m.text())
                             .size(11.0)
                             .wrapped(ui);
                         if let Some(f) = frames.and_then(|c| c.frame_for(&g.ecu, *code)) {
@@ -1688,7 +1688,7 @@ impl App {
         });
         hint(
             ui,
-            "The meaning shown comes from the code's own structure: system, standard or maker range, and group. Text for each single code is not shipped, as no source we may copy holds it.",
+            "Generic codes confirmed in SAE J2012 get a description in our own words, built from the part, the fault and the place. Other codes show their system, standard or maker range, and group.",
         );
     }
 

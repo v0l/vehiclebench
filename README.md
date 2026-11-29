@@ -25,10 +25,14 @@ Licence: GPL-3.0-or-later.
 | `crates/writes` | The one write gate every write goes through: OBD mode 04, UDS 0x14, and UDS 0x31 and 0x2E as framework only (no maker routines or identifiers shipped). A per ECU confirmation token with a fresh nonce that expires after 60 s, battery and session checks before sending, and "done" only from the ECU's positive reply. Also the verified-on records in `data/verified/*.toml` |
 | `crates/app` | The desktop and Android app on the egui_bench look: connect, codes, live data, vehicle, settings |
 
+## Code descriptions
+
+`data/dtc/generic.toml` lists the generic codes that SAE J2012 2002 confirms. No source wording is stored: each code names a part, a fault and a place (bank, sensor, unit, cylinder, letter, number), and `obd::dtc_meaning` renders the sentence from our own short vocabulary for those keys. Codes outside the table, maker codes and reserved ranges fall back to system, range and group. `scripts/dtc/build_generic.py` rebuilds the table from the J2012 scan and the Wal33D list fetched outside the repository (method in `docs/sources/dtc_crosscheck.md`), and `cargo run -p obd --example generic_codes` prints every rendered line.
+
 ## What works
 
 - `diagbench scan`: identifies the adapter (`ATZ`, `ATI`, `STI`, `STDI`, `STMFR`, `AT@1`, `ATRV`), runs the clone checks, finds the protocol with `ATSP0` and `ATDPN`, tests a multi-frame read (`0902`) and lists the supported service 01 PIDs from the 00, 20 and 40 bitmaps.
-- `diagbench read-dtc`: stored (mode 03) and pending (mode 07) codes per ECU, on CAN and on K-line style replies.
+- `diagbench read-dtc`: stored (mode 03) and pending (mode 07) codes per ECU, on CAN and on K-line style replies, each with its description (see Code descriptions below). `freeze`, `uds dtc` and `kwp dtc` show the same line under each code.
 - `diagbench live 0C 0D 05`: service 01 values with their formulas. `--count 0` keeps reading.
 - `diagbench vin`: mode 09 PID 02, single and multi-frame.
 - `diagbench freeze`: each stored code with the freeze frame it stored (mode 02 PID 02 names the code, the frame's own PID bitmaps say what was kept), frame by frame from 0. A frame whose code is no longer stored is listed after them.
@@ -141,7 +145,7 @@ cargo run --release -p diagbench-app --features ble
 ```
 
 - Connect: the built in simulator (pick its profile and bus, or a CAN network: a shipped one or a file), a USB or Bluetooth classic serial port (listed, or typed as a path, with the baud rate), a Wi-Fi address, a J2534 pass-thru device on the desktop build (listed from the installed device files, or typed as a library path; `sim` is the J2534 simulator library), or Bluetooth LE in a `ble` build. It shows the chip, what it says about itself, the battery voltage, the protocol and each clone check, and a clone warning in plain words.
-- Codes: stored (mode 03), pending (mode 07) and permanent (mode 0A), with the freeze frame (mode 02) under each stored code that has one. Each code shows what its own structure says: system, standard or maker range, and for generic powertrain codes the group (fuel and air metering, ignition or misfire and so on). No text per code is shipped: `docs/sources/dtc_crosscheck.md` found no source we may copy. Clear codes is live once settings has Allow writes to the car on (off at every start). It opens a dialog that names the control unit, lists what is lost (codes, freeze frames, readiness monitors reset), says it was never verified on a real car, and sends only after the control unit's address is typed. The result card shows the ECU's own reply, and codes are read again after a confirmed clear.
+- Codes: stored (mode 03), pending (mode 07) and permanent (mode 0A), with the freeze frame (mode 02) under each stored code that has one. Each generic code confirmed in SAE J2012 2002 shows a description in our own words, such as `Bank 1 sensor 2 oxygen sensor: circuit voltage low`. Any other code shows what its own structure says: system, standard or maker range, and for generic powertrain codes the group. Clear codes is live once settings has Allow writes to the car on (off at every start). It opens a dialog that names the control unit, lists what is lost (codes, freeze frames, readiness monitors reset), says it was never verified on a real car, and sends only after the control unit's address is typed. The result card shows the ECU's own reply, and codes are read again after a confirmed clear.
 - Readiness: per control unit the MIL, stored code count and how many monitors are ready, then each monitor complete or not since the clear and for this drive cycle.
 - Tests: the mode 06 results per control unit with value, min, max and pass or FAIL.
 - Live data: toggle any supported PID with a formula, values with units and a rolling chart.

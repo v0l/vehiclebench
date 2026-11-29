@@ -195,3 +195,7 @@ answer_delay_ms = 2.5
 pid = 0x46
 value = 22
 offset = -40
+
+[[module.dtc]]
+code = "P0562"
+status = 0x08
