@@ -72,7 +72,9 @@ fn kwp_dtc_on_the_simulated_kline() {
     assert!(o.status.success(), "{out}\n{}", stderr(&o));
     has_all(
         &out,
-        &["DTCs for status 40 in group FF00 (2):\n  P0133 status E0\n  P0300 status 60"],
+        &[
+            "DTCs for status 40 in group FF00 (2):\n  P0133 status E0\n    Bank 1 sensor 1 oxygen sensor: answers too slowly\n  P0300 status 60\n    Combustion: misfire on random or several cylinders",
+        ],
     );
 }
 

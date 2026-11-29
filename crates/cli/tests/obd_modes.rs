@@ -32,9 +32,9 @@ fn freeze_lists_each_stored_code_with_its_frame_on_the_petrol_car() {
         &out,
         &[
             "stored codes with their freeze frames (mode 03 and mode 02):",
-            "  ECU 7E8 P0301: frame 0\n    04 Calculated engine load: 61.96 %\n    05 Engine coolant temperature: 85 C\n    0C Engine speed: 1726 rpm\n    0D Vehicle speed: 48 km/h\n",
-            "  ECU 7E8 P0420: frame 1\n    05 Engine coolant temperature: 91 C\n    0C Engine speed: 2250 rpm\n    11 Throttle position: 21.18 %\n",
-            "  ECU 7E9 P0700: no freeze frame",
+            "  ECU 7E8 P0301: frame 0\n    Cylinder 1 combustion: misfire found\n    04 Calculated engine load: 61.96 %\n    05 Engine coolant temperature: 85 C\n    0C Engine speed: 1726 rpm\n    0D Vehicle speed: 48 km/h\n",
+            "  ECU 7E8 P0420: frame 1\n    Bank 1 catalytic converter system: cleaning less than it should\n    05 Engine coolant temperature: 91 C\n    0C Engine speed: 2250 rpm\n    11 Throttle position: 21.18 %\n",
+            "  ECU 7E9 P0700: no freeze frame\n    Gearbox control: asked to light the warning lamp\n",
         ],
     );
 }
@@ -45,14 +45,14 @@ fn freeze_on_the_ev_and_the_29_bit_car() {
     has(
         &out,
         &[
-            "  ECU 7E8 P0A80: frame 0\n    0D Vehicle speed: 72 km/h\n    5B (no formula in this build)",
+            "  ECU 7E8 P0A80: frame 0\n    powertrain, standard code: hybrid propulsion\n    0D Vehicle speed: 72 km/h\n    5B (no formula in this build)",
         ],
     );
     let out = ok(&["--sim-net", "car29", "freeze"]);
     has(
         &out,
         &[
-            "  ECU 18DAF110 P0171: frame 0\n    05 Engine coolant temperature: 82 C\n    0C Engine speed: 1500 rpm",
+            "  ECU 18DAF110 P0171: frame 0\n    Bank 1 fuel mixture: lean\n    05 Engine coolant temperature: 82 C\n    0C Engine speed: 1500 rpm",
         ],
     );
 }

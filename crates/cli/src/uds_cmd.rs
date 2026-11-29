@@ -246,6 +246,7 @@ fn print_list(out: &mut Out, title: &str, list: &DtcList) {
     }
     for r in &list.records {
         say!(out, "  {} status {}", r.dtc, r.status);
+        say!(out, "    {}", obd::dtc_meaning(r.dtc.code()).text());
     }
 }
 
@@ -322,7 +323,7 @@ fn commands<T: Transport>(
             }
             say!(
                 out,
-                "code descriptions are not shipped yet; the three bytes are the SAE J2012 code and a failure type"
+                "descriptions are our own wording for the generic codes; the three bytes are the SAE J2012 code and a failure type"
             );
             Ok(true)
         }

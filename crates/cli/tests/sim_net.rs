@@ -160,7 +160,12 @@ fn a_module_that_is_offline_is_reported_missing() {
 fn codes_are_read_from_every_module() {
     let out = ok(&["--sim-net", "petrol", "read-dtc"]);
     assert!(out.contains("  ECU 7E8: P0301 P0420"), "{out}");
-    assert!(out.contains("  ECU 7E9: P0700"), "{out}");
+    assert!(
+        out.contains(
+            "  ECU 7E9: P0700\n    P0700 Gearbox control: asked to light the warning lamp\n"
+        ),
+        "{out}"
+    );
     let ev = ok(&["--sim-net", "ev", "read-dtc"]);
     assert!(
         ev.contains("ECU 7E8: P0A80") || ev.contains("ECU 7EC: P0AFA"),
@@ -200,8 +205,16 @@ fn uds_reaches_each_module_by_its_ids() {
         "F187",
     ]);
     assert!(out.contains("\"SIM29-BCM-PART\""), "{out}");
+    let out = ok(&["--sim-net", "car29", "uds", "--tx", "18DA40F1", "dtc"]);
+    assert!(
+        out.contains("  B1000-00 status 08 (confirmedDTC)\n    body, maker defined code\n"),
+        "{out}"
+    );
     let out = ok(&["--link", "sim-net-can:ev", "uds", "--tx", "7E4", "dtc"]);
-    assert!(out.contains("P0AFA"), "{out}");
+    assert!(
+        out.contains("P0AFA") && out.contains("powertrain, standard code: hybrid propulsion"),
+        "{out}"
+    );
 }
 
 #[test]

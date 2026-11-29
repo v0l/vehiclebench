@@ -387,10 +387,11 @@ fn commands<S: KwpService>(
             }
             for d in &dtcs {
                 say!(out, "  {} status {}", d.code, d.status_text());
+                say!(out, "    {}", obd::dtc_meaning(d.code).text());
             }
             say!(
                 out,
-                "code descriptions are not shipped yet; the status byte layout is maker specific on KWP2000"
+                "descriptions are our own wording for the generic codes; maker codes show their range only, and the status byte layout is maker specific on KWP2000"
             );
             true
         }

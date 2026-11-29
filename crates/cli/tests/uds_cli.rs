@@ -72,9 +72,9 @@ fn uds_dtc_lists_codes_with_status_bits() {
     assert!(o.status.success(), "{out}\n{}", stderr(&o));
     for needle in [
         "DTC count for status mask 08: 3 (availability mask FF, format ISO 14229-1)",
-        "DTCs matching status mask 08 (3):\n  P0133-00 status 09 (testFailed, confirmedDTC)",
+        "DTCs matching status mask 08 (3):\n  P0133-00 status 09 (testFailed, confirmedDTC)\n    Bank 1 sensor 1 oxygen sensor: answers too slowly\n",
         "supported DTCs (4):",
-        "U0100-87 status 50 (testNotCompletedSinceLastClear, testNotCompletedThisOperationCycle)",
+        "U0100-87 status 50 (testNotCompletedSinceLastClear, testNotCompletedThisOperationCycle)\n    Engine control unit A: no messages received\n",
         "snapshot records of P0300-00",
         "  record 01: 01 01 F4 0C 1A F8",
         "extended data of P0300-00",

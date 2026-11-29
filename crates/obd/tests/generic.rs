@@ -23,7 +23,7 @@ fn the_table_parses_and_every_entry_renders() {
         assert_eq!(text, d.sentence());
         assert!(!text.contains('{'), "{dtc}: {text}");
         assert!(!text.contains("  "), "{dtc}: {text}");
-        assert!(text.chars().all(|c| c.is_ascii()), "{dtc}: {text}");
+        assert!(text.is_ascii(), "{dtc}: {text}");
         assert!(!text.contains('-'), "{dtc}: {text}");
         let (component, fault) = text.split_once(": ").unwrap();
         assert!(!component.is_empty() && !fault.is_empty(), "{dtc}: {text}");

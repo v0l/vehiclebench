@@ -49,15 +49,20 @@ pub fn freeze<O: ObdReads + ?Sized>(elm: &mut O, out: &mut Out) -> Result<(), El
     for g in &stored {
         for code in &g.codes {
             any = true;
+            let meaning = obd::dtc_meaning(*code).text();
             match frames
                 .iter()
                 .find(|f| f.ecu == g.ecu && f.dtc == Some(*code))
             {
                 Some(f) => {
                     say!(out, "  ECU {} {code}: frame {}", g.ecu, f.frame);
+                    say!(out, "    {meaning}");
                     print_frame(out, f, "    ");
                 }
-                None => say!(out, "  ECU {} {code}: no freeze frame", g.ecu),
+                None => {
+                    say!(out, "  ECU {} {code}: no freeze frame", g.ecu);
+                    say!(out, "    {meaning}");
+                }
             }
         }
     }

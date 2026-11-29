@@ -75,11 +75,11 @@ fn read_dtc_lists_stored_and_pending() {
     let out = stdout(&o);
     assert!(o.status.success(), "{out}\n{}", stderr(&o));
     assert!(
-        out.contains("stored codes (mode 03):\n  ECU 7E8: P0133 P0420"),
+        out.contains("stored codes (mode 03):\n  ECU 7E8: P0133 P0420\n    P0133 Bank 1 sensor 1 oxygen sensor: answers too slowly\n    P0420 Bank 1 catalytic converter system: cleaning less than it should\n"),
         "{out}"
     );
     assert!(
-        out.contains("pending codes (mode 07):\n  ECU 7E8: P0300"),
+        out.contains("pending codes (mode 07):\n  ECU 7E8: P0300\n    P0300 Combustion: misfire on random or several cylinders\n"),
         "{out}"
     );
 }

@@ -179,6 +179,9 @@ fn print_dtcs(out: &mut Out, title: &str, groups: &[EcuDtcs]) {
     for g in groups.iter().filter(|g| !g.codes.is_empty()) {
         let list: Vec<String> = g.codes.iter().map(ToString::to_string).collect();
         say!(out, "  ECU {}: {}", g.ecu, list.join(" "));
+        for code in &g.codes {
+            say!(out, "    {code} {}", obd::dtc_meaning(*code).text());
+        }
     }
 }
 
@@ -285,7 +288,7 @@ fn obd_commands<O: ObdReads>(
             print_dtcs(out, "pending codes (mode 07)", &pending);
             say!(
                 out,
-                "code descriptions are not shipped yet; look the codes up in SAE J2012"
+                "descriptions are our own wording, built from each code's parts, for the generic codes confirmed in SAE J2012; other codes show their system, range and group"
             );
         }
         Command::Live {
