@@ -143,9 +143,9 @@ fn the_can_setup_asks_for_host_side_flow_control() {
 }
 
 #[test]
-fn the_spec_voltage_example_reads_about_12_volts() {
-    let v = xtool::voltage_volts(&[0x0C, 0x1C]).unwrap();
-    assert!((v - 12.11).abs() < 0.01, "{v}");
+fn the_probed_voltage_answer_reads_the_meter_value() {
+    let v = xtool::voltage_volts(&[0x30, 0x83]).unwrap();
+    assert!((v - 12.419).abs() < 0.001, "{v}");
 }
 
 #[test]
