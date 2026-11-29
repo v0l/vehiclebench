@@ -84,6 +84,20 @@ impl Rig {
             .join("\n")
     }
 
+    fn lowest(&self, label: &str) -> Option<f32> {
+        self.h
+            .output()
+            .shapes
+            .iter()
+            .filter_map(|c| match &c.shape {
+                egui::Shape::Text(t) if t.galley.text().to_lowercase() == label => {
+                    Some(t.galley.rect.translate(t.pos.to_vec2()).bottom())
+                }
+                _ => None,
+            })
+            .reduce(f32::max)
+    }
+
     fn overflow(&self) -> Option<(String, f32)> {
         self.texts()
             .into_iter()
@@ -126,6 +140,14 @@ fn journey(network: &str, size: egui::Vec2, name: &str, expect: &[&str]) {
         assert!(t.contains(needle), "missing {needle:?} on\n{t}");
     }
     assert_eq!(rig.overflow(), None, "the battery view overflows {name}");
+    if size.x >= 1000.0 {
+        let lowest = rig.lowest("temperatures");
+        assert!(
+            lowest.is_some_and(|y| y < size.y - 40.0),
+            "temperatures are below the fold at {size:?}: {lowest:?}\n{t}"
+        );
+        assert!(t.contains("updated 0 s ago"), "{t}");
+    }
     rig.shot(&format!("battery-{network}-{name}"));
 }
 
@@ -139,6 +161,48 @@ fn kia_battery_view_reads_the_simulator_on_a_tablet() {
             "89.0 %", "80.0 %", "86.8 %", "360.0 V", "3.980 V", "4.020 V", "40 mV",
         ],
     );
+}
+
+#[test]
+fn a_slow_battery_read_does_not_block_the_ui_and_reports_its_time() {
+    let mut rig = Rig::new("kia-egmp", TABLET);
+    rig.h.state_mut().target.sim_profile = "slow".into();
+    rig.h.state_mut().timing.answer_ms = 3000;
+    rig.h.get_by_label("connect").click();
+    rig.until("the connect to finish", |a| {
+        matches!(a.link, Link::Connected(_) | Link::Failed(_))
+    });
+    rig.h.state_mut().tab = Tab::Battery;
+    rig.h.state_mut().battery_pick = Some("kia-egmp".into());
+    rig.frames(3);
+    rig.h.get_by_label("read battery").click();
+    rig.frames(2);
+    assert!(rig.h.state().battery_busy);
+    let started = Instant::now();
+    let mut worst = Duration::ZERO;
+    while rig.h.state().battery.is_none() {
+        let t = Instant::now();
+        rig.h.step();
+        worst = worst.max(t.elapsed());
+        assert!(
+            started.elapsed() < Duration::from_secs(60),
+            "battery read never finished"
+        );
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert!(
+        worst < Duration::from_millis(250),
+        "a frame took {worst:?} while the battery was read"
+    );
+    let took = rig.h.state().battery.as_ref().unwrap().took;
+    assert!(
+        took > Duration::from_secs(1),
+        "slow read took only {took:?}"
+    );
+    println!("slow read took {took:?}");
+    rig.frames(3);
+    let t = rig.text();
+    assert!(t.contains("the read took"), "{t}");
 }
 
 #[test]

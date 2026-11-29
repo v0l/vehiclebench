@@ -1,13 +1,35 @@
+use std::time::{Duration, Instant};
+
 use egui::{Align2, Sense, Stroke, Ui, vec2};
 use egui_bench::prelude::*;
 
 use super::App;
 use crate::worker::{BatteryRead, Command};
 
+const WIDE: f32 = 760.0;
+
 fn fmt(v: Option<f64>, digits: usize, unit: &str) -> String {
     match v {
         Some(v) => format!("{v:.digits$} {unit}"),
         None => "not answered".to_string(),
+    }
+}
+
+pub fn age_text(took: Duration, age: Duration) -> String {
+    format!(
+        "updated {} s ago, the read took {:.1} s",
+        age.as_secs(),
+        took.as_secs_f64()
+    )
+}
+
+fn rows(ui: &mut Ui, items: &[(&str, String)], size: f32) {
+    for (name, text) in items {
+        Line::new().note(*name).hanging(
+            ui,
+            110.0_f32.min(ui.available_width() * 0.5),
+            Line::new().value(text.as_str()).size(size),
+        );
     }
 }
 
@@ -33,13 +55,10 @@ impl App {
     pub(super) fn take_battery(&mut self, b: BatteryRead) {
         self.battery = Some(b);
         self.battery_busy = false;
+        self.battery_at = Some(Instant::now());
     }
 
-    pub(super) fn battery_view(&mut self, ui: &mut Ui) {
-        if self.connected().is_none() {
-            self.not_connected(ui, "read the battery");
-            return;
-        }
+    fn battery_car_section(&mut self, ui: &mut Ui) {
         let profiles = battery::shipped();
         let auto = self
             .vehicle
@@ -63,30 +82,41 @@ impl App {
                     if toggle(ui, &p.vehicle.name.to_lowercase(), on).clicked() {
                         self.battery_pick = Some(p.vehicle.id.clone());
                         self.battery = None;
+                        self.battery_at = None;
                     }
                 }
+                let ready = self.battery_car().is_some() && !self.battery_busy;
+                if ui
+                    .add(
+                        Key::new("read battery")
+                            .solid(READOUT)
+                            .min_width(120.0)
+                            .enabled(ready),
+                    )
+                    .clicked()
+                {
+                    self.read_battery();
+                }
             });
-            ui.add_space(4.0);
-            let ready = self.battery_car().is_some() && !self.battery_busy;
-            if ui
-                .add(
-                    Key::new("read battery")
-                        .solid(READOUT)
-                        .min_width(120.0)
-                        .enabled(ready),
-                )
-                .clicked()
-            {
-                self.read_battery();
-            }
             if self.battery_busy {
                 status(
                     ui,
                     true,
-                    "reading the battery, 192 cells take a few seconds",
+                    "reading the battery, the cells take a few seconds",
                 );
+            } else if let (Some(read), Some(at)) = (&self.battery, self.battery_at) {
+                note(ui, age_text(read.took, at.elapsed()), LEGEND);
+                ui.ctx().request_repaint_after(Duration::from_secs(1));
             }
         });
+    }
+
+    pub(super) fn battery_view(&mut self, ui: &mut Ui) {
+        if self.connected().is_none() {
+            self.not_connected(ui, "read the battery");
+            return;
+        }
+        self.battery_car_section(ui);
         let Some(read) = self.battery.clone() else {
             return;
         };
@@ -101,69 +131,87 @@ impl App {
             );
         }
         let s = read.snapshot.summary();
-        section(ui, "charge", &profile.vehicle.name, |ui| {
-            for (name, text) in [
-                ("displayed", fmt(s.soc_display, 1, "%")),
-                ("real (BMS)", fmt(s.soc_real, 1, "%")),
-                ("health", fmt(s.soh, 1, "%")),
-            ] {
-                Line::new().note(name).hanging(
+        let wide = ui.available_width() >= WIDE;
+        let charge = |ui: &mut Ui| {
+            section(ui, "charge", &profile.vehicle.name, |ui| {
+                rows(
                     ui,
-                    120.0_f32.min(ui.available_width() * 0.5),
-                    Line::new().value(&text).size(14.0),
+                    &[
+                        ("displayed", fmt(s.soc_display, 1, "%")),
+                        ("real (BMS)", fmt(s.soc_real, 1, "%")),
+                        ("health", fmt(s.soh, 1, "%")),
+                    ],
+                    14.0,
                 );
-            }
-        });
-        section(ui, "pack", "voltage, current and energy", |ui| {
-            for (name, text) in [
-                ("voltage", fmt(s.pack_voltage, 1, "V")),
-                ("current", fmt(s.pack_current, 1, "A")),
-                ("power", fmt(s.power_kw, 1, "kW")),
-                ("charged", fmt(s.charged_kwh, 1, "kWh")),
-                ("discharged", fmt(s.discharged_kwh, 1, "kWh")),
-                ("odometer", fmt(s.odometer_km, 0, "km")),
-            ] {
-                Line::new().note(name).hanging(
-                    ui,
-                    120.0_f32.min(ui.available_width() * 0.5),
-                    Line::new().value(&text).size(12.0),
-                );
-            }
-        });
-        section(ui, "cells", &format!("{} read", s.cell_count), |ui| {
-            Line::new().note("min").hanging(
-                ui,
-                120.0_f32.min(ui.available_width() * 0.5),
-                Line::new().value(fmt(s.cell_min, 3, "V")).size(12.0),
-            );
-            Line::new().note("max").hanging(
-                ui,
-                120.0_f32.min(ui.available_width() * 0.5),
-                Line::new().value(fmt(s.cell_max, 3, "V")).size(12.0),
-            );
-            Line::new().note("spread").hanging(
-                ui,
-                120.0_f32.min(ui.available_width() * 0.5),
-                Line::new()
-                    .value(fmt(s.cell_spread.map(|v| v * 1000.0), 0, "mV"))
-                    .size(12.0),
-            );
-            cell_chart(ui, &read.snapshot.cells);
-        });
-        section(ui, "temperatures", "battery pack, C", |ui| {
-            if s.temperatures.is_empty() {
-                note(ui, "No temperatures answered.", LEGEND);
-            }
-            ui.horizontal_wrapped(|ui| {
-                for (n, v) in &s.temperatures {
-                    Line::new()
-                        .note(n.trim_start_matches("temp_"))
-                        .value(format!("{v:.1}"))
-                        .size(12.0)
-                        .show(ui);
-                }
             });
-        });
+        };
+        let pack = |ui: &mut Ui| {
+            section(ui, "pack", "voltage, current and energy", |ui| {
+                rows(
+                    ui,
+                    &[
+                        ("voltage", fmt(s.pack_voltage, 1, "V")),
+                        ("current", fmt(s.pack_current, 1, "A")),
+                        ("power", fmt(s.power_kw, 1, "kW")),
+                        ("charged", fmt(s.charged_kwh, 1, "kWh")),
+                        ("discharged", fmt(s.discharged_kwh, 1, "kWh")),
+                        ("odometer", fmt(s.odometer_km, 0, "km")),
+                    ],
+                    12.0,
+                );
+            });
+        };
+        let temps = |ui: &mut Ui| {
+            section(ui, "temperatures", "battery pack, C", |ui| {
+                if s.temperatures.is_empty() {
+                    note(ui, "No temperatures answered.", LEGEND);
+                }
+                ui.horizontal_wrapped(|ui| {
+                    for (n, v) in &s.temperatures {
+                        Line::new()
+                            .note(n.trim_start_matches("temp_"))
+                            .value(format!("{v:.1}"))
+                            .size(12.0)
+                            .show(ui);
+                    }
+                });
+            });
+        };
+        let cells = |ui: &mut Ui, height: f32| {
+            section(ui, "cells", &format!("{} read", s.cell_count), |ui| {
+                rows(
+                    ui,
+                    &[
+                        ("min", fmt(s.cell_min, 3, "V")),
+                        ("max", fmt(s.cell_max, 3, "V")),
+                        ("spread", fmt(s.cell_spread.map(|v| v * 1000.0), 0, "mV")),
+                    ],
+                    12.0,
+                );
+                cell_chart(ui, &read.snapshot.cells, height);
+            });
+        };
+        if wide {
+            let total = ui.available_width();
+            let left = 330.0_f32.min(total * 0.4);
+            ui.horizontal_top(|ui| {
+                ui.vertical(|ui| {
+                    ui.set_width(left);
+                    charge(ui);
+                    pack(ui);
+                });
+                ui.vertical(|ui| {
+                    ui.set_width(total - left - 12.0);
+                    cells(ui, 190.0);
+                    temps(ui);
+                });
+            });
+        } else {
+            charge(ui);
+            pack(ui);
+            cells(ui, 140.0);
+            temps(ui);
+        }
         if !read.snapshot.failures.is_empty() {
             section(ui, "problems", "answers that did not decode", |ui| {
                 for f in &read.snapshot.failures {
@@ -174,7 +222,7 @@ impl App {
     }
 }
 
-fn cell_chart(ui: &mut Ui, cells: &[Option<f64>]) {
+fn cell_chart(ui: &mut Ui, cells: &[Option<f64>], height: f32) {
     let seen: Vec<(usize, f64)> = cells
         .iter()
         .enumerate()
@@ -189,7 +237,6 @@ fn cell_chart(ui: &mut Ui, cells: &[Option<f64>]) {
     let floor = (lo - 0.05).max(0.0);
     let ceiling = hi + 0.02;
     let width = ui.available_width();
-    let height = 140.0;
     let (rect, _) = ui.allocate_exact_size(vec2(width, height), Sense::hover());
     let p = ui.painter();
     p.rect_filled(rect, 0.0, CHASSIS);

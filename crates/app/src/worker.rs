@@ -108,6 +108,7 @@ impl Codes {
 #[derive(Clone, Debug)]
 pub struct BatteryRead {
     pub car: String,
+    pub took: Duration,
     pub snapshot: battery::Snapshot,
 }
 
@@ -724,10 +725,13 @@ impl Session {
             rx: ecu.response_id(),
         };
         reader.select();
+        let started = std::time::Instant::now();
         let snapshot = battery::poll(&mut reader, &profile);
+        let took = started.elapsed();
         reader.restore();
         self.emit(Event::Battery(Box::new(BatteryRead {
             car: car.to_string(),
+            took,
             snapshot,
         })));
     }

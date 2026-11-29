@@ -185,6 +185,7 @@ pub struct App {
     pub vehicle_busy: bool,
     pub battery: Option<crate::worker::BatteryRead>,
     pub battery_busy: bool,
+    pub battery_at: Option<Instant>,
     pub battery_pick: Option<String>,
     pub readiness: Option<Result<Vec<EcuReadiness>, Problem>>,
     pub readiness_busy: bool,
@@ -338,6 +339,7 @@ impl App {
             vehicle_busy: false,
             battery: None,
             battery_busy: false,
+            battery_at: None,
             battery_pick: None,
             readiness: None,
             readiness_busy: false,
@@ -868,7 +870,11 @@ impl App {
                         .auto_shrink([false, false])
                         .show(ui, |ui| {
                             ui.spacing_mut().item_spacing.y = 8.0;
-                            let width = ui.available_width().min(900.0);
+                            let width = if self.tab == Tab::Battery {
+                                ui.available_width()
+                            } else {
+                                ui.available_width().min(900.0)
+                            };
                             ui.set_max_width(width);
                             match self.tab {
                                 Tab::Connect => self.connect_view(ui),
