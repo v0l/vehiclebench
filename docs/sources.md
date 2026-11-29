@@ -229,7 +229,7 @@ Covered: only the import path. odxtools shows how to read ODX and PDX, ediabasli
 
 Not covered: any shipped function for a named car. The two Mercedes JSON files in the MC2k fork must not be used. The user supplies dealer files and each function carries a verified-on record from a real car.
 
-## Tuning: calibration definitions, checksums, flashing, legal
+## Tuning: calibration definitions, checksums, flashing
 
 Details, decisions and the build matrix are in `docs/sources/tuning.md`.
 
@@ -242,7 +242,6 @@ Details, decisions and the build matrix are in `docs/sources/tuning.md`.
 | WinOLS OLS and KP | Project and map pack files. EVC page shows A2L, XDF and checksum plug-ins | closed, commercial | read (evc.de product page) | no |
 | kmalinich/MSS52-XDF | One real XDF (BMW MSS52, 87 tables, 206 constants). Last push 9 Dec 2022 | MIT | read (whole file structure) | ship as a parser test fixture with its notice. Other public XDF repos have no licence: study |
 | pylessard/python-udsoncan | Routine ids 0xFF00, 0xFF01, 0xFF02, 0xE200 and the annex F ranges | MIT | read (`Routine.py`) | study, standard ids may be implemented |
-| S.I. 4/2023 and S.I. 5/2003 (Ireland) | NCT testing manual items 8.2.1.1, 8.2.2.1 and the Irish construction and use regulations | public law | read | quote in the notice |
 | RomRaider/SubaruDefs | Subaru definitions for RomRaider and ECUFlash. Last push 25 Jun 2024 | none | read (README, API) | import only, never ship |
 | TunerPro definitions page | Community XDF and ADX files for many makes | none, community, unverified | read | import only, never ship |
 | bri3d/a2l2xdf | A2L to XDF converter. Last push 18 Oct 2022 | none reported | read (source grep) | study |
@@ -250,11 +249,10 @@ Details, decisions and the build matrix are in `docs/sources/tuning.md`.
 | bri3d/VW_Flash | UDS flashing and checksum fix for Simos18, DQ250, DQ381, Haldex Gen5 | BSD-2-Clause | read (README, LICENSE) | study |
 | driftregion/iso14229 header | UDS 0x23, 0x34, 0x35, 0x36, 0x37, 0x31 shapes, NRCs, with ISO 14229-1:2013 table references | MIT | read (`iso14229.h` parts) | study |
 | ISO 14229-1 | Full service text, annex F routine ranges (the ranges and ids 0xFF00 to 0xFF02 are confirmed through udsoncan and VW_Flash) | paid | not opened | study via public summaries. Seed and key algorithms are maker data, no |
-| EU 715/2007, C&U 1986 reg 61A, MOT manual 8.2.2.1, 42 U.S.C. 7522, 40 CFR 1068.101 | Defeat device and tampering rules for the legal notice | public law | read | quote in the notice. Ireland is unchecked |
 
 ## To do
 
-- Done: tuning sources (`docs/sources/tuning.md`). Open: a user supplied XDF or A2L, ISO 14229-1 text (paid), Irish owner penalty text, a LICENSE file for ME7Sum.
+- Done: tuning sources (`docs/sources/tuning.md`). Open: a user supplied XDF or A2L, ISO 14229-1 text (paid), a LICENSE file for ME7Sum.
 
 - Done: both fork branches and the MC2k fork (see table).
 - Done: Wal33D provenance (see table).

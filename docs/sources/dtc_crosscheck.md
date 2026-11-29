@@ -4,7 +4,7 @@ Checked on 26 Nov 2026.
 
 ## Second source
 
-SAE J2012 "Diagnostic Trouble Code Definitions", 2002 edition, 62 page scan, https://archive.org/details/gov.law.sae.j2012.2002 (mirror of https://law.resource.org/pub/us/cfr/ibr/005/). The cover page says it is incorporated by reference in 40 CFR 86.1806-04(h)(1)(iii) and "legally binding". That gives it a stated origin: a US federal regulation. It does not give us a licence to copy. SAE keeps the copyright, so I read it only to compare facts and copied no text into the repository. It is a scan with no text layer, so I read it with OCR (tesseract, 300 dpi, sparse mode) and rebuilt rows by position. The OCR is noisy (accents inside words, dropped characters), so a mismatch can be an OCR error, and I report it as such.
+SAE J2012 "Diagnostic Trouble Code Definitions", 2002 edition, 62 page scan, https://archive.org/details/gov.law.sae.j2012.2002 (mirror of https://law.resource.org/pub/us/cfr/ibr/005/). The cover page says it is incorporated by reference in 40 CFR 86.1806-04(h)(1)(iii), which gives it a stated origin. It does not give us a licence to copy. SAE keeps the copyright, so I read it only to compare facts and copied no text into the repository. It is a scan with no text layer, so I read it with OCR (tesseract, 300 dpi, sparse mode) and rebuilt rows by position. The OCR is noisy (accents inside words, dropped characters), so a mismatch can be an OCR error, and I report it as such.
 
 The 2002 edition is old. ISO and SAE have since added codes and reworded entries.
 

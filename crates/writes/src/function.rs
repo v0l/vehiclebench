@@ -149,7 +149,7 @@ impl Function {
             Function::ObdClear | Function::UdsClear { .. } => vec![
                 "stored and pending trouble codes",
                 "freeze frame data",
-                "readiness monitors are reset to not complete; the car needs a full drive cycle before an emissions test",
+                "readiness monitors are reset to not complete; a full drive cycle is needed before they run again",
                 "oxygen sensor and on board monitor test results",
             ],
             Function::UdsRoutine { .. } => vec![
