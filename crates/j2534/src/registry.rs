@@ -53,7 +53,7 @@ pub fn pe_bits(path: &Path) -> Option<u32> {
 
 pub fn wrong_bits_reason(library_bits: u32, process_bits: u32) -> String {
     let fix = if library_bits == 32 && process_bits == 64 {
-        "Run the 32 bit build of vehiclebench (target i686-pc-windows-msvc), or go through a 32 bit helper process (not built yet)"
+        "Run the 32 bit build of vehiclebench (target i686-pc-windows-msvc), or install the 32 bit helper process (j2534-helper.exe, beside vehiclebench.exe)"
     } else {
         "Run the 64 bit build of vehiclebench"
     };
@@ -117,6 +117,10 @@ pub fn entry_from_registry(f: RegistryFields, process_bits: u32) -> DeviceEntry 
     let library = PathBuf::from(expand_env(raw.trim()));
     let problem = if !library.exists() {
         Some(format!("{} does not exist", library.display()))
+    } else if crate::remote::needs_helper(pe_bits(&library), process_bits)
+        && crate::remote::helper_path().is_some()
+    {
+        None
     } else {
         bits_problem(&library, process_bits)
     };
