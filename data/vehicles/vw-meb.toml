@@ -1,0 +1,110 @@
+[vehicle]
+id = "vw-meb"
+name = "Audi Q4 e-tron and VW ID (MEB)"
+wmi = ["WVW", "WAU", "WUA", "VSS", "TRU", "WV2", "WV1"]
+source = "Own description of the VW Group BMS layout in the MIT licensed OVMS e-Up module (ECU 8C). No MEB list found, see docs/sources/ev_battery.md"
+confirmed = false
+
+[[ecu]]
+name = "BMS"
+request = "7E5"
+response = "7ED"
+
+[[ecu.did]]
+id = "1E3B"
+[[ecu.did.signal]]
+name = "pack_voltage"
+start = 0
+length = 2
+scale = 0.25
+unit = "V"
+
+[[ecu.did]]
+id = "1E3D"
+[[ecu.did.signal]]
+name = "pack_current"
+start = 0
+length = 2
+scale = -0.25
+offset = 511
+unit = "A"
+
+[[ecu.did]]
+id = "028C"
+[[ecu.did.signal]]
+name = "soc_bms"
+start = 0
+length = 1
+scale = 0.4
+unit = "%"
+
+[[ecu.did]]
+id = "1E33"
+[[ecu.did.signal]]
+name = "cell_max"
+start = 0
+length = 2
+scale = 0.000244140625
+unit = "V"
+
+[[ecu.did]]
+id = "1E34"
+[[ecu.did.signal]]
+name = "cell_min"
+start = 0
+length = 2
+scale = 0.000244140625
+unit = "V"
+
+[[ecu.did]]
+id = "2A0B"
+[[ecu.did.signal]]
+name = "temp_1"
+start = 0
+length = 2
+signed = true
+scale = 0.015625
+unit = "C"
+
+[[ecu.did]]
+id = "74CB"
+[[ecu.did.signal]]
+name = "capacity_ah"
+start = 0
+length = 2
+scale = 0.01
+unit = "Ah"
+
+[[ecu.did]]
+id = "02BD"
+[[ecu.did.signal]]
+name = "odometer"
+start = 1
+length = 3
+unit = "km"
+
+[[ecu.did]]
+id = "1E32"
+[[ecu.did.signal]]
+name = "charged_kwh"
+start = 8
+length = 4
+signed = true
+scale = 0.0001165084
+unit = "kWh"
+[[ecu.did.signal]]
+name = "discharged_kwh"
+start = 12
+length = 4
+signed = true
+scale = -0.0001165084
+unit = "kWh"
+
+[[ecu.did]]
+id = "1E40"
+span = 96
+[ecu.did.cells]
+start = 0
+count = 1
+length = 2
+scale = 0.000244140625
