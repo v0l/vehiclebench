@@ -160,7 +160,30 @@ impl Runner {
     }
 }
 
+struct FineTimer;
+
+impl FineTimer {
+    #[cfg(windows)]
+    fn start() -> Self {
+        unsafe { windows_sys::Win32::Media::timeBeginPeriod(1) };
+        FineTimer
+    }
+
+    #[cfg(not(windows))]
+    fn start() -> Self {
+        FineTimer
+    }
+}
+
+#[cfg(windows)]
+impl Drop for FineTimer {
+    fn drop(&mut self) {
+        unsafe { windows_sys::Win32::Media::timeEndPeriod(1) };
+    }
+}
+
 fn pace(s: Arc<Shared>) {
+    let _fine_timer = FineTimer::start();
     loop {
         if *s.stop.lock().unwrap_or_else(|e| e.into_inner()) {
             return;
