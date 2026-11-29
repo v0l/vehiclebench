@@ -1,0 +1,82 @@
+title = "Safety test ECU"
+description = "Made by the calib tests, not taken from any car"
+
+[ident]
+address = 0x00
+text = "SAFEECU1"
+
+[[axes]]
+name = "rpm"
+units = "1/min"
+count = 4
+layout = { address = 0x10, data_type = "u16", endian = "big" }
+
+[[axes]]
+name = "load"
+units = "%"
+values = [50.0, 100.0]
+
+[[parameters]]
+name = "Rev limit"
+units = "1/min"
+min = 1000.0
+max = 9000.0
+soft_max = 7500.0
+layout = { address = 0x08, data_type = "u16", endian = "big" }
+
+[[parameters]]
+name = "Idle target"
+units = "1/min"
+layout = { address = 0x0A, data_type = "u8", endian = "big" }
+
+[[parameters]]
+name = "Wastegate duty"
+units = "%"
+layout = { address = 0x0B, data_type = "u8", endian = "big" }
+
+[[parameters]]
+name = "Overtemp threshold"
+units = "C"
+layout = { address = 0x0C, data_type = "i16", endian = "big" }
+
+[[parameters]]
+name = "Knock retard map"
+units = "deg"
+scaling = { factor = 0.5 }
+layout = { address = 0x20, data_type = "u8", endian = "big" }
+axes = ["rpm", "load"]
+
+[[parameters]]
+name = "Fuel map"
+units = "ms"
+scaling = { factor = 0.1 }
+layout = { address = 0x30, data_type = "u8", endian = "big" }
+axes = ["rpm", "load"]
+
+[[parameters]]
+name = "Boost target"
+units = "kPa"
+limits = "boost"
+layout = { address = 0x38, data_type = "u8", endian = "big" }
+
+[[switches]]
+name = "Lambda protection"
+address = 0x40
+on = [0x01]
+off = [0x00]
+
+[[checksums]]
+name = "Main sum"
+family = "sum16"
+start = 0x00
+end = 0xF0
+address = 0xF0
+width = 2
+complement = 0xF2
+
+[[checksums]]
+name = "Main CRC"
+family = "crc32"
+start = 0x00
+end = 0xF0
+address = 0xF4

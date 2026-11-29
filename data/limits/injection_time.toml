@@ -1,0 +1,7 @@
+kind = "injection_time"
+title = "Injection time"
+match = ["injection time", "injector pulse", "injection duration", "pulse width"]
+
+[[physical]]
+units = ["ms", "us", "µs", "s"]
+min = 0.0

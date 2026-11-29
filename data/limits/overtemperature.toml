@@ -1,0 +1,12 @@
+kind = "overtemperature"
+title = "Overtemperature protection"
+protection = true
+match = ["overtemp", "over temp", "component protection", "temperature protection", "exhaust temperature limit", "egt limit", "bauteilschutz"]
+
+[[physical]]
+units = ["C", "degC", "deg C", "°C"]
+min = -273.15
+
+[[physical]]
+units = ["K"]
+min = 0.0

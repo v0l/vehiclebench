@@ -255,6 +255,9 @@ fn base(ctx: &Context, node: Node<'_, '_>, layout: Layout) -> Parameter {
         scaling: Scaling::default(),
         min: None,
         max: None,
+        soft_min: None,
+        soft_max: None,
+        limits: None,
         axes: Vec::new(),
     }
 }

@@ -12,6 +12,9 @@ pub fn scalar(name: &str, address: u64, data_type: DataType, endian: Endian) -> 
         scaling: Scaling::default(),
         min: None,
         max: None,
+        soft_min: None,
+        soft_max: None,
+        limits: None,
         axes: Vec::new(),
     }
 }

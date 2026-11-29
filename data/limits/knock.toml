@@ -1,0 +1,4 @@
+kind = "knock"
+title = "Knock protection"
+protection = true
+match = ["knock", "klopf"]
