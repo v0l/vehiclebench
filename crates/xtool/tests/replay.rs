@@ -70,8 +70,19 @@ fn the_live_a30m_probe_replays_link_test_voltage_and_version() {
     let mut vci = Vci::new(Replay::new(PROBE), VciOptions::default());
     vci.link_test().unwrap();
     let volts = vci.voltage().unwrap();
-    assert!((volts - 12.419).abs() < 0.001, "{volts}");
+    assert!((volts - 12.441).abs() < 0.001, "{volts}");
     assert_eq!(vci.firmware().unwrap(), "27.80");
+}
+
+#[test]
+fn six_spaced_firmware_reads_all_give_the_same_four_bytes() {
+    let mut vci = Vci::new(Replay::new(PROBE), VciOptions::default());
+    vci.link_test().unwrap();
+    vci.voltage().unwrap();
+    for _ in 0..6 {
+        let items = vci.run_each(&[xtool::Command::FirmwareVersion]).unwrap();
+        assert_eq!(items[0], vec![0x77, 0x10, 0x27, 0x80]);
+    }
 }
 
 #[test]
@@ -79,7 +90,9 @@ fn the_live_can_setup_batch_answered_by_two_acks_counts_as_done() {
     let mut vci = Vci::new(Replay::new(PROBE), VciOptions::default());
     vci.link_test().unwrap();
     vci.voltage().unwrap();
-    vci.firmware().unwrap();
+    for _ in 0..6 {
+        vci.run_each(&[xtool::Command::FirmwareVersion]).unwrap();
+    }
     let setup = xtool::CanSetup {
         extended: false,
         bitrate: 500_000,

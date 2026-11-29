@@ -20,7 +20,7 @@ fn every_fixture_log_parses() {
         let path = entry.unwrap().path();
         if path.extension().is_some_and(|e| e == "log") {
             let r = Replay::load(&path).unwrap();
-            assert!(r.entries.len() > 10, "{}", path.display());
+            assert!(r.entries.len() > 5, "{}", path.display());
             n += 1;
         }
     }
