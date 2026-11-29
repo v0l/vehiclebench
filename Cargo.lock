@@ -770,56 +770,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "vehiclebench"
-version = "0.1.0"
-dependencies = [
- "can-net-sim",
- "clap",
- "elm",
- "elm-sim",
- "isotp",
- "j2534",
- "j2534-sim",
- "kline-sim",
- "kwp",
- "link",
- "obd",
- "serialport",
- "uds",
- "writes",
- "xtool",
- "xtool-sim",
-]
-
-[[package]]
-name = "vehiclebench-app"
-version = "0.1.0"
-dependencies = [
- "android-activity",
- "android_logger",
- "can-net-sim",
- "eframe",
- "egui",
- "egui_bench",
- "egui_kittest",
- "elm",
- "elm-sim",
- "image",
- "isotp",
- "j2534",
- "j2534-sim",
- "link",
- "log",
- "obd",
- "serde",
- "serialport",
- "toml",
- "writes",
- "xtool",
- "xtool-sim",
-]
-
-[[package]]
 name = "dify"
 version = "0.8.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4394,6 +4344,56 @@ dependencies = [
  "js-sys",
  "serde_core",
  "wasm-bindgen",
+]
+
+[[package]]
+name = "vehiclebench"
+version = "0.1.0"
+dependencies = [
+ "can-net-sim",
+ "clap",
+ "elm",
+ "elm-sim",
+ "isotp",
+ "j2534",
+ "j2534-sim",
+ "kline-sim",
+ "kwp",
+ "link",
+ "obd",
+ "serialport",
+ "uds",
+ "writes",
+ "xtool",
+ "xtool-sim",
+]
+
+[[package]]
+name = "vehiclebench-app"
+version = "0.1.0"
+dependencies = [
+ "android-activity",
+ "android_logger",
+ "can-net-sim",
+ "eframe",
+ "egui",
+ "egui_bench",
+ "egui_kittest",
+ "elm",
+ "elm-sim",
+ "image",
+ "isotp",
+ "j2534",
+ "j2534-sim",
+ "link",
+ "log",
+ "obd",
+ "serde",
+ "serialport",
+ "toml",
+ "writes",
+ "xtool",
+ "xtool-sim",
 ]
 
 [[package]]

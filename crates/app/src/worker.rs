@@ -164,7 +164,7 @@ struct Live {
 }
 
 enum Backend {
-    Elm(Elm<Box<dyn Link>>),
+    Elm(Box<Elm<Box<dyn Link>>>),
     #[cfg(not(target_os = "android"))]
     J2534(CanObd<IsoTpChannel>),
     Xtool(Box<elm::CanObd<xtool::XtoolChannel>>, xtool::SharedVci),
@@ -173,7 +173,7 @@ enum Backend {
 impl Backend {
     fn reads(&mut self) -> &mut dyn ObdReads {
         match self {
-            Backend::Elm(e) => e,
+            Backend::Elm(e) => e.as_mut(),
             #[cfg(not(target_os = "android"))]
             Backend::J2534(o) => o,
             Backend::Xtool(o, _) => o.as_mut(),
@@ -469,7 +469,7 @@ impl Session {
         self.prefix = lines.lock().unwrap_or_else(|e| e.into_inner()).len();
         self.switch.store(self.record.is_some(), Ordering::Relaxed);
         self.lines = Some(lines);
-        self.elm = Some(Backend::Elm(elm));
+        self.elm = Some(Backend::Elm(Box::new(elm)));
         self.sim = opened.sim;
         self.network = opened.network;
         self.emit(Event::Connected(Box::new(connected)));
