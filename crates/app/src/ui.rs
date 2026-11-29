@@ -1386,7 +1386,7 @@ impl App {
             let mut options: Vec<(String, String)> = vec![(
                 String::new(),
                 if boards.is_empty() {
-                    "no gs_usb board found, first one that appears".into()
+                    "no board found".into()
                 } else {
                     "first board".into()
                 },

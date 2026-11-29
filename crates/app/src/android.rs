@@ -19,6 +19,8 @@ fn from_extras(app: &mut App) {
         "ble" => Some(Kind::Ble),
         "usb" => Some(Kind::Usb),
         "xtool" => Some(Kind::Xtool),
+        "slcan" => Some(Kind::Slcan),
+        "gsusb" => Some(Kind::GsUsb),
         _ => None,
     } {
         app.target.kind = kind;

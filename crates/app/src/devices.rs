@@ -132,7 +132,11 @@ impl Devices for Desktop {
         serial: &str,
         config: canif::GsUsbConfig,
     ) -> Result<Box<dyn isotp::CanBus>, LinkError> {
-        let target = format!("gs_usb {serial}");
+        let target = if serial.is_empty() {
+            "gs_usb board".to_string()
+        } else {
+            format!("gs_usb {serial}")
+        };
         let io = canif::NusbGs::open((!serial.is_empty()).then_some(serial)).map_err(|reason| {
             LinkError::Open {
                 target: target.clone(),
@@ -219,7 +223,11 @@ impl Devices for Android {
         serial: &str,
         config: canif::GsUsbConfig,
     ) -> Result<Box<dyn isotp::CanBus>, LinkError> {
-        let target = format!("gs_usb {serial}");
+        let target = if serial.is_empty() {
+            "gs_usb board".to_string()
+        } else {
+            format!("gs_usb {serial}")
+        };
         let board = self
             .usb()
             .into_iter()
