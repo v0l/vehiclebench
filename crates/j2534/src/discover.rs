@@ -5,6 +5,11 @@ use serde::Deserialize;
 use crate::error::J2534Error;
 
 pub const SIM_NAME: &str = "sim";
+#[cfg(windows)]
+pub const SIM_FILE: &str = "j2534_sim.dll";
+#[cfg(target_os = "macos")]
+pub const SIM_FILE: &str = "libj2534_sim.dylib";
+#[cfg(not(any(windows, target_os = "macos")))]
 pub const SIM_FILE: &str = "libj2534_sim.so";
 pub const DIRS_ENV: &str = "VEHICLEBENCH_J2534_DIRS";
 pub const SIM_ENV: &str = "VEHICLEBENCH_J2534_SIM_LIBRARY";
@@ -44,7 +49,9 @@ impl DeviceEntry {
 }
 
 fn home() -> Option<PathBuf> {
-    std::env::var_os("HOME").map(PathBuf::from)
+    std::env::var_os("HOME")
+        .or_else(|| std::env::var_os("USERPROFILE"))
+        .map(PathBuf::from)
 }
 
 fn expand(text: &str) -> PathBuf {
@@ -184,6 +191,9 @@ pub fn search_dirs() -> Vec<PathBuf> {
     if let Some(h) = home() {
         dirs.push(h.join(".passthru"));
     }
+    if let Some(appdata) = std::env::var_os("APPDATA") {
+        dirs.push(PathBuf::from(appdata).join("vehiclebench").join("passthru"));
+    }
     dirs.push(PathBuf::from("/usr/share/passthru"));
     dirs
 }
@@ -247,6 +257,7 @@ pub fn simulator_entry() -> Option<DeviceEntry> {
 
 pub fn discover() -> Vec<DeviceEntry> {
     let mut out: Vec<DeviceEntry> = simulator_entry().into_iter().collect();
+    out.extend(crate::registry::read_registry());
     out.extend(discover_in(
         &search_dirs(),
         Some(Path::new("/usr/share/passthru")),
@@ -255,7 +266,7 @@ pub fn discover() -> Vec<DeviceEntry> {
 }
 
 pub fn looks_like_path(spec: &str) -> bool {
-    spec.contains('/') || spec.ends_with(".so") || spec.ends_with(".dll")
+    spec.contains('/') || spec.contains('\\') || spec.ends_with(".so") || spec.ends_with(".dll")
 }
 
 pub fn resolve_in(spec: &str, known: &[DeviceEntry]) -> Result<DeviceEntry, J2534Error> {
@@ -282,6 +293,10 @@ pub fn resolve_in(spec: &str, known: &[DeviceEntry]) -> Result<DeviceEntry, J253
         });
     match exact {
         Some(d) => match &d.problem {
+            Some(p) if d.library.exists() => Err(J2534Error::Load {
+                path: d.library.clone(),
+                reason: format!("{} (listed in {})", p, d.source),
+            }),
             Some(p) => Err(J2534Error::Missing {
                 path: d.library.clone(),
                 reason: format!("{} (listed in {})", p, d.source),

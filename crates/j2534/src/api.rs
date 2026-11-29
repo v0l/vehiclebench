@@ -60,6 +60,9 @@ impl Library {
                 path,
             });
         }
+        if let Some(reason) = crate::registry::bits_problem(&path, crate::registry::PROCESS_BITS) {
+            return Err(J2534Error::Load { path, reason });
+        }
         let lib = unsafe { libloading::Library::new(&path) }.map_err(|e| J2534Error::Load {
             path: path.clone(),
             reason: e.to_string(),

@@ -1,3 +1,5 @@
+#![cfg_attr(not(unix), allow(unused))]
+
 use std::net::TcpListener;
 use std::process::{Command, Output};
 use std::sync::{Arc, Mutex};
@@ -254,6 +256,7 @@ fn tcp_link_refused_names_the_address() {
 }
 
 #[test]
+#[cfg(unix)]
 fn serial_link_against_the_simulator_on_a_pty() {
     let (master, slave) = serialport::TTYPort::pair().expect("pty pair");
     let path = serialport::SerialPort::name(&slave).expect("pty name");

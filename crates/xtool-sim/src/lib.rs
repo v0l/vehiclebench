@@ -519,6 +519,7 @@ pub fn spawn(config: SimConfig) -> Result<(PipeLink, SimHandle), String> {
     Ok((host, spawn_on(device, vci)))
 }
 
+#[cfg(unix)]
 pub fn spawn_pty(config: SimConfig) -> Result<(String, SimHandle), String> {
     let vci = Vci::new(config)?;
     let (master, slave) = serialport::TTYPort::pair()
@@ -538,11 +539,13 @@ pub fn spawn_pty(config: SimConfig) -> Result<(String, SimHandle), String> {
     ))
 }
 
+#[cfg(unix)]
 struct PtyLink {
     link: link::SerialLink,
     _slave: serialport::TTYPort,
 }
 
+#[cfg(unix)]
 impl Link for PtyLink {
     fn send(&mut self, bytes: &[u8]) -> Result<(), LinkError> {
         self.link.send(bytes)
@@ -568,6 +571,11 @@ impl Link for PtyLink {
     fn read_some(&mut self, wait: Duration) -> Result<Vec<u8>, LinkError> {
         self.link.read_some(wait)
     }
+}
+
+#[cfg(not(unix))]
+pub fn spawn_pty(_config: SimConfig) -> Result<(String, SimHandle), String> {
+    Err("pseudo terminals exist only on Unix; use the pipe simulator or a TCP link on this platform".into())
 }
 
 pub fn probe_frames() -> [(&'static str, Vec<u8>); 3] {

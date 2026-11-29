@@ -5,6 +5,7 @@ mod error;
 pub mod ffi;
 mod kline;
 mod obd;
+pub mod registry;
 
 pub use api::{Channel, Device, Library, Message, Version};
 pub use can::{DEFAULT_CAN_BAUD, IsoTpChannel, RawCan};

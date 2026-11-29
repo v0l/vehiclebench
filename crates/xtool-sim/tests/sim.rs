@@ -1,3 +1,5 @@
+#![cfg_attr(not(unix), allow(unused))]
+
 use std::time::{Duration, Instant};
 
 use elm::{CanObdTiming, ObdReads};
@@ -232,6 +234,7 @@ fn kwp_fast_and_5_baud_init_through_the_vci() {
 }
 
 #[test]
+#[cfg(unix)]
 fn the_simulator_serves_on_a_pseudo_terminal() {
     let (path, h) = spawn_pty(config("petrol")).unwrap();
     let link = link::open_serial(&path, 115200).unwrap();

@@ -5,6 +5,7 @@ use std::process::Command;
 use serialport::SerialPort;
 
 #[test]
+#[cfg(unix)]
 fn pulse_test_on_a_pty_reports_each_level() {
     let (_master, slave) = serialport::TTYPort::pair().expect("pty pair");
     let path = slave.name().expect("pty name");
@@ -25,6 +26,7 @@ fn pulse_test_on_a_pty_reports_each_level() {
 }
 
 #[test]
+#[cfg(unix)]
 fn a_pty_that_never_echoes_is_named_after_the_init_pulse() {
     let (_master, slave) = serialport::TTYPort::pair().expect("pty pair");
     let path = slave.name().expect("pty name");

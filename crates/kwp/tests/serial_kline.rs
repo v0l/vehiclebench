@@ -8,6 +8,7 @@ use serialport::SerialPort;
 use kwp::{KLine, KwpClient, KwpError, SerialKLine, five_baud_segments};
 
 #[test]
+#[cfg(unix)]
 fn bytes_cross_a_pty_through_the_serial_kline() {
     let (mut master, slave) = serialport::TTYPort::pair().expect("pty pair");
     let mut line = SerialKLine::from_port(Box::new(slave), "pty").with_echo(false);
@@ -23,6 +24,7 @@ fn bytes_cross_a_pty_through_the_serial_kline() {
 }
 
 #[test]
+#[cfg(unix)]
 fn a_cable_that_echoes_nothing_says_so() {
     let (_master, slave) = serialport::TTYPort::pair().expect("pty pair");
     let line = SerialKLine::from_port(Box::new(slave), "pty");
@@ -64,6 +66,7 @@ fn five_baud_address_merges_equal_bits() {
 }
 
 #[test]
+#[cfg(unix)]
 fn break_pulses_are_timed_and_reported_on_a_pty() {
     let (_master, slave) = serialport::TTYPort::pair().expect("pty pair");
     let mut line = SerialKLine::from_port(Box::new(slave), "pty")

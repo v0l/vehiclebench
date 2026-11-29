@@ -1,3 +1,5 @@
+#![cfg_attr(not(unix), allow(unused))]
+
 use std::process::{Command, Output};
 use std::time::{Duration, Instant};
 
@@ -36,6 +38,7 @@ fn link(path: &str) -> String {
 }
 
 #[test]
+#[cfg(unix)]
 fn scan_on_the_ev_through_xtool_sim_lists_five_modules() {
     let (path, h) = sim("ev", Faults::default());
     let out = ok(&["--link", &link(&path), "scan"]);
@@ -63,6 +66,7 @@ fn scan_on_the_ev_through_xtool_sim_lists_five_modules() {
 }
 
 #[test]
+#[cfg(unix)]
 fn read_dtc_through_xtool_sim() {
     let (path, _h) = sim("ev", Faults::default());
     let out = ok(&["--link", &link(&path), "read-dtc"]);
@@ -72,6 +76,7 @@ fn read_dtc_through_xtool_sim() {
 }
 
 #[test]
+#[cfg(unix)]
 fn uds_read_did_f190_through_xtool_sim() {
     let (path, _h) = sim("ev", Faults::default());
     let out = ok(&["--link", &link(&path), "uds", "read-did", "F190"]);
@@ -89,6 +94,7 @@ fn uds_read_did_f190_through_xtool_sim() {
 }
 
 #[test]
+#[cfg(unix)]
 fn kwp_ecu_id_through_xtool_sim() {
     let (path, _h) = sim("ev", Faults::default());
     let out = ok(&["--link", &link(&path), "kwp", "ecu-id", "90", "91"]);
@@ -103,6 +109,7 @@ fn kwp_ecu_id_through_xtool_sim() {
 }
 
 #[test]
+#[cfg(unix)]
 fn a_lost_acknowledge_ends_in_a_timeout_not_a_hang() {
     let (path, _h) = sim(
         "ev",
@@ -122,6 +129,7 @@ fn a_lost_acknowledge_ends_in_a_timeout_not_a_hang() {
 }
 
 #[test]
+#[cfg(unix)]
 fn a_bad_check_byte_on_the_data_answer_is_named() {
     let (path, _h) = sim(
         "ev",

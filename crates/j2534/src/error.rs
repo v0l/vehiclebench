@@ -39,11 +39,16 @@ fn last_error_text(text: &str) -> String {
 
 fn known_text(known: &[String]) -> String {
     if known.is_empty() {
-        "No J2534 device is installed: vehiclebench looks in ~/.passthru/*.json, /usr/share/passthru/*.json and /usr/share/passthru/0404/devices/*.toml. Give the path to the library's .so file instead".into()
+        if cfg!(windows) {
+            "No J2534 device is installed: vehiclebench reads HKLM\\SOFTWARE\\PassThruSupport.04.04 in the 64 and 32 bit registry views, and %USERPROFILE%\\.passthru\\*.json. Install the adapter's driver, or give the path to the library's .dll file instead".into()
+        } else {
+            "No J2534 device is installed: vehiclebench looks in ~/.passthru/*.json, /usr/share/passthru/*.json and /usr/share/passthru/0404/devices/*.toml. Give the path to the library's .so file instead".into()
+        }
     } else {
         format!(
-            "Installed: {}. Run `vehiclebench j2534 list`, or give the path to the library's .so file",
-            known.join(", ")
+            "Installed: {}. Run `vehiclebench j2534 list`, or give the path to the library's {} file",
+            known.join(", "),
+            if cfg!(windows) { ".dll" } else { ".so" }
         )
     }
 }

@@ -1,3 +1,5 @@
+#![cfg_attr(not(unix), allow(unused))]
+
 use std::io::{Read, Write};
 use std::net::TcpListener;
 use std::thread;
@@ -80,6 +82,7 @@ fn tcp_open_failure_names_the_target() {
 }
 
 #[test]
+#[cfg(unix)]
 fn serial_round_trip_on_a_pty_pair() {
     let (a, b) = serialport::TTYPort::pair().expect("pty pair");
     let mut host = serial_from_port(Box::new(a), "pty host");
