@@ -157,14 +157,14 @@ fn raw_from_word(word: u32, layout: &Layout) -> f64 {
     }
 }
 
-fn raw_limits(layout: &Layout) -> (f64, f64) {
+pub(crate) fn raw_limits(layout: &Layout) -> (f64, f64) {
     match layout.mask {
         Some(mask) => (0.0, f64::from(mask >> mask.trailing_zeros())),
         None => layout.data_type.raw_range(),
     }
 }
 
-fn word_from_raw(raw: f64, old: u32, layout: &Layout) -> Option<u32> {
+pub(crate) fn word_from_raw(raw: f64, old: u32, layout: &Layout) -> Option<u32> {
     if !raw.is_finite() {
         return None;
     }

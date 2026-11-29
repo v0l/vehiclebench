@@ -731,6 +731,9 @@ impl Ctx<'_> {
             scaling: scale.scaling,
             min: scale.min,
             max: scale.max,
+            soft_min: None,
+            soft_max: None,
+            limits: None,
             axes: axes.into_iter().map(AxisRef::Own).collect(),
         })
     }
@@ -773,6 +776,7 @@ impl Ctx<'_> {
             address,
             on,
             off,
+            limits: None,
         })
     }
 }

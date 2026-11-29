@@ -256,6 +256,12 @@ pub struct Parameter {
     pub min: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub soft_min: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub soft_max: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub limits: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub axes: Vec<AxisRef>,
 }
@@ -281,6 +287,37 @@ pub struct Switch {
     pub address: u64,
     pub on: Vec<u8>,
     pub off: Vec<u8>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub limits: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Checksum {
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub name: String,
+    pub family: String,
+    #[serde(default)]
+    pub start: u64,
+    #[serde(default)]
+    pub end: u64,
+    #[serde(default)]
+    pub address: u64,
+    #[serde(default = "big")]
+    pub endian: Endian,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub complement: Option<u64>,
+    #[serde(default = "four")]
+    pub width: u8,
+}
+
+impl Checksum {
+    pub fn label(&self, index: usize) -> String {
+        if self.name.is_empty() {
+            format!("checksum {}", index + 1)
+        } else {
+            self.name.clone()
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -303,6 +340,8 @@ pub struct Definition {
     pub parameters: Vec<Parameter>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub switches: Vec<Switch>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub checksums: Vec<Checksum>,
 }
 
 impl Definition {
@@ -400,6 +439,14 @@ impl Definition {
                     p.name
                 )));
             }
+            if let (Some(min), Some(max)) = (p.soft_min, p.soft_max)
+                && min > max
+            {
+                return Err(Error::Invalid(format!(
+                    "parameter {:?}: soft_min {min} is above soft_max {max}",
+                    p.name
+                )));
+            }
             for axis in &p.axes {
                 if let AxisRef::Own(own) = axis {
                     check_axis(own)?;
@@ -421,8 +468,19 @@ impl Definition {
                 )));
             }
         }
+        for (i, c) in self.checksums.iter().enumerate() {
+            crate::checksum::check_block(c, &c.label(i))?;
+        }
         Ok(())
     }
+}
+
+fn big() -> Endian {
+    Endian::Big
+}
+
+fn four() -> u8 {
+    4
 }
 
 fn check_axis(axis: &Axis) -> Result<(), Error> {

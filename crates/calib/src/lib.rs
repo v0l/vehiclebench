@@ -1,8 +1,12 @@
 mod access;
+pub mod checksum;
 mod diff;
 mod formula;
+mod limits;
 mod model;
 pub mod romraider;
+mod safety;
+mod tune;
 pub mod xdf;
 mod xml;
 
@@ -12,10 +16,15 @@ pub use access::{
 };
 pub use diff::{AxisChange, CellChange, Diff, ParameterDiff, SwitchChange, diff};
 pub use formula::Expr;
+pub use limits::{LimitKind, LimitSet, Physical};
 pub use model::{
-    Axis, AxisRef, AxisValues, Compiled, DataType, Definition, Endian, Ident, Kind, Layout, Order,
-    Parameter, Scaling, Switch,
+    Axis, AxisRef, AxisValues, Checksum, Compiled, DataType, Definition, Endian, Ident, Kind,
+    Layout, Order, Parameter, Scaling, Switch,
 };
+pub use safety::{
+    CellDelta, Finding, MapChange, Review, Rule, Severity, check_axis_values, check_values, review,
+};
+pub use tune::{BackupStore, EcuIdentity, StockBackup, TuneRecord, check_flash, save_tune, sha256};
 pub use xml::{Import, Skipped};
 
 pub fn import(bytes: &[u8]) -> Result<Import, Error> {
@@ -86,4 +95,22 @@ pub enum Error {
     },
     #[error("{name}: the axis holds labels, not values")]
     LabelAxis { name: String },
+    #[error("{parameter}: {rule} rule: {detail}")]
+    Refused {
+        parameter: String,
+        rule: Rule,
+        detail: String,
+    },
+    #[error("io: {0}")]
+    Io(String),
+}
+
+impl Error {
+    pub fn refused(parameter: impl Into<String>, rule: Rule, detail: impl Into<String>) -> Error {
+        Error::Refused {
+            parameter: parameter.into(),
+            rule,
+            detail: detail.into(),
+        }
+    }
 }
