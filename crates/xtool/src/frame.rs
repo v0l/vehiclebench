@@ -196,7 +196,7 @@ impl Deframer {
         self.dropped.extend(self.buf.drain(..cut));
     }
 
-    pub fn next(&mut self) -> Option<Result<Frame, BadFrame>> {
+    pub fn pop(&mut self) -> Option<Result<Frame, BadFrame>> {
         self.resync();
         let total = match frame_len(&self.buf) {
             Ok(None) => return None,

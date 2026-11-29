@@ -127,12 +127,12 @@ fn the_deframer_resyncs_on_aa_55_and_drops_bad_frames() {
     stream.extend(&bad);
     stream.extend(bytes("AA"));
     d.push(&stream);
-    let first = d.next().unwrap().unwrap_err();
+    let first = d.pop().unwrap().unwrap_err();
     assert!(matches!(first.error, FrameError::CheckByte { .. }));
-    assert!(d.next().is_none());
+    assert!(d.pop().is_none());
     assert_eq!(d.take_dropped(), bytes("00 13 AA 37"));
     d.push(&good[1..]);
-    let f = d.next().unwrap().unwrap();
+    let f = d.pop().unwrap().unwrap();
     assert_eq!(f.seq, 2);
 }
 
@@ -141,7 +141,7 @@ fn the_deframer_refuses_an_answer_over_6144_bytes() {
     let mut d = Deframer::answers();
     let payload = vec![0u8; MAX_ANSWER + 1];
     d.push(&encode_raw(Header::Answer, 1, &payload).unwrap());
-    let e = d.next().unwrap().unwrap_err();
+    let e = d.pop().unwrap().unwrap_err();
     assert_eq!(
         e.error,
         FrameError::TooLong {
@@ -151,7 +151,7 @@ fn the_deframer_refuses_an_answer_over_6144_bytes() {
     );
     let mut d = Deframer::answers();
     d.push(&encode_raw(Header::Answer, 1, &vec![0u8; MAX_ANSWER]).unwrap());
-    assert!(d.next().unwrap().is_ok());
+    assert!(d.pop().unwrap().is_ok());
 }
 
 #[test]

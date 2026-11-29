@@ -269,7 +269,7 @@ impl<L: Link> Vci<L> {
 
     fn next_frame(&mut self, seen: &mut Seen) -> Option<Frame> {
         loop {
-            match self.deframer.next()? {
+            match self.deframer.pop()? {
                 Ok(f) => return Some(f),
                 Err(bad) => {
                     self.log

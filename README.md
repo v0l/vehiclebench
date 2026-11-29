@@ -21,6 +21,8 @@ Licence: GPL-3.0-or-later.
 | `crates/kline-sim` | A simulated K-line ECU for the `kwp` tests: both inits, key bytes, P3 checks, NRC 21 and 78 |
 | `crates/j2534` | J2534 pass-thru devices: loads a J2534 library with `libloading` and wraps PassThruOpen, Connect, ReadMsgs, WriteMsgs, StartMsgFilter and Ioctl; finds installed devices in `~/.passthru/*.json`, `/usr/share/passthru/*.json` and `/usr/share/passthru/0404/devices/*.toml`; carriers for ISO 15765 (flow control filters per ECU), raw CAN and ISO 9141 and ISO 14230 (the device does the fast or 5 baud init). Errors name the PassThru status code, the function and the device |
 | `crates/j2534-sim` | A J2534 library (`libj2534_sim.so`, a cdylib) that answers from `can-net-sim` on CAN and ISO 15765 and from `kline-sim` on ISO 9141 and ISO 14230, so the whole J2534 path runs with no cable |
+| `crates/xtool` | The XTOOL A30M vehicle interface, from our own notes in `docs/sources/xtool-a30m.md`: the `55 AA` host and `AA 55` answer frames (16 bit sequence, length and its complement, XOR check byte), the `CF 33` header with no acknowledge, the batch of sub-commands, typed sub-commands (`60 C9`, `60 20`, `60 C0`, `60 05`, `60 02`, `60 12`, `60 03`, `60 0E`, `61 17`, `61 18`, `61 05`, `61 04` with the packed 11 and 29 bit CAN layout), the acknowledge then data answer, the sequence echo check, resync on `AA 55`, the 6144 byte answer limit, and carriers for ISO 15765 (a `CanBus` under the ISO-TP channel) and KWP2000 on K-line. `60 C8`, `60 CA` and `60 FE` (boot loader, firmware block, work mode) are refused by the codec on every path |
+| `crates/xtool-sim` | An A30M simulator (`xtool-sim`) on an in-memory pipe or a pseudo terminal, with `can-net-sim` on CAN and `kline-sim` on K-line behind it, an acknowledge for each frame and the sequence echo. `--lose-ack`, `--bad-check` and `--wrong-seq` (a frame number or `all`) put faults in |
 | `crates/cli` | The `diagbench` command line tool |
 | `crates/writes` | The one write gate every write goes through: OBD mode 04, UDS 0x14, and UDS 0x31 and 0x2E as framework only (no maker routines or identifiers shipped). A per ECU confirmation token with a fresh nonce that expires after 60 s, battery and session checks before sending, and "done" only from the ECU's positive reply. Also the verified-on records in `data/verified/*.toml` |
 | `crates/app` | The desktop and Android app on the egui_bench look: connect, codes, live data, vehicle, settings |
@@ -72,6 +74,14 @@ Everything above runs in the tests against `elm-sim`, over the in-memory pipe, a
   - any real ECU's key bytes, ECU id options, local identifiers and status bytes.
 - SocketCAN on a physical interface such as `can0` (bit rate set with `ip link set can0 type can bitrate 500000`).
 - J2534 on any real device (OpenPort 2.0, Mongoose and others): only `crates/j2534-sim` has been loaded. The 64 bit layout of `PASSTHRU_MSG` follows the open OpenPort library's header (`unsigned long` fields); a library built with 32 bit fields would not match.
+- The XTOOL A30M: everything runs only against `xtool-sim`, which was written from the same notes as the client, so it cannot catch a reading of the notes that is wrong. Each of these is one named constant or option in `crates/xtool`, so a live probe can fix it in one place:
+  - the battery voltage scale of `60 20`, `VOLTAGE_VOLTS_PER_BIT` (1/256 V per bit, a guess: the notes' example `0C 1C` reads 12.1 V with it);
+  - the unit of the four `60 03` times, `TIMING_UNIT_MS` (taken as milliseconds);
+  - who splits ISO 15765 messages longer than 7 bytes, `FLOW_CONTROL_BY_VCI` (off: diagbench sends `60 0E 00` and does the first frame, flow control and consecutive frames itself, one `61 04` per CAN frame);
+  - that protocol `07` with `60 12` at 500 or 250 kbit/s is plain ISO 15765, `PROTOCOL_CAN`, and that `01` (fast init flag `01`) and `02` are KWP2000 and ISO 9141, `PROTOCOL_KWP2000` and `PROTOCOL_ISO9141`;
+  - that a setup sub-command answers one status byte, `00` for done (`SETUP_DONE`), that the control byte of `61 04` is `00` (`SEND_CONTROL`), that the 5 baud init answers `55 KB1 KB2`, and that the VCI sends CAN frames it hears after a send as frames of their own with the last sequence;
+  - that the A30M speaks classic SPP at all (the notes point there; the BLE layout `FEE7` with `36F5` and `36F6` is known as well), and at what baud rate an rfcomm tty should be opened (115200, which does not matter for rfcomm);
+  - the identity (`60 C1`) is not read: XTOOL's app decodes it with constants, and whether to read that routine is the user's decision. The firmware version (`60 C0`) is shown instead.
 
 The parser fixtures in `crates/elm/tests/fixtures/elm327_datasheet.txt` are the worked examples from the ELM327 datasheet, with the page of each one.
 
@@ -116,6 +126,19 @@ diagbench --link j2534:sim kwp --init 5baud dtc
 diagbench --link j2534:sim?network=car29 vin
 diagbench --link j2534:OpenPort read-dtc
 diagbench --link j2534:/usr/lib/j2534/libop20pt32.so@250000 uds read-did F190
+
+sudo rfcomm bind 0 AA:BB:CC:DD:EE:FF 1
+diagbench --link xtool:/dev/rfcomm0 scan
+diagbench --link xtool:/dev/rfcomm0 read-dtc
+diagbench --link xtool:/dev/rfcomm0 uds read-did F190
+diagbench --link xtool:/dev/rfcomm0 kwp --init 5baud ecu-id
+diagbench --link 'xtool:/dev/rfcomm0?can=250000' vin
+diagbench --link xtool:ble:A30M- scan
+diagbench --link xtool:sim:ev scan
+```
+
+- XTOOL A30M: `xtool:PATH` is the A30M bound to an rfcomm tty (its Bluetooth name starts `A30M-`), `xtool:ble:NAME` its LE variant in a `ble` build (service `FEE7`, 20 byte writes), and `xtool:sim[:NETWORK]` the built in `xtool-sim`. Every command works: the OBD commands and `uds` on ISO 15765 (11 bit then 29 bit, 500 then 250 kbit/s, or `?can=250000`), `kwp` on K-line with `--init fast` (protocol `01`) or `--init 5baud` (protocol `02`, the VCI does the init). `--verbose` prints every frame sent and read. To try it with no dongle, run `cargo run -p xtool-sim -- --network ev`, which prints a pseudo terminal path to use as `xtool:/dev/pts/N`. Nothing has been sent to a real A30M yet; see what is unverified above.
+
 ```
 
 - J2534: `j2534:NAME` picks a device from `diagbench j2534 list` by name or vendor, `j2534:PATH` loads that `.so`, `@BITRATE` sets the CAN bit rate (default 500000) or the K-line baud rate (default 10400). Every command runs on it: the OBD commands and `uds` on the ISO 15765 channel (11 bit first, then 29 bit), `kwp` on ISO 14230 with `--init fast` or ISO 9141 with `--init 5baud`. `j2534:sim` is `libj2534_sim.so`, found beside the program (or set `DIAGBENCH_J2534_SIM_LIBRARY`); `?network=ev`, `allow_clear=1`, `refuse_clear=1` and `volts=11.0` set it up, joined with `;`. `DIAGBENCH_J2534_DIRS` adds folders to search for device files. Notes on the API, the Linux file conventions and the OpenPort 2.0 USB protocol are in `docs/sources/j2534.md`. No real J2534 device has been tried.
@@ -144,7 +167,7 @@ cargo run --release -p diagbench-app
 cargo run --release -p diagbench-app --features ble
 ```
 
-- Connect: the built in simulator (pick its profile and bus, or a CAN network: a shipped one or a file), a USB or Bluetooth classic serial port (listed, or typed as a path, with the baud rate), a Wi-Fi address, a J2534 pass-thru device on the desktop build (listed from the installed device files, or typed as a library path; `sim` is the J2534 simulator library), or Bluetooth LE in a `ble` build. It shows the chip, what it says about itself, the battery voltage, the protocol and each clone check, and a clone warning in plain words.
+- Connect: the built in simulator (pick its profile and bus, or a CAN network: a shipped one or a file), an XTOOL A30M (found in the paired list by its `A30M-` name on Android, as an rfcomm tty or `ble:NAME` on the desktop, or `sim:ev` for the simulator; the card shows its firmware version), a USB or Bluetooth classic serial port (listed, or typed as a path, with the baud rate), a Wi-Fi address, a J2534 pass-thru device on the desktop build (listed from the installed device files, or typed as a library path; `sim` is the J2534 simulator library), or Bluetooth LE in a `ble` build. It shows the chip, what it says about itself, the battery voltage, the protocol and each clone check, and a clone warning in plain words.
 - Codes: stored (mode 03), pending (mode 07) and permanent (mode 0A), with the freeze frame (mode 02) under each stored code that has one. Each generic code confirmed in SAE J2012 2002 shows a description in our own words, such as `Bank 1 sensor 2 oxygen sensor: circuit voltage low`. Any other code shows what its own structure says: system, standard or maker range, and for generic powertrain codes the group. Clear codes is live once settings has Allow writes to the car on (off at every start). It opens a dialog that names the control unit, lists what is lost (codes, freeze frames, readiness monitors reset), says it was never verified on a real car, and sends only after the control unit's address is typed. The result card shows the ECU's own reply, and codes are read again after a confirmed clear.
 - Readiness: per control unit the MIL, stored code count and how many monitors are ready, then each monitor complete or not since the clear and for this drive cycle.
 - Tests: the mode 06 results per control unit with value, min, max and pass or FAIL.
@@ -154,7 +177,7 @@ cargo run --release -p diagbench-app --features ble
 
 The link runs on its own thread. The window never waits on the adapter, and every error is a sentence saying what to do, with the raw exchange behind the details switch.
 
-`DIAGBENCH_SIM=clone`, `DIAGBENCH_WIFI=127.0.0.1:35000`, `DIAGBENCH_J2534=sim`, `DIAGBENCH_CONNECT=1`, `DIAGBENCH_LIVE=1` and `DIAGBENCH_TAB=codes` start it already set up. `scripts/headless-shots.sh` runs the release build against `elm-sim` over TCP in a private headless sway and saves screenshots under `target/sway-shots` (`PROFILE`, `TAB`, `SIZE` and `NETWORK` pick what).
+`DIAGBENCH_SIM=clone`, `DIAGBENCH_WIFI=127.0.0.1:35000`, `DIAGBENCH_J2534=sim`, `DIAGBENCH_XTOOL=sim:ev`, `DIAGBENCH_CONNECT=1`, `DIAGBENCH_LIVE=1` and `DIAGBENCH_TAB=codes` start it already set up. `scripts/headless-shots.sh` runs the release build against `elm-sim` over TCP in a private headless sway and saves screenshots under `target/sway-shots` (`PROFILE`, `TAB`, `SIZE` and `NETWORK` pick what).
 
 Android: `packaging/android/build.sh` builds the APK: the Rust library through cargo-ndk, the Kotlin helper in `packaging/android/src` through kotlinc and d8, then aapt2, zipalign and apksigner. `ABI=x86_64` builds for the emulator. `RELEASE=1` makes a release build and needs `KEYSTORE`, `KEYSTORE_PASS`, `KEY_ALIAS` (and `KEY_PASS` if it differs), or `ALLOW_UNSIGNED=1` for an unsigned APK. On Android the Connect page offers:
 

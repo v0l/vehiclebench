@@ -74,12 +74,17 @@ pub fn adapter_report(vci: &SharedVci) -> elm::AdapterReport {
         detail: "not read: the serial number answer is obfuscated in XTOOL's app".into(),
     });
     let firmware = firmware.unwrap_or_default();
+    let says = if firmware.is_empty() {
+        format!("{DEVICE_NAME}, firmware version not read")
+    } else {
+        format!("{DEVICE_NAME} firmware {firmware}")
+    };
     elm::AdapterReport {
         chip: elm::Chip::Vci {
             device: DEVICE_NAME.into(),
             firmware: firmware.clone(),
         },
-        id_string: format!("{DEVICE_NAME} firmware {firmware}"),
+        id_string: says,
         description: None,
         maker: Some("XTOOL".into()),
         voltage: volts.ok().map(|x| format!("{x:.1}V")),

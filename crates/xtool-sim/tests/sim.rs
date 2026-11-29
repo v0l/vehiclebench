@@ -27,7 +27,7 @@ fn read_frame(link: &mut dyn Link) -> Vec<u8> {
     let mut d = xtool::Deframer::answers();
     let deadline = Instant::now() + Duration::from_secs(2);
     loop {
-        if let Some(f) = d.next() {
+        if let Some(f) = d.pop() {
             let f = f.unwrap();
             return xtool::encode_raw(f.header, f.seq, &f.payload).unwrap();
         }
@@ -121,6 +121,31 @@ fn a_bad_check_byte_is_named_in_the_error() {
     assert!(text.contains("60 C0 (firmware version)"), "{text}");
     assert!(text.contains("check byte"), "{text}");
     assert!(text.contains("dropped"), "{text}");
+}
+
+#[test]
+fn the_can_setup_asks_for_host_side_flow_control() {
+    let (vci, h) = vci(config("petrol"));
+    let setup = CanSetup {
+        extended: false,
+        bitrate: 250_000,
+    };
+    let _ch = xtool::channel(&vci, setup, isotp::IsoTpConfig::obd_11bit(0)).unwrap();
+    let sent = h.stats().commands;
+    assert!(
+        sent.contains(&"60 0E (flow control)".to_string()),
+        "{sent:?}"
+    );
+    const { assert!(!xtool::FLOW_CONTROL_BY_VCI) };
+    let log = vci.lock().unwrap().log().join("\n");
+    assert!(log.contains("60 0E 00"), "{log}");
+    assert!(log.contains("60 12 00 03 D0 90 00 03 D0 90"), "{log}");
+}
+
+#[test]
+fn the_spec_voltage_example_reads_about_12_volts() {
+    let v = xtool::voltage_volts(&[0x0C, 0x1C]).unwrap();
+    assert!((v - 12.11).abs() < 0.01, "{v}");
 }
 
 #[test]

@@ -591,8 +591,19 @@ fn the_desktop_build_keeps_its_links_adds_j2534_and_new_settings_round_trip() {
     let desktop = diagbench_app::devices::Desktop;
     assert_eq!(
         desktop.kinds(),
-        vec![Kind::Sim, Kind::Serial, Kind::Wifi, Kind::Ble, Kind::J2534]
+        vec![
+            Kind::Sim,
+            Kind::Xtool,
+            Kind::Serial,
+            Kind::Wifi,
+            Kind::Ble,
+            Kind::J2534
+        ]
     );
+    let old: Saved =
+        toml::from_str("[target]\nkind = \"Serial\"\nserial_path = \"/dev/rfcomm0\"\n").unwrap();
+    assert_eq!(old.target.kind, Kind::Serial);
+    assert!(old.target.xtool.is_empty());
     assert!(desktop.open_bluetooth("AA:BB:CC:DD:EE:01").is_err());
     let mut rig = Rig::new(&FakePhone::ready(), Kind::Usb, DESKTOP);
     rig.h.state_mut().target.usb = "/dev/bus/usb/001/002".into();

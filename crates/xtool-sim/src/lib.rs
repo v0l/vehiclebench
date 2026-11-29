@@ -440,7 +440,7 @@ pub fn serve<L: Link>(mut link: L, mut vci: Vci, stop: Arc<AtomicBool>) -> Resul
             Err(e) => return Err(e),
         };
         deframer.push(&bytes);
-        while let Some(next) = deframer.next() {
+        while let Some(next) = deframer.pop() {
             match next {
                 Ok(frame) => {
                     for a in vci.answer_frames(&frame) {
