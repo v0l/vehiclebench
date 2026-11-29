@@ -1514,6 +1514,8 @@ impl App {
                         chip(ui, "likely clone", WARN, true);
                     } else if matches!(a.chip, elm::Chip::PassThru { .. }) {
                         chip(ui, "J2534", OK, true);
+                    } else if matches!(a.chip, elm::Chip::Vci { .. }) {
+                        chip(ui, "XTOOL", OK, true);
                     } else {
                         chip(ui, "no clone sign", OK, true);
                     }

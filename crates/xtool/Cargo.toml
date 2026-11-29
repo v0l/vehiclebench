@@ -1,0 +1,14 @@
+[package]
+name = "xtool"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+link.workspace = true
+isotp.workspace = true
+kwp.workspace = true
+elm.workspace = true
+thiserror.workspace = true

@@ -44,6 +44,10 @@ pub enum Chip {
         firmware: String,
         api: String,
     },
+    Vci {
+        device: String,
+        firmware: String,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -52,6 +56,7 @@ pub enum Verdict {
     LooksGenuine,
     LikelyClone { reasons: Vec<String> },
     PassThru,
+    Vci,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -71,6 +76,9 @@ impl AdapterReport {
         }
         if matches!(self.chip, Chip::PassThru { .. }) {
             return Verdict::PassThru;
+        }
+        if matches!(self.chip, Chip::Vci { .. }) {
+            return Verdict::Vci;
         }
         let reasons: Vec<String> = self
             .checks
@@ -97,6 +105,7 @@ impl AdapterReport {
                 None => firmware.clone(),
             },
             Chip::PassThru { device, .. } => format!("J2534 {device}"),
+            Chip::Vci { device, .. } => device.clone(),
         }
     }
 
@@ -105,6 +114,10 @@ impl AdapterReport {
             Verdict::Stn => "STN chip (OBDLink family): ELM327 command set plus ST commands".into(),
             Verdict::PassThru => {
                 "a J2534 pass-thru device: no ELM327 commands, no clone checks".into()
+            }
+            Verdict::Vci => {
+                "a vehicle interface with its own frame protocol: no ELM327 commands, no clone checks"
+                    .into()
             }
             Verdict::LooksGenuine => {
                 "no clone sign found (these checks cannot prove a chip genuine)".into()

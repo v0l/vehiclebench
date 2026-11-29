@@ -5188,6 +5188,31 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e450f9b2ed1dff33c94c12589a87338689467b9c4f5d8a5710bd09a847d2c8a7"
 
 [[package]]
+name = "xtool"
+version = "0.1.0"
+dependencies = [
+ "elm",
+ "isotp",
+ "kwp",
+ "link",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "xtool-sim"
+version = "0.1.0"
+dependencies = [
+ "can-net-sim",
+ "clap",
+ "isotp",
+ "kline-sim",
+ "kwp",
+ "link",
+ "serialport",
+ "xtool",
+]
+
+[[package]]
 name = "zerocopy"
 version = "0.8.66"
 source = "registry+https://github.com/rust-lang/crates.io-index"

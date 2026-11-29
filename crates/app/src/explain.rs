@@ -155,6 +155,9 @@ pub fn verdict_words(report: &AdapterReport) -> String {
         Verdict::PassThru => {
             "A J2534 pass-thru device. It does the CAN and K-line work itself, so there are no ELM327 clone checks.".into()
         }
+        Verdict::Vci => {
+            "A vehicle interface that speaks its own frame protocol, not ELM327 commands, so there are no clone checks.".into()
+        }
     }
 }
 
@@ -167,5 +170,7 @@ pub fn chip_words(report: &AdapterReport) -> String {
             firmware,
             api,
         } => format!("J2534 {device}, firmware {firmware}, API {api}"),
+        Chip::Vci { device, firmware } if firmware.is_empty() => device.clone(),
+        Chip::Vci { device, firmware } => format!("{device}, firmware {firmware}"),
     }
 }
