@@ -98,4 +98,15 @@ impl<L: Link> Link for RecordingLink<L> {
     fn describe(&self) -> String {
         self.inner.describe()
     }
+
+    fn read_some(&mut self, wait: Duration) -> Result<Vec<u8>, LinkError> {
+        let r = self.inner.read_some(wait);
+        if let Ok(bytes) = &r
+            && !bytes.is_empty()
+        {
+            let hex: Vec<String> = bytes.iter().map(|b| format!("{b:02X}")).collect();
+            self.push(format!("< {}", hex.join(" ")));
+        }
+        r
+    }
 }

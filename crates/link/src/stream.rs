@@ -25,6 +25,13 @@ pub trait Link: Send {
     fn discard_input(&mut self) -> Result<Vec<u8>, LinkError>;
     fn close(&mut self) -> Result<(), LinkError>;
     fn describe(&self) -> String;
+    fn read_some(&mut self, wait: Duration) -> Result<Vec<u8>, LinkError> {
+        let _ = wait;
+        Err(LinkError::Io(io::Error::new(
+            io::ErrorKind::Unsupported,
+            format!("{} cannot read raw bytes", self.describe()),
+        )))
+    }
 }
 
 impl<L: Link + ?Sized> Link for Box<L> {
@@ -48,6 +55,9 @@ impl<L: Link + ?Sized> Link for Box<L> {
     }
     fn describe(&self) -> String {
         (**self).describe()
+    }
+    fn read_some(&mut self, wait: Duration) -> Result<Vec<u8>, LinkError> {
+        (**self).read_some(wait)
     }
 }
 
@@ -168,6 +178,28 @@ impl<S: ByteStream> Link for StreamLink<S> {
 
     fn describe(&self) -> String {
         self.name.clone()
+    }
+
+    fn read_some(&mut self, wait: Duration) -> Result<Vec<u8>, LinkError> {
+        if !self.pending.is_empty() {
+            return Ok(std::mem::take(&mut self.pending));
+        }
+        if self.closed {
+            return Err(LinkError::Closed {
+                partial: Vec::new(),
+            });
+        }
+        let mut buf = [0u8; 512];
+        match self.stream.read_within(&mut buf, wait)? {
+            Received::Bytes(n) => Ok(buf[..n].to_vec()),
+            Received::Nothing => Ok(Vec::new()),
+            Received::Closed => {
+                self.closed = true;
+                Err(LinkError::Closed {
+                    partial: Vec::new(),
+                })
+            }
+        }
     }
 }
 

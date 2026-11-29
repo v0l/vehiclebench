@@ -41,6 +41,12 @@ pub const KNOWN_LAYOUTS: &[KnownLayout] = &[
         write: uuid16(0xFFE1),
     },
     KnownLayout {
+        name: "FEE7 (XTOOL A30 family)",
+        service: uuid16(0xFEE7),
+        notify: uuid16(0x36F6),
+        write: uuid16(0x36F5),
+    },
+    KnownLayout {
         name: "Nordic UART",
         service: Uuid::from_u128(0x6E400001_B5A3_F393_E0A9_E50E24DCCA9E),
         notify: Uuid::from_u128(0x6E400003_B5A3_F393_E0A9_E50E24DCCA9E),
@@ -215,6 +221,25 @@ mod tests {
         assert!(l.name.contains("vLinker"));
         assert_eq!(l.notify, uuid16(0x2AF0));
         assert_eq!(l.write, uuid16(0x2AF1));
+    }
+
+    #[test]
+    fn picks_the_xtool_fee7_layout() {
+        let services = vec![
+            svc(0x1800, vec![ch(0x2A00, false, false)]),
+            svc(
+                0xFEE7,
+                vec![ch(0x36F5, false, true), ch(0x36F6, true, false)],
+            ),
+        ];
+        let l = choose_layout(&services).unwrap();
+        assert!(l.name.contains("XTOOL"), "{}", l.name);
+        assert_eq!(l.write, uuid16(0x36F5));
+        assert_eq!(l.notify, uuid16(0x36F6));
+        assert_eq!(
+            l.write.to_string(),
+            "000036f5-0000-1000-8000-00805f9b34fb"
+        );
     }
 
     #[test]
