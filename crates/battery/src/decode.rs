@@ -95,18 +95,24 @@ impl Snapshot {
     }
 }
 
-pub fn poll_ecu<T: Transport>(
-    client: &mut UdsClient<T>,
-    profile: &Profile,
-    ecu: usize,
-) -> Snapshot {
+pub trait DidReader {
+    fn read_did(&mut self, did: u16) -> Result<Vec<u8>, String>;
+}
+
+impl<T: Transport> DidReader for UdsClient<T> {
+    fn read_did(&mut self, did: u16) -> Result<Vec<u8>, String> {
+        UdsClient::read_did(self, did).map_err(|e| short(&e))
+    }
+}
+
+pub fn poll_ecu<R: DidReader>(reader: &mut R, profile: &Profile, ecu: usize) -> Snapshot {
     let mut snap = Snapshot::default();
     for did in &profile.ecus[ecu].dids {
         let spread = did.cells.is_some() && did.span > 1;
         let reads = if spread { did.span } else { 1 };
         for i in 0..reads {
             let id = did.number().wrapping_add(i);
-            match client.read_did(id) {
+            match reader.read_did(id) {
                 Ok(data) => {
                     let mut at = did.clone();
                     if spread && let Some(c) = at.cells.as_mut() {
@@ -115,7 +121,7 @@ pub fn poll_ecu<T: Transport>(
                     snap.apply(&at, &data);
                 }
                 Err(e) => {
-                    snap.failures.push(format!("{id:04X}: {}", short(&e)));
+                    snap.failures.push(format!("{id:04X}: {e}"));
                     if spread {
                         break;
                     }
@@ -126,10 +132,18 @@ pub fn poll_ecu<T: Transport>(
     snap
 }
 
+pub fn did_data(did: u16, payload: &[u8]) -> Result<Vec<u8>, String> {
+    match payload {
+        [0x7F, 0x22, nrc, ..] => Err(format!("refused with NRC {nrc:02X}")),
+        [0x62, hi, lo, rest @ ..] if u16::from_be_bytes([*hi, *lo]) == did => Ok(rest.to_vec()),
+        _ => Err("unexpected answer".to_string()),
+    }
+}
+
 fn short(e: &UdsError) -> String {
     e.to_string()
 }
 
-pub fn poll<T: Transport>(client: &mut UdsClient<T>, profile: &Profile) -> Snapshot {
-    poll_ecu(client, profile, 0)
+pub fn poll<R: DidReader>(reader: &mut R, profile: &Profile) -> Snapshot {
+    poll_ecu(reader, profile, 0)
 }

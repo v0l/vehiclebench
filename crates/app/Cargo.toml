@@ -29,6 +29,7 @@ xtool-sim.workspace = true
 isotp.workspace = true
 canif.workspace = true
 writes.workspace = true
+battery.workspace = true
 serialport.workspace = true
 egui = "0.37"
 egui_bench = "0.10.0"
