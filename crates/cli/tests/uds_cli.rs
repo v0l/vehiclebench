@@ -401,14 +401,10 @@ fn uds_on_a_kline_car_explains_why_not() {
 }
 
 #[test]
-fn obd_command_on_a_can_link_is_a_usage_error() {
+fn obd_command_on_a_can_link_runs_the_obd_modes() {
     let o = vehiclebench(&["--link", "sim-can", "scan"]);
-    assert_eq!(o.status.code(), Some(2));
-    assert!(
-        stderr(&o).contains("carries only the uds commands"),
-        "{}",
-        stderr(&o)
-    );
+    assert!(o.status.success(), "{}", stderr(&o));
+    assert!(stdout(&o).contains("0C Engine speed"), "{}", stdout(&o));
 }
 
 #[test]

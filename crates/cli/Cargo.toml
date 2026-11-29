@@ -27,12 +27,14 @@ kwp.workspace = true
 kline-sim.workspace = true
 writes.workspace = true
 can-net-sim.workspace = true
+canif.workspace = true
 j2534.workspace = true
 xtool.workspace = true
 xtool-sim.workspace = true
 clap.workspace = true
 
 [dev-dependencies]
+canif-sim.workspace = true
 serialport.workspace = true
 j2534-sim.workspace = true
 xtool-sim.workspace = true

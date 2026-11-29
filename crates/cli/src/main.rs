@@ -16,6 +16,7 @@ macro_rules! say {
     }};
 }
 
+mod can_cmd;
 mod j2534_cmd;
 mod kwp_cmd;
 mod obd_cmd;
@@ -139,6 +140,15 @@ enum Command {
     Sim(sim_cmd::SimArgs),
     #[command(about = "J2534 pass-thru devices: list the installed ones")]
     J2534(j2534_cmd::J2534Args),
+    #[command(
+        about = "print the frames on a CAN link (slcan, socketcan, sim-can) in candump style without sending anything. Add listen to an slcan link to keep the adapter silent too"
+    )]
+    Monitor {
+        #[arg(long, default_value_t = 5.0, help = "seconds to listen")]
+        seconds: f64,
+        #[arg(long, help = "stop after this many frames")]
+        frames: Option<u64>,
+    },
 }
 
 fn parse_pid(s: &str) -> Result<u8, String> {
@@ -338,6 +348,11 @@ fn obd_commands<O: ObdReads>(
         Command::Kwp(_) => unreachable!("kwp runs through run_kwp"),
         Command::Sim(_) => unreachable!("sim runs through sim_cmd"),
         Command::J2534(_) => unreachable!("j2534 runs through j2534_cmd"),
+        Command::Monitor { .. } => {
+            return Err(ElmError::Usage(
+                "monitor needs a CAN link such as slcan:COM5 or socketcan:can0".into(),
+            ));
+        }
     }
     Ok(all_ok)
 }
@@ -476,6 +491,7 @@ fn main() -> ExitCode {
     let can_ecu = opened.can_ecu.take();
     let replay = opened.replay.take();
     let network = opened.network.take();
+    let can_bitrate = opened.can_bitrate;
     let expected = network
         .as_ref()
         .map(|r| r.with(|n| n.info()))
@@ -547,9 +563,22 @@ fn main() -> ExitCode {
             });
             report_code(result.map_err(|e| e.to_string()))
         }
+        (Carrier::Can(mut bus), Command::Monitor { seconds, frames }) => {
+            say!(out, "link: {}", bus.describe());
+            report_code(
+                can_cmd::monitor(bus.as_mut(), *seconds, *frames, &mut out).map(|n| {
+                    say!(out, "{n} frames");
+                    true
+                }),
+            )
+        }
+        (_, Command::Monitor { .. }) => {
+            eprintln!("error: monitor needs a CAN link such as slcan:COM5 or socketcan:can0");
+            ExitCode::from(2)
+        }
         (Carrier::Can(_), Command::Kwp(_)) => {
             eprintln!(
-                "error: a SocketCAN link carries only the uds commands; kwp needs an ELM327 or a K-line cable"
+                "error: a CAN link carries only the uds commands; kwp needs an ELM327 or a K-line cable"
             );
             ExitCode::from(2)
         }
@@ -611,11 +640,14 @@ fn main() -> ExitCode {
                 }
             }
         }
-        (Carrier::Can(_), _) => {
-            eprintln!(
-                "error: a SocketCAN link carries only the uds commands; scan, read-dtc, live and vin need an ELM327 or STN adapter"
-            );
-            ExitCode::from(2)
+        (Carrier::Can(bus), command) => {
+            say!(out, "link: {}", bus.describe());
+            let result =
+                can_cmd::open_obd(bus, can_bitrate, timeouts.command).and_then(|mut obd| {
+                    say!(out, "protocol: {}", obd.protocol());
+                    obd_commands(&mut obd, command, &expected, can_cmd::clear, &mut out)
+                });
+            report_code(result.map_err(|e| e.to_string()))
         }
         (Carrier::Elm(link), command) => {
             let mut elm = Elm::with_timeouts(link, timeouts);

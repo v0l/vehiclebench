@@ -29,9 +29,62 @@ tcp[:HOST[:PORT]] (Wi-Fi, default 192.168.0.10:35000), \
 serial:PATH[@BAUD] or a bare /dev path (USB, or Bluetooth classic bound to /dev/rfcommN; default 38400 baud), \
 kline:PATH (a dumb KKL cable on a USB serial port, kwp commands only, needs a build with --features kline), \
 ble:ADDRESS_OR_NAME (Bluetooth LE, needs a build with --features ble), \
+slcan:PORT[@BAUD][?bitrate=500000&listen] (a CANable or WiCAN with slcan firmware on a serial port such as COM5 or /dev/ttyACM0; listen only never transmits; uds and monitor commands), \
 socketcan:IFACE (Linux SocketCAN such as can0 or vcan0, uds commands only, needs a build with --features socketcan), \
 j2534:NAME_OR_LIBRARY[@BITRATE] (a J2534 pass-thru device by its name in `vehiclebench j2534 list`, or the path to its .so; j2534:sim is the built in simulator library; every command works, kwp uses the device's ISO 14230 or ISO 9141 channel), \
 xtool:PATH[@BAUD][?can=250000] (an XTOOL A30M: Bluetooth classic bound to /dev/rfcommN, xtool:ble:NAME_OR_ADDRESS for its LE variant, or xtool:sim[:NETWORK] for the built in xtool-sim; every command works)";
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SlcanSpec {
+    pub path: String,
+    pub baud: u32,
+    pub bitrate: u32,
+    pub listen_only: bool,
+}
+
+pub const SLCAN_BAUD: u32 = 115_200;
+
+impl SlcanSpec {
+    pub fn parse(rest: &str) -> Result<Self, String> {
+        let (rest, options) = rest.split_once('?').unwrap_or((rest, ""));
+        let (path, baud) = match rest.rsplit_once('@') {
+            Some((p, b)) => (
+                p,
+                b.parse::<u32>()
+                    .map_err(|_| format!("bad serial baud rate {b:?}"))?,
+            ),
+            None => (rest, SLCAN_BAUD),
+        };
+        if path.is_empty() {
+            return Err(
+                "slcan needs a serial port, for example slcan:COM5 or slcan:/dev/ttyACM0".into(),
+            );
+        }
+        let mut spec = SlcanSpec {
+            path: path.into(),
+            baud,
+            bitrate: 500_000,
+            listen_only: false,
+        };
+        for option in options.split('&').filter(|o| !o.is_empty()) {
+            match option.split_once('=') {
+                Some(("bitrate", v)) => {
+                    spec.bitrate = v
+                        .parse::<u32>()
+                        .map_err(|_| format!("bad CAN bit rate {v:?}"))?;
+                    canif::bitrate_code(spec.bitrate).map_err(|e| e.to_string())?;
+                }
+                None if option == "listen" => spec.listen_only = true,
+                _ => {
+                    return Err(format!(
+                        "unknown slcan option {option:?}, use bitrate=250000 or listen"
+                    ));
+                }
+            }
+        }
+        Ok(spec)
+    }
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum LinkSpec {
@@ -41,6 +94,7 @@ pub enum LinkSpec {
     Ble { target: String },
     Replay { path: String },
     SocketCan { interface: String },
+    Slcan(SlcanSpec),
     SimCan,
     Kline { path: String },
     SimKline,
@@ -136,6 +190,7 @@ impl LinkSpec {
                     interface: rest.into(),
                 })
             }
+            "slcan" => Ok(LinkSpec::Slcan(SlcanSpec::parse(rest)?)),
             "ble" => {
                 if rest.is_empty() {
                     return Err("ble needs an address or a name, for example ble:vLinker".into());
@@ -179,6 +234,7 @@ pub struct Opened {
     pub replay: Option<JoinHandle<Replay>>,
     pub recording: Option<Recording>,
     pub network: Option<Runner>,
+    pub can_bitrate: u32,
 }
 
 fn elm(link: Box<dyn Link>) -> Opened {
@@ -189,6 +245,7 @@ fn elm(link: Box<dyn Link>) -> Opened {
         replay: None,
         recording: None,
         network: None,
+        can_bitrate: 500_000,
     }
 }
 
@@ -273,6 +330,7 @@ pub fn open(spec: &LinkSpec, ble_scan: Duration, sim: &SimOptions) -> Result<Ope
         LinkSpec::Serial { path, baud } => Ok(elm(Box::new(link::open_serial(path, *baud)?))),
         LinkSpec::Ble { target } => open_ble(target, ble_scan),
         LinkSpec::SocketCan { interface } => open_socketcan(interface),
+        LinkSpec::Slcan(s) => open_slcan(s),
         LinkSpec::SimKline => {
             let (line, _ecu) = SimKLine::new(KlineEcu::default());
             Ok(kline(Box::new(line.with_idle_bus())))
@@ -382,6 +440,25 @@ impl Opened {
         }
         self
     }
+}
+
+fn open_slcan(spec: &SlcanSpec) -> Result<Opened, LinkError> {
+    let port = link::open_serial(&spec.path, spec.baud)?;
+    let bus = canif::SlcanBus::open(
+        port,
+        canif::SlcanConfig {
+            bitrate: spec.bitrate,
+            listen_only: spec.listen_only,
+        },
+    )
+    .map_err(|e| LinkError::Open {
+        target: format!("slcan {}", spec.path),
+        reason: e.to_string(),
+    })?;
+    Ok(Opened {
+        can_bitrate: spec.bitrate,
+        ..can(Box::new(bus))
+    })
 }
 
 #[cfg(all(feature = "socketcan", target_os = "linux"))]

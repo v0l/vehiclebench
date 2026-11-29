@@ -4377,6 +4377,8 @@ name = "vehiclebench"
 version = "0.1.0"
 dependencies = [
  "can-net-sim",
+ "canif",
+ "canif-sim",
  "clap",
  "elm",
  "elm-sim",
