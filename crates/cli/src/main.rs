@@ -22,6 +22,7 @@ mod obd_cmd;
 mod sim_cmd;
 mod spec;
 mod uds_cmd;
+mod xtool_cmd;
 
 use kwp_cmd::{KwpArgs, KwpCarrier, run_kwp};
 use spec::{Carrier, LINK_HELP, LinkSpec, open};
@@ -31,7 +32,7 @@ use uds_cmd::{UdsArgs, UdsCarrier, run_uds};
 #[command(
     name = "diagbench",
     version,
-    about = "Read generic OBD-II, UDS and KWP2000 data through an ELM327 or STN adapter, a K-line cable, or SocketCAN"
+    about = "Read generic OBD-II, UDS and KWP2000 data through an ELM327 or STN adapter, an XTOOL A30M, a J2534 device, a K-line cable, or SocketCAN"
 )]
 struct Cli {
     #[arg(long, short, help = LINK_HELP)]
@@ -150,12 +151,18 @@ struct Out<'a> {
 }
 
 fn print_adapter(out: &mut Out, report: &AdapterReport) {
+    let vci = matches!(report.chip, elm::Chip::Vci { .. });
     say!(out, "adapter: {}", report.title());
     if !report.id_string.is_empty() {
-        say!(out, "  ATI: {}", report.id_string);
+        say!(
+            out,
+            "  {}: {}",
+            if vci { "says" } else { "ATI" },
+            report.id_string
+        );
     }
     if let Some(d) = &report.description {
-        say!(out, "  AT@1: {d}");
+        say!(out, "  {}: {d}", if vci { "description" } else { "AT@1" });
     }
     if let Some(m) = &report.maker {
         say!(out, "  maker: {m}");
@@ -473,6 +480,44 @@ fn main() -> ExitCode {
         .map(|r| r.with(|n| n.info()))
         .unwrap_or_default();
     let code = match (opened.carrier, &cli.command) {
+        (Carrier::Xtool(x), Command::Uds(args)) => {
+            let report = run_uds(UdsCarrier::Xtool(x), args, timeouts, &mut out);
+            if cli.verbose {
+                for e in &report.elm_transcript {
+                    eprintln!("{e}");
+                }
+                for e in &report.log {
+                    eprintln!("uds {}", e.replace('\n', "\nuds "));
+                }
+            }
+            report_code(report.result)
+        }
+        (Carrier::Xtool(x), Command::Kwp(args)) => {
+            let report = run_kwp(KwpCarrier::Xtool(x), args, timeouts, cli.verbose, &mut out);
+            if cli.verbose {
+                for e in &report.log {
+                    eprintln!("{e}");
+                }
+            }
+            for note in &report.notes {
+                eprintln!("note: {note}");
+            }
+            report_code(report.result)
+        }
+        (Carrier::Xtool(x), command) => {
+            xtool_cmd::describe(&x, &mut out);
+            let result = xtool_cmd::obd(&x, timeouts.command, &mut out).and_then(|mut obd| {
+                let mut expected = expected.clone();
+                expected.extend(xtool_cmd::expected(&x));
+                obd_commands(&mut obd, command, &expected, xtool_cmd::clear, &mut out)
+            });
+            if cli.verbose {
+                for e in xtool_cmd::log(&x) {
+                    eprintln!("{e}");
+                }
+            }
+            report_code(result.map_err(|e| e.to_string()))
+        }
         (Carrier::J2534(j), Command::Uds(args)) => {
             let report = run_uds(UdsCarrier::J2534(j), args, timeouts, &mut out);
             if cli.verbose {
@@ -511,7 +556,9 @@ fn main() -> ExitCode {
             let carrier = match carrier {
                 Carrier::Elm(l) => KwpCarrier::Elm(l),
                 Carrier::Kline(k) => KwpCarrier::Kline(k),
-                Carrier::Can(_) | Carrier::J2534(_) => unreachable!("matched above"),
+                Carrier::Can(_) | Carrier::J2534(_) | Carrier::Xtool(_) => {
+                    unreachable!("matched above")
+                }
             };
             let report = run_kwp(carrier, args, timeouts, cli.verbose, &mut out);
             if cli.verbose {
@@ -541,7 +588,9 @@ fn main() -> ExitCode {
             let carrier = match carrier {
                 Carrier::Elm(l) => UdsCarrier::Elm(l),
                 Carrier::Can(b) => UdsCarrier::Can(b),
-                Carrier::Kline(_) | Carrier::J2534(_) => unreachable!("matched above"),
+                Carrier::Kline(_) | Carrier::J2534(_) | Carrier::Xtool(_) => {
+                    unreachable!("matched above")
+                }
             };
             let report = run_uds(carrier, args, timeouts, &mut out);
             if cli.verbose {

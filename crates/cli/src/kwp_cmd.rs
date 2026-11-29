@@ -103,6 +103,7 @@ pub enum KwpCarrier {
     Elm(Box<dyn Link>),
     Kline(Box<dyn KLine>),
     J2534(Box<crate::j2534_cmd::Opened>),
+    Xtool(Box<crate::xtool_cmd::Opened>),
 }
 
 pub struct KwpReport {
@@ -169,9 +170,50 @@ pub fn run_kwp(
                 log: Vec::new(),
                 notes: Vec::new(),
             },
+            KwpCarrier::Xtool(_) => KwpReport {
+                result: Err("pulse-test drives the break line of a dumb K-line cable; the XTOOL VCI makes the init pulses itself. Use --link kline:/dev/ttyUSB0".into()),
+                log: Vec::new(),
+                notes: Vec::new(),
+            },
         };
     }
     match carrier {
+        KwpCarrier::Xtool(opened) => {
+            crate::xtool_cmd::describe(&opened, out);
+            let mut k = match crate::xtool_cmd::kwp(&opened, args) {
+                Ok(k) => k,
+                Err(e) => {
+                    return KwpReport {
+                        result: Err(init_hint(e, args)),
+                        log: crate::xtool_cmd::log(&opened),
+                        notes: Vec::new(),
+                    };
+                }
+            };
+            say!(
+                out,
+                "init: {} by the VCI to {:02X}, key bytes {}",
+                k.init(),
+                match args.init {
+                    InitArg::Fast => args.ecu,
+                    InitArg::FiveBaud => args.init_address,
+                },
+                k.keys().describe()
+            );
+            let mut notes = Vec::new();
+            if !k.keys().is_kwp2000() {
+                notes.push(format!(
+                    "key byte 2 is {:02X}, not 8F: this ECU may not speak KWP2000",
+                    k.keys().kb2
+                ));
+            }
+            let result = commands(&mut k, &args.command, out);
+            let mut log = exchange_log(k.log());
+            if verbose {
+                log.extend(crate::xtool_cmd::log(&opened));
+            }
+            KwpReport { result, log, notes }
+        }
         KwpCarrier::J2534(opened) => {
             crate::j2534_cmd::describe(&opened, out);
             let mut k = match crate::j2534_cmd::kwp(&opened, args) {

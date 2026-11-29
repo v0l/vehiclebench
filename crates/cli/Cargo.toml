@@ -28,8 +28,11 @@ kline-sim.workspace = true
 writes.workspace = true
 can-net-sim.workspace = true
 j2534.workspace = true
+xtool.workspace = true
+xtool-sim.workspace = true
 clap.workspace = true
 
 [dev-dependencies]
 serialport.workspace = true
 j2534-sim.workspace = true
+xtool-sim.workspace = true

@@ -787,6 +787,8 @@ dependencies = [
  "serialport",
  "uds",
  "writes",
+ "xtool",
+ "xtool-sim",
 ]
 
 [[package]]

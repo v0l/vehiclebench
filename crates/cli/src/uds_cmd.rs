@@ -128,6 +128,7 @@ pub enum UdsCarrier {
     Elm(Box<dyn Link>),
     Can(Box<dyn CanBus>),
     J2534(Box<crate::j2534_cmd::Opened>),
+    Xtool(Box<crate::xtool_cmd::Opened>),
 }
 
 pub struct UdsReport {
@@ -205,6 +206,28 @@ pub fn run_uds(
                 result,
                 log: client.log().iter().map(|x| x.text()).collect(),
                 elm_transcript: Vec::new(),
+            }
+        }
+        UdsCarrier::Xtool(opened) => {
+            crate::xtool_cmd::describe(&opened, out);
+            let twenty_nine = args.tx.is_some_and(|t| t.is_extended());
+            let config = config_for(args, twenty_nine);
+            let channel = match crate::xtool_cmd::uds_channel(&opened, &config) {
+                Ok(c) => c,
+                Err(e) => {
+                    return UdsReport {
+                        result: Err(e.to_string()),
+                        log: Vec::new(),
+                        elm_transcript: crate::xtool_cmd::log(&opened),
+                    };
+                }
+            };
+            let mut client = UdsClient::with_timing(channel, timing);
+            let result = commands(&mut client, &args.command, crate::xtool_cmd::battery, out);
+            UdsReport {
+                result,
+                log: client.log().iter().map(|x| x.text()).collect(),
+                elm_transcript: crate::xtool_cmd::log(&opened),
             }
         }
         UdsCarrier::J2534(opened) => {

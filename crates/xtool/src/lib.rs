@@ -80,7 +80,7 @@ pub fn adapter_report(vci: &SharedVci) -> elm::AdapterReport {
             firmware: firmware.clone(),
         },
         id_string: format!("{DEVICE_NAME} firmware {firmware}"),
-        description: Some(v.describe()),
+        description: None,
         maker: Some("XTOOL".into()),
         voltage: volts.ok().map(|x| format!("{x:.1}V")),
         checks,

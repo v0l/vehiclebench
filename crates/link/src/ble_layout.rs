@@ -236,10 +236,7 @@ mod tests {
         assert!(l.name.contains("XTOOL"), "{}", l.name);
         assert_eq!(l.write, uuid16(0x36F5));
         assert_eq!(l.notify, uuid16(0x36F6));
-        assert_eq!(
-            l.write.to_string(),
-            "000036f5-0000-1000-8000-00805f9b34fb"
-        );
+        assert_eq!(l.write.to_string(), "000036f5-0000-1000-8000-00805f9b34fb");
     }
 
     #[test]

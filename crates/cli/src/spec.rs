@@ -16,6 +16,7 @@ use link::{
 };
 
 use crate::j2534_cmd::J2534Spec;
+use crate::xtool_cmd::XtoolSpec;
 
 pub const LINK_HELP: &str = "where the adapter is: \
 sim[:PROFILE[:BUS]] (built in simulator; profiles genuine, clone, clone-v15, stn, slow, unknown; buses can11, can29, iso9141, kwp-5baud, kwp-fast, none), \
@@ -29,7 +30,8 @@ serial:PATH[@BAUD] or a bare /dev path (USB, or Bluetooth classic bound to /dev/
 kline:PATH (a dumb KKL cable on a USB serial port, kwp commands only, needs a build with --features kline), \
 ble:ADDRESS_OR_NAME (Bluetooth LE, needs a build with --features ble), \
 socketcan:IFACE (Linux SocketCAN such as can0 or vcan0, uds commands only, needs a build with --features socketcan), \
-j2534:NAME_OR_LIBRARY[@BITRATE] (a J2534 pass-thru device by its name in `diagbench j2534 list`, or the path to its .so; j2534:sim is the built in simulator library; every command works, kwp uses the device's ISO 14230 or ISO 9141 channel)";
+j2534:NAME_OR_LIBRARY[@BITRATE] (a J2534 pass-thru device by its name in `diagbench j2534 list`, or the path to its .so; j2534:sim is the built in simulator library; every command works, kwp uses the device's ISO 14230 or ISO 9141 channel), \
+xtool:PATH[@BAUD][?can=250000] (an XTOOL A30M: Bluetooth classic bound to /dev/rfcommN, xtool:ble:NAME_OR_ADDRESS for its LE variant, or xtool:sim[:NETWORK] for the built in xtool-sim; every command works)";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum LinkSpec {
@@ -45,6 +47,7 @@ pub enum LinkSpec {
     SimNet { file: String, profile: String },
     SimNetCan { file: String },
     J2534(J2534Spec),
+    Xtool(XtoolSpec),
 }
 
 impl LinkSpec {
@@ -109,6 +112,7 @@ impl LinkSpec {
             }
             "sim-kline" => Ok(LinkSpec::SimKline),
             "j2534" | "passthru" => Ok(LinkSpec::J2534(J2534Spec::parse(rest)?)),
+            "xtool" | "a30m" => Ok(LinkSpec::Xtool(XtoolSpec::parse(rest)?)),
             "kline" | "kkl" => {
                 if rest.is_empty() {
                     return Err("kline needs a device path, for example kline:/dev/ttyUSB0".into());
@@ -165,6 +169,7 @@ pub enum Carrier {
     Can(Box<dyn CanBus>),
     Kline(Box<dyn KLine>),
     J2534(Box<crate::j2534_cmd::Opened>),
+    Xtool(Box<crate::xtool_cmd::Opened>),
 }
 
 pub struct Opened {
@@ -308,6 +313,13 @@ pub fn open(spec: &LinkSpec, ble_scan: Duration, sim: &SimOptions) -> Result<Ope
             })?;
             Ok(Opened {
                 carrier: Carrier::J2534(Box::new(opened)),
+                ..elm(Box::new(link::pipe_links("unused").0))
+            })
+        }
+        LinkSpec::Xtool(x) => {
+            let opened = crate::xtool_cmd::open(x, ble_scan, sim.volts)?;
+            Ok(Opened {
+                carrier: Carrier::Xtool(Box::new(opened)),
                 ..elm(Box::new(link::pipe_links("unused").0))
             })
         }
