@@ -21,6 +21,7 @@ pub enum Kind {
     Bluetooth,
     Usb,
     J2534,
+    Xtool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -43,6 +44,8 @@ pub struct Target {
     pub usb: String,
     pub usb_name: String,
     pub j2534: String,
+    pub xtool: String,
+    pub xtool_name: String,
 }
 
 impl Default for Target {
@@ -65,6 +68,8 @@ impl Default for Target {
             usb: String::new(),
             usb_name: String::new(),
             j2534: String::new(),
+            xtool: String::new(),
+            xtool_name: String::new(),
         }
     }
 }
@@ -110,6 +115,8 @@ impl Target {
             Kind::Usb if self.usb_name.is_empty() => format!("USB {}", self.usb.trim()),
             Kind::Usb => format!("USB {} at {} baud", self.usb_name, self.baud),
             Kind::J2534 => format!("J2534 {}", self.j2534.trim()),
+            Kind::Xtool if !self.xtool_name.is_empty() => format!("XTOOL A30M {}", self.xtool_name),
+            Kind::Xtool => format!("XTOOL A30M {}", self.xtool.trim()),
         }
     }
 
@@ -149,23 +156,36 @@ impl Target {
             Kind::J2534 if self.j2534.trim().is_empty() => Some(
                 "pick a J2534 device, or type the path to its library (.so)".into(),
             ),
+            Kind::Xtool if self.xtool.trim().is_empty() => Some(XTOOL_PICK_PORT.into()),
             _ => None,
         }
     }
 }
 
 pub const J2534_SUPPORTED: bool = cfg!(not(target_os = "android"));
+pub const XTOOL_SIM_PREFIX: &str = "sim:";
+pub const XTOOL_BAUD: u32 = 115_200;
+pub const XTOOL_PICK_PORT: &str =
+    "pick the A30M's port, /dev/rfcomm0 once it is bound, or sim:ev for the simulator";
+pub const XTOOL_PICK_PAIRED: &str =
+    "pick the paired A30M. Pair it in the phone's Bluetooth settings first, its name starts A30M-";
+
+pub fn xtool_sim_network(port: &str) -> Option<&str> {
+    port.trim().strip_prefix(XTOOL_SIM_PREFIX)
+}
 
 pub enum Carrier {
     Elm(Box<dyn Link>),
     #[cfg(not(target_os = "android"))]
     J2534(j2534::Device),
+    Xtool(xtool::SharedVci),
 }
 
 pub struct Opened {
     pub carrier: Carrier,
     pub sim: Option<SimHandle>,
     pub network: Option<Runner>,
+    pub vci_sim: Option<xtool_sim::SimHandle>,
 }
 
 fn elm(link: Box<dyn Link>) -> Opened {
@@ -173,7 +193,47 @@ fn elm(link: Box<dyn Link>) -> Opened {
         carrier: Carrier::Elm(link),
         sim: None,
         network: None,
+        vci_sim: None,
     }
+}
+
+fn open_xtool(
+    target: &Target,
+    ble_scan: Duration,
+    devices: &dyn Devices,
+) -> Result<Opened, LinkError> {
+    let port = target.xtool.trim();
+    let (link, vci_sim): (Box<dyn Link>, _) = match xtool_sim_network(port) {
+        Some(network) => {
+            let (link, handle) = xtool_sim::spawn(xtool_sim::SimConfig {
+                network: Some(network.to_string()),
+                ..xtool_sim::SimConfig::default()
+            })
+            .map_err(|reason| LinkError::Open {
+                target: target.describe(),
+                reason,
+            })?;
+            (Box::new(link), Some(handle))
+        }
+        None if port.starts_with('/') => (Box::new(link::open_serial(port, XTOOL_BAUD)?), None),
+        None => match port.strip_prefix("ble:") {
+            Some(name) => (devices.open_ble(name, ble_scan)?, None),
+            None => (devices.open_bluetooth(port)?, None),
+        },
+    };
+    let vci = xtool::connect(link, xtool::VciOptions::default()).map_err(|e| LinkError::Open {
+        target: target.describe(),
+        reason: format!(
+            "{e}. Check the A30M sits in the OBD socket with its light on, and that it is paired"
+        ),
+    })?;
+    let network = vci_sim.as_ref().and_then(|h| h.runner.clone());
+    Ok(Opened {
+        carrier: Carrier::Xtool(vci),
+        sim: None,
+        network,
+        vci_sim,
+    })
 }
 
 #[cfg(not(target_os = "android"))]
@@ -191,6 +251,7 @@ fn open_j2534(target: &Target) -> Result<Opened, LinkError> {
         carrier: Carrier::J2534(device),
         sim: None,
         network: None,
+        vci_sim: None,
     })
 }
 
@@ -259,6 +320,7 @@ fn open_network(target: &Target) -> Result<Opened, LinkError> {
         carrier: Carrier::Elm(Box::new(link)),
         sim: Some(sim),
         network: Some(runner),
+        vci_sim: None,
     })
 }
 
@@ -288,6 +350,7 @@ pub fn open(
                 carrier: Carrier::Elm(Box::new(link)),
                 sim: Some(sim),
                 network: None,
+                vci_sim: None,
             })
         }
         Kind::Serial => Ok(elm(Box::new(link::open_serial(
@@ -306,6 +369,7 @@ pub fn open(
         Kind::Bluetooth => plain(devices.open_bluetooth(target.bluetooth.trim())?),
         Kind::Usb => plain(devices.open_usb(target.usb.trim(), target.baud)?),
         Kind::J2534 => open_j2534(target),
+        Kind::Xtool => open_xtool(target, ble_scan, devices),
     }
 }
 

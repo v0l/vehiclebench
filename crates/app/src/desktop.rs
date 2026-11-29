@@ -54,6 +54,10 @@ fn from_env(mut saved: Saved) -> Saved {
         saved.target.kind = crate::target::Kind::J2534;
         saved.target.j2534 = device;
     }
+    if let Ok(port) = std::env::var("DIAGBENCH_XTOOL") {
+        saved.target.kind = crate::target::Kind::Xtool;
+        saved.target.xtool = port;
+    }
     if let Ok(path) = std::env::var("DIAGBENCH_REPLAY") {
         saved.target.kind = crate::target::Kind::Replay;
         saved.target.replay_path = path;

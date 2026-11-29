@@ -815,6 +815,8 @@ dependencies = [
  "serialport",
  "toml",
  "writes",
+ "xtool",
+ "xtool-sim",
 ]
 
 [[package]]

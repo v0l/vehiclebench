@@ -24,7 +24,8 @@ use crate::explain::{Problem, chip_words, clone_warning, verdict_words};
 use crate::export::{Sample, csv, file_stamp, header, row as csv_row};
 use crate::store::Store;
 use crate::target::{
-    BAUDS, J2534_SIM_NAME, J2534Entry, Kind, Port, SIM_BUSES, Target, list_j2534, list_ports,
+    BAUDS, J2534_SIM_NAME, J2534Entry, Kind, Port, SIM_BUSES, Target, XTOOL_SIM_PREFIX, list_j2534,
+    list_ports,
 };
 use crate::wmi;
 use crate::worker::{Codes, Command, Connected, Event, STAGES, Timing, Vehicle, Worker};
@@ -63,6 +64,8 @@ const TRIP_MS: &[u64] = &[100, 500, 1000, 2000, 5000, 10000, 30000, 60000];
 const MAX_SAMPLES: usize = 5000;
 pub const J2534_NOT_RECORDED: &str =
     "Record covers ELM327 adapters and recordings only. A J2534 session is not recorded.";
+pub const XTOOL_NOT_RECORDED: &str =
+    "Record covers ELM327 adapters and recordings only. An XTOOL A30M session is not recorded.";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Pick {
@@ -285,6 +288,7 @@ pub fn kind_name(k: Kind) -> &'static str {
         Kind::Bluetooth => "Bluetooth classic",
         Kind::Usb => "USB",
         Kind::J2534 => "J2534 pass-thru",
+        Kind::Xtool => "XTOOL A30M",
         Kind::Replay => "recording",
     }
 }
@@ -465,8 +469,10 @@ impl App {
     }
 
     fn refresh_devices_now_and_then(&mut self) {
-        let wanted = matches!(self.target.kind, Kind::Bluetooth | Kind::Usb | Kind::Ble)
-            && self.tab == Tab::Connect;
+        let wanted = matches!(
+            self.target.kind,
+            Kind::Bluetooth | Kind::Usb | Kind::Ble | Kind::Xtool
+        ) && self.tab == Tab::Connect;
         let stale = self
             .phone
             .checked
@@ -496,6 +502,9 @@ impl App {
                     && self.phone.bluetooth == BluetoothState::NoAdapter =>
             {
                 Some("this phone has no Bluetooth: use USB or Wi-Fi".into())
+            }
+            Kind::Xtool if self.devices.lists_ble() && self.target.xtool.trim().is_empty() => {
+                Some(crate::target::XTOOL_PICK_PAIRED.into())
             }
             Kind::Usb
                 if self.phone.checked.is_some()
@@ -900,6 +909,9 @@ impl App {
         if self.record && self.target.kind == Kind::J2534 {
             status(ui, false, J2534_NOT_RECORDED);
         }
+        if self.record && self.target.kind == Kind::Xtool {
+            status(ui, false, XTOOL_NOT_RECORDED);
+        }
         ui.add_space(4.0);
         tabs(ui, &mut self.tab, TABS);
     }
@@ -995,6 +1007,7 @@ impl App {
                 }
                 Kind::Ble => self.ble_rows(ui),
                 Kind::J2534 => self.j2534_rows(ui),
+                Kind::Xtool => self.xtool_rows(ui),
             }
             let problem = self.link_problem();
             if let Some(p) = &problem {
@@ -1264,6 +1277,100 @@ impl App {
         hint(
             ui,
             "Devices come from ~/.passthru/*.json and /usr/share/passthru. sim is the built in J2534 simulator library on the petrol network.",
+        );
+    }
+
+    fn xtool_rows(&mut self, ui: &mut Ui) {
+        let mut options: Vec<(String, String)> = Vec::new();
+        if self.devices.lists_ble() {
+            self.bluetooth_state_rows(ui);
+        }
+        let paired = self.phone.paired.clone().unwrap_or_default();
+        let (ours, others): (Vec<&BtDevice>, Vec<&BtDevice>) =
+            paired.iter().partition(|d| xtool::is_xtool_name(&d.name));
+        for d in ours.iter().chain(others.iter()) {
+            options.push((d.address.clone(), bt_label(d)));
+        }
+        if !self.devices.lists_ble() {
+            for p in &self.ports {
+                let label = if p.path.contains("rfcomm") {
+                    format!("{} (bind the A30M here)", p.label)
+                } else {
+                    p.label.clone()
+                };
+                options.push((p.path.clone(), label));
+            }
+        }
+        for network in ["ev", "petrol", "car29"] {
+            options.push((
+                format!("{XTOOL_SIM_PREFIX}{network}"),
+                format!("simulated A30M on the {network} car"),
+            ));
+        }
+        let current = self.target.xtool.trim().to_string();
+        if !current.is_empty() && !options.iter().any(|(v, _)| *v == current) {
+            options.insert(0, (current.clone(), self.target.describe()));
+        } else if current.is_empty() {
+            let found = ours.len();
+            let label = match found {
+                0 => "pick the A30M".to_string(),
+                1 => "pick it: one A30M is paired".to_string(),
+                n => format!("pick one of {n} A30M adapters"),
+            };
+            options.insert(0, (String::new(), label));
+        }
+        row(ui, "adapter", |ui| {
+            let mut picked = current.clone();
+            if self.devices.lists_ble() {
+                choice(ui, "xtool adapter", &mut picked, options.clone());
+            } else {
+                ui.allocate_ui(
+                    egui::vec2((ui.available_width() - 110.0).max(120.0), KEY_H),
+                    |ui| {
+                        choice(ui, "xtool adapter", &mut picked, options.clone());
+                    },
+                );
+                if ui
+                    .add(Key::new("refresh").outline(VALUE).min_width(100.0))
+                    .clicked()
+                {
+                    self.ports = list_ports();
+                }
+            }
+            if !picked.is_empty() && picked != current {
+                self.target.xtool = picked;
+            }
+        });
+        self.target.xtool_name = paired
+            .iter()
+            .find(|d| d.address == self.target.xtool)
+            .map(|d| d.name.clone())
+            .unwrap_or_default();
+        if !self.devices.lists_ble() {
+            row(ui, "port", |ui| {
+                field(
+                    ui,
+                    &mut self.target.xtool,
+                    "/dev/rfcomm0, ble:A30M- or sim:ev",
+                );
+            });
+        }
+        if self.devices.lists_ble() && ours.is_empty() && !paired.is_empty() {
+            note(
+                ui,
+                "No paired adapter is named A30M-. Pair the A30M in the phone's Bluetooth settings, or pick it from the other paired adapters.",
+                LEGEND,
+            );
+        }
+        let how = if self.devices.lists_ble() {
+            "Pair the A30M in the phone's Bluetooth settings first. Its name starts A30M-. Diagbench talks XTOOL's own frames to it, not ELM327 commands."
+        } else {
+            "Pair the A30M (its name starts A30M-), then sudo rfcomm bind 0 ADDRESS 1 and pick /dev/rfcomm0. Diagbench talks XTOOL's own frames to it, not ELM327 commands."
+        };
+        hint(ui, how);
+        hint(
+            ui,
+            "Untested on a real A30M so far: the battery voltage scale is a guess, and the serial number is not read.",
         );
     }
 

@@ -167,6 +167,7 @@ enum Backend {
     Elm(Elm<Box<dyn Link>>),
     #[cfg(not(target_os = "android"))]
     J2534(CanObd<IsoTpChannel>),
+    Xtool(Box<elm::CanObd<xtool::XtoolChannel>>, xtool::SharedVci),
 }
 
 impl Backend {
@@ -175,6 +176,7 @@ impl Backend {
             Backend::Elm(e) => e,
             #[cfg(not(target_os = "android"))]
             Backend::J2534(o) => o,
+            Backend::Xtool(o, _) => o.as_mut(),
         }
     }
 
@@ -185,6 +187,9 @@ impl Backend {
             }
             #[cfg(not(target_os = "android"))]
             Backend::J2534(_) => {}
+            Backend::Xtool(_, vci) => {
+                let _ = vci.lock().unwrap_or_else(|e| e.into_inner()).close();
+            }
         }
     }
 }
@@ -195,6 +200,7 @@ struct Session {
     wake: Waker,
     elm: Option<Backend>,
     sim: Option<SimHandle>,
+    vci_sim: Option<xtool_sim::SimHandle>,
     network: Option<Runner>,
     live: Option<Live>,
     interval: Duration,
@@ -236,6 +242,7 @@ impl Session {
             devices,
             elm: None,
             sim: None,
+            vci_sim: None,
             network: None,
             live: None,
             interval: Duration::from_millis(Timing::default().live_ms),
@@ -338,6 +345,10 @@ impl Session {
                         Err(e) => refused(Refusal::Unsupported(e)),
                         Ok(mut target) => self.gate.run(&mut target, Some(&allow), &function),
                     },
+                    Backend::Xtool(obd, _) => match writes::ObdCanTarget::new(obd, ecu) {
+                        Err(e) => refused(Refusal::Unsupported(e)),
+                        Ok(mut target) => self.gate.run(&mut target, Some(&allow), &function),
+                    },
                 },
             },
         };
@@ -388,6 +399,7 @@ impl Session {
         if let Some(n) = self.network.take() {
             n.stop();
         }
+        self.vci_sim = None;
     }
 
     fn connect(&mut self, target: &Target, timing: Timing) {
@@ -412,9 +424,19 @@ impl Session {
                 self.connect_j2534(device, timing);
                 return;
             }
+            Carrier::Xtool(vci) => {
+                self.connect_xtool(vci, opened.network, opened.vci_sim, timing);
+                return;
+            }
         };
         #[cfg(target_os = "android")]
-        let Carrier::Elm(link) = opened.carrier;
+        let link = match opened.carrier {
+            Carrier::Elm(link) => link,
+            Carrier::Xtool(vci) => {
+                self.connect_xtool(vci, opened.network, opened.vci_sim, timing);
+                return;
+            }
+        };
         self.switch.store(true, Ordering::Relaxed);
         let (recorder, lines) = RecordingLink::with_switch(link, self.switch.clone());
         let mut elm = Elm::with_timeouts(Box::new(recorder) as Box<dyn Link>, timing.timeouts());
@@ -450,6 +472,46 @@ impl Session {
         self.elm = Some(Backend::Elm(elm));
         self.sim = opened.sim;
         self.network = opened.network;
+        self.emit(Event::Connected(Box::new(connected)));
+        if let Err(e) = supported {
+            self.emit(Event::SupportedFailed(explain(&e)));
+        }
+    }
+
+    fn connect_xtool(
+        &mut self,
+        vci: xtool::SharedVci,
+        network: Option<Runner>,
+        vci_sim: Option<xtool_sim::SimHandle>,
+        timing: Timing,
+    ) {
+        self.emit(Event::Stage(1));
+        let adapter = xtool::adapter_report(&vci);
+        self.emit(Event::Stage(2));
+        let obd_timing = elm::CanObdTiming {
+            first: Duration::from_millis(timing.answer_ms.min(1500)),
+            ..elm::CanObdTiming::default()
+        };
+        let mut obd = match xtool::open_obd(&vci, obd_timing) {
+            Ok(o) => o,
+            Err(e) => {
+                let _ = vci.lock().unwrap_or_else(|e| e.into_inner()).close();
+                self.emit(Event::ConnectFailed(explain(&e)));
+                return;
+            }
+        };
+        self.emit(Event::Stage(4));
+        let supported = obd.supported_pids();
+        let connected = Connected {
+            link: obd.obd_describe(),
+            adapter,
+            protocol: obd.protocol().clone(),
+            supported: supported.as_ref().cloned().unwrap_or_default(),
+            notes: Vec::new(),
+        };
+        self.elm = Some(Backend::Xtool(Box::new(obd), vci));
+        self.network = network;
+        self.vci_sim = vci_sim;
         self.emit(Event::Connected(Box::new(connected)));
         if let Err(e) = supported {
             self.emit(Event::SupportedFailed(explain(&e)));

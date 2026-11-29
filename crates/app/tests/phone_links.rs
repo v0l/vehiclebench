@@ -31,6 +31,20 @@ fn sim_side() -> SimSide {
     SimSide(ours)
 }
 
+fn xtool_side() -> SimSide {
+    let (ours, theirs) = pipe();
+    let device = link::StreamLink::new(theirs, "fake phone A30M");
+    let vci = xtool_sim::Vci::new(xtool_sim::SimConfig {
+        network: Some("ev".into()),
+        ..xtool_sim::SimConfig::default()
+    })
+    .unwrap();
+    std::mem::forget(xtool_sim::spawn_on(device, vci));
+    SimSide(ours)
+}
+
+const A30M_ADDRESS: &str = "AA:BB:CC:DD:EE:30";
+
 impl PacketIo for SimSide {
     fn write_packet(&mut self, bytes: &[u8]) -> io::Result<()> {
         self.0.write_all(bytes)
@@ -173,7 +187,14 @@ impl FakePhone {
 
 impl Devices for FakePhone {
     fn kinds(&self) -> Vec<Kind> {
-        vec![Kind::Sim, Kind::Bluetooth, Kind::Usb, Kind::Ble, Kind::Wifi]
+        vec![
+            Kind::Sim,
+            Kind::Xtool,
+            Kind::Bluetooth,
+            Kind::Usb,
+            Kind::Ble,
+            Kind::Wifi,
+        ]
     }
     fn bluetooth(&self) -> BluetoothState {
         self.state().bluetooth.unwrap_or(BluetoothState::NoAdapter)
@@ -201,6 +222,9 @@ impl Devices for FakePhone {
         }])
     }
     fn open_bluetooth(&self, address: &str) -> Result<Box<dyn link::Link>, LinkError> {
+        if address == A30M_ADDRESS {
+            return Ok(Box::new(rfcomm_link(xtool_side(), address)));
+        }
         Ok(Box::new(rfcomm_link(sim_side(), address)))
     }
     fn open_usb(&self, name: &str, baud: u32) -> Result<Box<dyn link::Link>, LinkError> {
@@ -325,6 +349,44 @@ impl Rig {
         std::fs::create_dir_all(&dir).unwrap();
         img.save(dir.join(format!("{name}.png"))).unwrap();
     }
+}
+
+#[test]
+fn the_a30m_is_found_by_its_bluetooth_name_and_connects_over_rfcomm() {
+    let phone = FakePhone::ready();
+    phone.state().paired.push(BtDevice {
+        address: A30M_ADDRESS.into(),
+        name: "A30M-0042".into(),
+    });
+    let mut rig = Rig::new(&phone, Kind::Xtool, PHONE);
+    assert!(rig.sees("pick it: one A30M is paired"), "{}", rig.text());
+    assert!(rig.sees("XTOOL A30M"), "{}", rig.text());
+    assert!(rig.sees("pick the paired A30M"), "{}", rig.text());
+    assert!(!rig.sees("rfcomm"), "{}", rig.text());
+    rig.click("xtool adapter");
+    let t = rig.text();
+    let a30m = t.find("A30M-0042").expect("the A30M is listed");
+    let other = t
+        .find("OBDII AA:BB")
+        .expect("the other paired adapters too");
+    assert!(a30m < other, "the A30M comes first:\n{t}");
+    assert_eq!(rig.overflow(), None, "the A30M list overflows the phone");
+    rig.shot("xtool-paired-list-phone");
+    rig.h.key_press(egui::Key::Escape);
+    rig.frames(2);
+    rig.h.state_mut().target.xtool = A30M_ADDRESS.into();
+    rig.frames(3);
+    assert!(rig.sees("A30M-0042"), "{}", rig.text());
+    rig.connect();
+    let t = rig.text();
+    assert!(t.contains("XTOOL A30M, firmware 02.15"), "{t}");
+    assert!(t.contains("Bluetooth classic AA:BB:CC:DD:EE:30"), "{t}");
+    assert_eq!(
+        rig.overflow(),
+        None,
+        "the A30M adapter card overflows the phone"
+    );
+    rig.shot("xtool-rfcomm-connected-phone");
 }
 
 #[test]

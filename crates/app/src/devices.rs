@@ -35,7 +35,14 @@ pub struct Desktop;
 
 impl Devices for Desktop {
     fn kinds(&self) -> Vec<Kind> {
-        vec![Kind::Sim, Kind::Serial, Kind::Wifi, Kind::Ble, Kind::J2534]
+        vec![
+            Kind::Sim,
+            Kind::Xtool,
+            Kind::Serial,
+            Kind::Wifi,
+            Kind::Ble,
+            Kind::J2534,
+        ]
     }
     fn bluetooth(&self) -> BluetoothState {
         BluetoothState::NoAdapter
@@ -90,7 +97,14 @@ pub struct Android;
 #[cfg(target_os = "android")]
 impl Devices for Android {
     fn kinds(&self) -> Vec<Kind> {
-        vec![Kind::Sim, Kind::Bluetooth, Kind::Usb, Kind::Ble, Kind::Wifi]
+        vec![
+            Kind::Sim,
+            Kind::Xtool,
+            Kind::Bluetooth,
+            Kind::Usb,
+            Kind::Ble,
+            Kind::Wifi,
+        ]
     }
     fn bluetooth(&self) -> BluetoothState {
         link::android::bluetooth_state()

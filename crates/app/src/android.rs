@@ -18,6 +18,7 @@ fn from_extras(app: &mut App) {
         "bluetooth" => Some(Kind::Bluetooth),
         "ble" => Some(Kind::Ble),
         "usb" => Some(Kind::Usb),
+        "xtool" => Some(Kind::Xtool),
         _ => None,
     } {
         app.target.kind = kind;
@@ -31,6 +32,7 @@ fn from_extras(app: &mut App) {
         ("bluetooth", &mut app.target.bluetooth),
         ("ble", &mut app.target.ble),
         ("usb", &mut app.target.usb),
+        ("xtool", &mut app.target.xtool),
         ("sim", &mut app.target.sim_profile),
     ] {
         let v = extra(key);
