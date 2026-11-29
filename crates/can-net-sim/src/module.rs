@@ -14,7 +14,9 @@ use crate::wire::{MS, Nanos};
 const ANSWER: u64 = 0x1000_0000_0000_0000;
 const S3: u64 = 0x1100_0000_0000_0000;
 const BROADCAST: u64 = 0x1200_0000_0000_0000;
+const POWER: u64 = 0x1300_0000_0000_0000;
 const LOW: u64 = 0x0000_FFFF_FFFF_FFFF;
+pub const POWER_OFF_MS: u32 = 500;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct BroadcastStats {
@@ -51,6 +53,7 @@ pub struct Module {
     pub session_ended: Vec<Nanos>,
     broadcasts: Vec<Broadcast>,
     pub answered: Vec<(Nanos, Vec<u8>)>,
+    pub power_cuts: Vec<Nanos>,
 }
 
 impl Module {
@@ -102,6 +105,7 @@ impl Module {
             session_ended: Vec::new(),
             broadcasts,
             answered: Vec::new(),
+            power_cuts: Vec::new(),
         }
     }
 
@@ -201,6 +205,24 @@ impl Module {
         }
         if before != 1 && self.ecu.session == 1 {
             self.session_ended.push(cx.now);
+        }
+        let lost = self
+            .ecu
+            .flash
+            .as_mut()
+            .map(|f| std::mem::take(&mut f.power_lost))
+            .unwrap_or(false);
+        if lost {
+            let off = self
+                .ecu
+                .flash
+                .as_ref()
+                .and_then(|f| f.cfg.faults.power_back_ms)
+                .unwrap_or(POWER_OFF_MS);
+            self.set_online(cx, false);
+            self.power_cuts.push(cx.now);
+            cx.timer(cx.now + Ecu::ms(f64::from(off)), POWER);
+            return;
         }
         if let Some(a) = answer {
             self.plan(cx, service, a);
@@ -376,6 +398,7 @@ impl Node for Module {
                 let i = ((token >> 40) & 0xFFFF) as usize;
                 self.fire_broadcast(cx, i, token & 0xFF_FFFF_FFFF);
             }
+            POWER => self.set_online(cx, true),
             _ => {
                 let _ = self.tp.timer(cx, token);
             }

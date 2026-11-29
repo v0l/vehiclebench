@@ -3,6 +3,7 @@ use obd::{Dtc, bitmap_from_supported};
 use crate::config::{
     ModuleConfig, PidConfig, Protocol, SecurityConfig, encode_unsigned, parse_hex,
 };
+use crate::flash::Flash;
 use crate::signal::Signals;
 use crate::wire::{MS, Nanos};
 
@@ -99,6 +100,7 @@ pub struct Ecu {
     pub written: Vec<(u16, Vec<u8>)>,
     pub monitors: obd::MonitorSetup,
     pub tests: Vec<obd::TestSpec>,
+    pub flash: Option<Flash>,
 }
 
 fn negative(service: u8, code: u8) -> Option<Answer> {
@@ -204,6 +206,7 @@ impl Ecu {
                 },
             },
             tests: cfg.tests.iter().map(|t| t.spec()).collect(),
+            flash: cfg.flash.as_ref().map(Flash::new),
         }
     }
 
@@ -215,6 +218,13 @@ impl Ecu {
         self.session = 1;
         self.unlocked = false;
         self.seed_sent = false;
+        if let Some(f) = self.flash.as_mut() {
+            f.reset();
+        }
+    }
+
+    pub fn application_runs(&self) -> bool {
+        self.flash.as_ref().is_none_or(|f| f.valid)
     }
 
     pub fn expire(&mut self, now: Nanos) {
@@ -238,7 +248,7 @@ impl Ecu {
         let obd = self.cfg.speaks(Protocol::Obd);
         let uds = self.cfg.speaks(Protocol::Uds);
         if service <= 0x0A {
-            if !obd {
+            if !obd || !self.application_runs() {
                 return None;
             }
             return self.obd(service, rest, now);
@@ -520,6 +530,9 @@ impl Ecu {
                 if s != self.session {
                     self.unlocked = false;
                     self.seed_sent = false;
+                    if let Some(f) = self.flash.as_mut() {
+                        f.reset();
+                    }
                 }
                 self.session = s;
                 if sub & 0x80 != 0 {
@@ -551,7 +564,26 @@ impl Ecu {
             0x2E => self.write_did(rest),
             0x19 => self.read_dtc_info(rest),
             0x14 => self.clear(rest),
+            0x27 if self
+                .flash
+                .as_ref()
+                .is_some_and(|f| rest.first().is_some_and(|l| f.security_levels().contains(l))) =>
+            {
+                let session = self.session;
+                self.flash.as_mut()?.security(rest, session)
+            }
             0x27 => self.security(rest),
+            0x23 | 0x34 | 0x35 | 0x36 | 0x37 | 0x31 if self.flash.is_some() => {
+                let session = self.session;
+                let f = self.flash.as_mut()?;
+                match service {
+                    0x23 => f.read_memory(rest, session),
+                    0x34 | 0x35 => f.request_transfer(service, rest, session),
+                    0x36 => f.transfer_data(rest),
+                    0x37 => f.exit(rest),
+                    _ => f.routine(rest, session),
+                }
+            }
             _ => negative(service, NRC_SERVICE_NOT_SUPPORTED),
         }
     }

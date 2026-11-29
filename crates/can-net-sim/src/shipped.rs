@@ -32,6 +32,11 @@ pub const SHIPPED: &[Shipped] = &[
         file: "data/sim/vw-meb.toml",
         text: include_str!("../../../data/sim/vw-meb.toml"),
     },
+    Shipped {
+        name: "flash",
+        file: "data/sim/flash.toml",
+        text: include_str!("../../../data/sim/flash.toml"),
+    },
 ];
 
 pub fn shipped(name: &str) -> Option<&'static Shipped> {

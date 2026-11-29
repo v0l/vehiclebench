@@ -165,6 +165,56 @@ pub struct ModuleConfig {
     pub readiness: Option<ReadinessConfig>,
     #[serde(rename = "test")]
     pub tests: Vec<TestConfig>,
+    pub flash: Option<FlashConfig>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct FlashConfig {
+    pub start: u32,
+    pub size: u32,
+    pub block: u16,
+    pub session: u8,
+    pub erase_pending: u32,
+    pub check_pending: u32,
+    pub ident: String,
+    pub fill_seed: u32,
+    pub security: SecurityConfig,
+    pub faults: FlashFaults,
+}
+
+impl Default for FlashConfig {
+    fn default() -> Self {
+        FlashConfig {
+            start: 0x0008_0000,
+            size: 4096,
+            block: 258,
+            session: 2,
+            erase_pending: 1,
+            check_pending: 0,
+            ident: "SIMFLASH01".into(),
+            fill_seed: 7,
+            security: SecurityConfig {
+                level: 0x11,
+                algorithm: "add".into(),
+                constant: 0x1357_9BDF,
+                seed: 0x2468_ACE0,
+                session: 2,
+            },
+            faults: FlashFaults::default(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct FlashFaults {
+    pub drop_block: Option<u32>,
+    pub power_loss_block: Option<u32>,
+    pub power_back_ms: Option<u32>,
+    pub refuse_routine: Option<u16>,
+    pub stuck_byte: Option<u32>,
+    pub blind_check: bool,
 }
 
 impl Default for ModuleConfig {
@@ -210,6 +260,7 @@ impl Default for ModuleConfig {
             gateway: None,
             readiness: None,
             tests: Vec::new(),
+            flash: None,
         }
     }
 }
@@ -974,6 +1025,9 @@ fn check_module(
             );
         }
     }
+    if let Some(f) = &module.flash {
+        check_flash(m, &label, module, f, c);
+    }
     if let Some(v) = &module.vin
         && (v.len() != 17 || !v.is_ascii())
     {
@@ -1238,6 +1292,60 @@ pub fn packed_bits(s: &PackedSignal, dlc: u8) -> Option<Vec<usize>> {
         }
     }
     Some(out)
+}
+
+fn check_flash(m: usize, label: &str, module: &ModuleConfig, f: &FlashConfig, c: &mut Checker) {
+    let line = c.loc.module(m, None);
+    let mut bad = |message: String| c.err(line, format!("{label}: flash {message}"));
+    if !(16..=0x10_0000).contains(&f.size) {
+        bad(format!("size {} is outside 16 to 1048576 bytes", f.size));
+    }
+    if u64::from(f.start) + u64::from(f.size) > 0x1_0000_0000 {
+        bad("start and size run past a 32 bit address".into());
+    }
+    if !(3..=4095).contains(&f.block) {
+        bad(format!("block {} is outside 3 to 4095 bytes", f.block));
+    }
+    if !module.sessions.contains(&f.session) || f.session == 1 {
+        bad(format!(
+            "session {} must be listed in sessions and not the default session 1",
+            f.session
+        ));
+    }
+    if f.ident.len() + 4 > f.size as usize || !f.ident.is_ascii() {
+        bad("ident must be ASCII and fit before the checksum".into());
+    }
+    let s = &f.security;
+    if !KEY_ALGORITHMS.contains(&s.algorithm.as_str()) {
+        bad(format!(
+            "key algorithm {:?} is not one of the simulator algorithms {}",
+            s.algorithm,
+            KEY_ALGORITHMS.join(", ")
+        ));
+    }
+    if s.level == 0 || s.level.is_multiple_of(2) || s.level >= 0x7F {
+        bad(format!("security level {} must be odd and below 7F", s.level));
+    }
+    if s.session != f.session {
+        bad(format!(
+            "security session {} must be the flash session {}",
+            s.session, f.session
+        ));
+    }
+    if let Some(other) = &module.security
+        && other.level == s.level
+    {
+        bad(format!(
+            "security level {} is also the module's own security level",
+            s.level
+        ));
+    }
+    if f.faults.stuck_byte.is_some_and(|b| b >= f.size) {
+        bad("stuck_byte lies outside the flash".into());
+    }
+    if f.faults.power_back_ms == Some(0) {
+        bad("power_back_ms must be above 0".into());
+    }
 }
 
 fn check_readiness(m: usize, label: &str, module: &ModuleConfig, c: &mut Checker) {
