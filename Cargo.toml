@@ -16,6 +16,7 @@ members = [
     "crates/j2534-sim",
     "crates/xtool",
     "crates/xtool-sim",
+    "crates/canif",
     "crates/app",
 ]
 
@@ -41,6 +42,7 @@ j2534 = { path = "crates/j2534" }
 j2534-sim = { path = "crates/j2534-sim" }
 xtool = { path = "crates/xtool" }
 xtool-sim = { path = "crates/xtool-sim" }
+canif = { path = "crates/canif" }
 socketcan = { version = "3.6", default-features = false }
 thiserror = "2"
 uuid = "1"
