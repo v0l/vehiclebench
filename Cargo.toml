@@ -48,6 +48,7 @@ xtool = { path = "crates/xtool" }
 xtool-sim = { path = "crates/xtool-sim" }
 canif = { path = "crates/canif" }
 canif-sim = { path = "crates/canif-sim" }
+calib = { path = "crates/calib" }
 socketcan = { version = "3.6", default-features = false }
 thiserror = "2"
 uuid = "1"
