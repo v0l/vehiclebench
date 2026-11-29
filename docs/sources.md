@@ -148,6 +148,20 @@ mytrile/obd-trouble-codes and todrobbins/dtcdb are in the fault code table at th
 | AustinMurphy/OBD2-Scantool | Python OBD-II scantool, last push Mar 2023 | none stated | listed | no, no licence |
 | provrb/obdium | OBD-II app over ELM327 with live data, fault codes and offline VIN decode, 497 stars, last push Sep 2026 | GPL-3.0 | listed | study |
 
+## EV battery data identifiers (Kia E-GMP, VW Group)
+
+| Source | Holds | Licence | Status | Use |
+|---|---|---|---|---|
+| JejuSoul/OBD-PIDs-for-HKMC-EVs | Torque PID CSVs for Hyundai and Kia EVs (Kona, Niro, Ioniq, Soul, Ray). `extendedpids/003_Kona&Niro_EV_BMS.csv` and `004_..._BMS_cell_data.csv` hold the BMS and cell PIDs on 7E4. 273 commits. No E-GMP folder | none stated (no licence file in the repo or the folder) | read (file tree only, the CSV bodies were not opened; the layout is known through the derived file below) | study. Ship only our own description of facts confirmed elsewhere |
+| Esprit1st/Hyundai-Ioniq-5-Torque-Pro-PIDs | `TorqueIONIQ5AWD77kWh.csv`: Ioniq 5 (E-GMP) PIDs derived from the Kona and Niro CSV above, with 192 cell voltages over 220102, 220103, 220104, 22010A, 22010B, 22010C, 16 pack temperatures, SOC, SOH, cumulative counters and odometer on 7C6 | none stated | read (whole CSV) | study. Our own description in `docs/sources/ev_battery.md` and `data/vehicles/kia-egmp.toml` (DID, byte position, scale, unit only, our names). No text or file copied. Same lineage as JejuSoul, so byte positions have one lineage, not two |
+| bobobo1618 note in stanleyhuangyc/Freematics issue 160 | A Kia EV6 owner: battery data is `220101` to ECU `7E4`, protocol ISO 15765-4 11 bit 500 kbit/s, ELM327 setup that works | forum post, facts only | read | confirms ECU, service and DID for the EV6 independent of the CSVs |
+| CSS Electronics Kia EV6 UDS and DBC page | Names the EV6 signals decoded over UDS: SOC BMS and display, SOH, 20 cell voltages, five battery temperatures, current, DC voltage. No DIDs or scales on the page. The decoding rules come from an unnamed open source project | page text, rules licence not stated | read | corroborates the signal set only. No data taken |
+| openvehicles/Open-Vehicle-Monitoring-System-3, `vehicle_vweup` (`vweup_obd.cpp`, `vweup_obd.h`) | VW e-Up, Citigo, Mii BMS (ECU 8C, request 7E5, answer 7ED): DIDs 1E3B pack voltage, 1E3D current, 028C absolute SOC, 1E33 and 1E34 max and min cell, 2A0B temperature, 74CB capacity, 1E32 counters, 02BD odometer, cell voltages from 1E40 | MIT (files carry the MIT text) | read (both files) | ship our own description of the layout. This is the MQB small car family, not MEB. Used as the VW Group BMS layout in `data/vehicles/vw-meb.toml`, marked unconfirmed on MEB |
+| goingelectric.de OBD2 list for the e-Up | Names ECU 8C as header 7E5 and 7ED | CC BY-NC-SA, not ours to ship | read | no, cross check only |
+| MEB (ID.3, ID.4, Q4 e-tron) BMS identifiers | Searched GitHub, OVMS, goingelectric and forums. No open list with DIDs and scales for MEB was found. The OVMS tree has no MEB module in the part of the listing that was read. vwidtalk and speakev threads exist but returned no text to an automated reader | not found | not found | the MEB profile carries the e-Up family layout flagged `confirmed = false` until a real Q4 e-tron is read |
+| Car Scanner and Torque community CSVs | Many user CSVs | per file, mostly none | listed | no, unless a file states a licence |
+| EVNotify | App and backend for EV data, uses OBD adapters | not read | unchecked | study |
+
 ## Community tools by brand
 
 | Brand | Source | Licence | Use |

@@ -30,6 +30,7 @@ use crate::target::{
 use crate::wmi;
 use crate::worker::{Codes, Command, Connected, Event, STAGES, Timing, Vehicle, Worker};
 
+mod battery_view;
 mod modes_view;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -39,6 +40,7 @@ pub enum Tab {
     Readiness,
     Tests,
     Live,
+    Battery,
     Log,
     Vehicle,
     Settings,
@@ -50,6 +52,7 @@ pub const TABS: &[(Tab, &str)] = &[
     (Tab::Readiness, "readiness"),
     (Tab::Tests, "tests"),
     (Tab::Live, "live data"),
+    (Tab::Battery, "battery"),
     (Tab::Log, "export"),
     (Tab::Vehicle, "vehicle"),
     (Tab::Settings, "settings"),
@@ -180,6 +183,10 @@ pub struct App {
     pub codes_busy: bool,
     pub vehicle: Option<Vehicle>,
     pub vehicle_busy: bool,
+    pub battery: Option<crate::worker::BatteryRead>,
+    pub battery_busy: bool,
+    pub battery_at: Option<Instant>,
+    pub battery_pick: Option<String>,
     pub readiness: Option<Result<Vec<EcuReadiness>, Problem>>,
     pub readiness_busy: bool,
     pub tests: Option<Result<Vec<EcuTests>, Problem>>,
@@ -330,6 +337,10 @@ impl App {
             codes_busy: false,
             vehicle: None,
             vehicle_busy: false,
+            battery: None,
+            battery_busy: false,
+            battery_at: None,
+            battery_pick: None,
             readiness: None,
             readiness_busy: false,
             tests: None,
@@ -660,6 +671,8 @@ impl App {
         self.supported_problem = None;
         self.codes = None;
         self.vehicle = None;
+        self.battery = None;
+        self.battery_busy = false;
         self.live.running = false;
         self.live.latest.clear();
         self.live.history.clear();
@@ -762,6 +775,7 @@ impl App {
                 self.codes = Some(*c);
                 self.codes_busy = false;
             }
+            Event::Battery(b) => self.take_battery(*b),
             Event::Vehicle(v) => {
                 self.vehicle = Some(*v);
                 self.vehicle_busy = false;
@@ -856,7 +870,11 @@ impl App {
                         .auto_shrink([false, false])
                         .show(ui, |ui| {
                             ui.spacing_mut().item_spacing.y = 8.0;
-                            let width = ui.available_width().min(900.0);
+                            let width = if self.tab == Tab::Battery {
+                                ui.available_width()
+                            } else {
+                                ui.available_width().min(900.0)
+                            };
                             ui.set_max_width(width);
                             match self.tab {
                                 Tab::Connect => self.connect_view(ui),
@@ -864,6 +882,7 @@ impl App {
                                 Tab::Readiness => self.readiness_view(ui),
                                 Tab::Tests => self.tests_view(ui),
                                 Tab::Live => self.live_view(ui),
+                                Tab::Battery => self.battery_view(ui),
                                 Tab::Log => self.log_view(ui),
                                 Tab::Vehicle => self.vehicle_view(ui),
                                 Tab::Settings => self.settings_view(ui),

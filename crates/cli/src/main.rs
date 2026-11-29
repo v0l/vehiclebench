@@ -131,6 +131,10 @@ enum Command {
     #[command(about = "UDS (ISO 14229) services over ISO-TP: read-did, dtc, session, clear")]
     Uds(UdsArgs),
     #[command(
+        about = "print the EV battery summary (charge, health, cells, temperatures) from a shipped vehicle profile over UDS. Read only"
+    )]
+    Battery(uds_cmd::BatteryArgs),
+    #[command(
         about = "KWP2000 (ISO 14230) over K-line, through an ELM327 (protocols 4 and 5) or a KKL cable: ecu-id, local-id, dtc, pulse-test"
     )]
     Kwp(KwpArgs),
@@ -346,6 +350,7 @@ fn obd_commands<O: ObdReads>(
             let report = clear(elm, *ecu, *confirm, out)?;
             all_ok = report.done();
         }
+        Command::Battery(_) => unreachable!("battery runs through run_uds"),
         Command::Uds(_) => unreachable!("uds runs through run_uds"),
         Command::Kwp(_) => unreachable!("kwp runs through run_kwp"),
         Command::Sim(_) => unreachable!("sim runs through sim_cmd"),
@@ -435,7 +440,16 @@ fn report_code(result: Result<bool, String>) -> ExitCode {
 }
 
 fn main() -> ExitCode {
-    let cli = Cli::parse();
+    let mut cli = Cli::parse();
+    if let Command::Battery(b) = &cli.command {
+        match uds_cmd::battery_uds_args(b) {
+            Ok(args) => cli.command = Command::Uds(args),
+            Err(e) => {
+                eprintln!("error: {e}");
+                return ExitCode::from(2);
+            }
+        }
+    }
     if let Command::Sim(args) = &cli.command {
         return sim_cmd::run(args);
     }

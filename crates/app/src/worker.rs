@@ -65,6 +65,7 @@ pub enum Command {
     Disconnect,
     ReadCodes,
     ReadVehicle,
+    ReadBattery(String),
     ReadReadiness,
     ReadTests,
     StartLive(Vec<u8>),
@@ -105,6 +106,13 @@ impl Codes {
 }
 
 #[derive(Clone, Debug)]
+pub struct BatteryRead {
+    pub car: String,
+    pub took: Duration,
+    pub snapshot: battery::Snapshot,
+}
+
+#[derive(Clone, Debug)]
 pub struct Vehicle {
     pub vin: Result<String, Problem>,
     pub calibration_ids: Result<Vec<EcuInfo>, Problem>,
@@ -122,6 +130,7 @@ pub enum Event {
     Disconnected,
     Codes(Box<Codes>),
     Vehicle(Box<Vehicle>),
+    Battery(Box<BatteryRead>),
     Readiness(Result<Vec<EcuReadiness>, Problem>),
     Tests(Result<Vec<EcuTests>, Problem>),
     Reading(u8, Result<Reading, Problem>),
@@ -215,6 +224,59 @@ struct Session {
     devices: SharedDevices,
 }
 
+struct BackendDids<'a> {
+    backend: &'a mut Backend,
+    tx: CanId,
+    rx: CanId,
+}
+
+impl BackendDids<'_> {
+    fn select(&mut self) {
+        if let Backend::Elm(e) = self.backend {
+            let _ = e.command(&format!("ATSH{}", self.tx.hex()));
+        }
+    }
+
+    fn restore(&mut self) {
+        if let Backend::Elm(e) = self.backend {
+            let _ = e.command("ATSH7DF");
+        }
+    }
+}
+
+impl battery::DidReader for BackendDids<'_> {
+    fn read_did(&mut self, did: u16) -> Result<Vec<u8>, String> {
+        let request = [0x22, (did >> 8) as u8, did as u8];
+        let payload = match self.backend {
+            Backend::Elm(e) => {
+                let messages = e.request(&request).map_err(|e| e.to_string())?;
+                let want = elm::EcuId::Can(self.rx.raw());
+                messages
+                    .into_iter()
+                    .find(|m| m.ecu == want)
+                    .map(|m| m.payload)
+            }
+            #[cfg(not(target_os = "android"))]
+            Backend::J2534(o) => o
+                .physical_request(self.tx, self.rx, &request)
+                .map_err(|e| e.to_string())?
+                .map(|r| r.payload),
+            Backend::Xtool(o, _) => o
+                .physical_request(self.tx, self.rx, &request)
+                .map_err(|e| e.to_string())?
+                .map(|r| r.payload),
+            Backend::Can(o) => o
+                .physical_request(self.tx, self.rx, &request)
+                .map_err(|e| e.to_string())?
+                .map(|r| r.payload),
+        };
+        match payload {
+            Some(p) => battery::did_data(did, &p),
+            None => Err("no answer".to_string()),
+        }
+    }
+}
+
 fn problem_or<T>(r: Result<T, ElmError>) -> Result<T, Problem> {
     r.map_err(|e| explain(&e))
 }
@@ -292,6 +354,7 @@ impl Session {
             }
             Command::ReadCodes => self.read_codes(),
             Command::ReadVehicle => self.read_vehicle(),
+            Command::ReadBattery(car) => self.read_battery(&car),
             Command::ReadReadiness => {
                 if let Some(elm) = &mut self.elm {
                     let r = problem_or(elm.reads().read_readiness());
@@ -646,6 +709,31 @@ impl Session {
             expected,
         };
         self.emit(Event::Vehicle(Box::new(vehicle)));
+    }
+
+    fn read_battery(&mut self, car: &str) {
+        let Some(profile) = battery::by_id(car) else {
+            return;
+        };
+        let Some(backend) = &mut self.elm else {
+            return;
+        };
+        let ecu = &profile.ecus[0];
+        let mut reader = BackendDids {
+            backend,
+            tx: ecu.request_id(),
+            rx: ecu.response_id(),
+        };
+        reader.select();
+        let started = std::time::Instant::now();
+        let snapshot = battery::poll(&mut reader, &profile);
+        let took = started.elapsed();
+        reader.restore();
+        self.emit(Event::Battery(Box::new(BatteryRead {
+            car: car.to_string(),
+            took,
+            snapshot,
+        })));
     }
 
     fn live_round(&mut self) {

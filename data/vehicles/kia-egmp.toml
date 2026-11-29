@@ -1,0 +1,248 @@
+[vehicle]
+id = "kia-egmp"
+name = "Kia EV6 and Hyundai Ioniq 5 (E-GMP)"
+wmi = ["KNA", "KNC", "KND", "U5Y", "KMH", "TMA", "5NM"]
+source = "Own description from the Ioniq 5 community Torque list and an EV6 owner note, see docs/sources/ev_battery.md"
+confirmed = false
+
+[[ecu]]
+name = "BMS"
+request = "7E4"
+response = "7EC"
+
+[[ecu.did]]
+id = "0101"
+[[ecu.did.signal]]
+name = "soc_bms"
+start = 1
+length = 1
+scale = 0.5
+unit = "%"
+[[ecu.did.signal]]
+name = "pack_current"
+start = 7
+length = 2
+signed = true
+scale = 0.1
+unit = "A"
+[[ecu.did.signal]]
+name = "pack_voltage"
+start = 9
+length = 2
+scale = 0.1
+unit = "V"
+[[ecu.did.signal]]
+name = "temp_max"
+start = 11
+length = 1
+signed = true
+unit = "C"
+[[ecu.did.signal]]
+name = "temp_min"
+start = 12
+length = 1
+signed = true
+unit = "C"
+[[ecu.did.signal]]
+name = "temp_1"
+start = 13
+length = 1
+signed = true
+unit = "C"
+[[ecu.did.signal]]
+name = "temp_2"
+start = 14
+length = 1
+signed = true
+unit = "C"
+[[ecu.did.signal]]
+name = "temp_3"
+start = 15
+length = 1
+signed = true
+unit = "C"
+[[ecu.did.signal]]
+name = "temp_4"
+start = 16
+length = 1
+signed = true
+unit = "C"
+[[ecu.did.signal]]
+name = "temp_5"
+start = 17
+length = 1
+signed = true
+unit = "C"
+[[ecu.did.signal]]
+name = "cell_max"
+start = 20
+length = 1
+scale = 0.02
+unit = "V"
+[[ecu.did.signal]]
+name = "cell_max_index"
+start = 21
+length = 1
+[[ecu.did.signal]]
+name = "cell_min"
+start = 22
+length = 1
+scale = 0.02
+unit = "V"
+[[ecu.did.signal]]
+name = "cell_min_index"
+start = 23
+length = 1
+[[ecu.did.signal]]
+name = "aux_voltage"
+start = 26
+length = 1
+scale = 0.1
+unit = "V"
+[[ecu.did.signal]]
+name = "charged_ah"
+start = 27
+length = 4
+scale = 0.1
+unit = "Ah"
+[[ecu.did.signal]]
+name = "discharged_ah"
+start = 31
+length = 4
+scale = 0.1
+unit = "Ah"
+[[ecu.did.signal]]
+name = "charged_kwh"
+start = 35
+length = 4
+scale = 0.1
+unit = "kWh"
+[[ecu.did.signal]]
+name = "discharged_kwh"
+start = 39
+length = 4
+scale = 0.1
+unit = "kWh"
+
+[[ecu.did]]
+id = "0105"
+[[ecu.did.signal]]
+name = "temp_6"
+start = 6
+length = 1
+signed = true
+unit = "C"
+[[ecu.did.signal]]
+name = "temp_7"
+start = 7
+length = 1
+signed = true
+unit = "C"
+[[ecu.did.signal]]
+name = "temp_8"
+start = 8
+length = 1
+signed = true
+unit = "C"
+[[ecu.did.signal]]
+name = "temp_9"
+start = 9
+length = 1
+signed = true
+unit = "C"
+[[ecu.did.signal]]
+name = "temp_10"
+start = 10
+length = 1
+signed = true
+unit = "C"
+[[ecu.did.signal]]
+name = "temp_11"
+start = 11
+length = 1
+signed = true
+unit = "C"
+[[ecu.did.signal]]
+name = "temp_12"
+start = 12
+length = 1
+signed = true
+unit = "C"
+[[ecu.did.signal]]
+name = "charge_power_limit"
+start = 13
+length = 2
+scale = 0.01
+unit = "kW"
+[[ecu.did.signal]]
+name = "discharge_power_limit"
+start = 15
+length = 2
+scale = 0.01
+unit = "kW"
+[[ecu.did.signal]]
+name = "soh"
+start = 22
+length = 2
+scale = 0.1
+unit = "%"
+[[ecu.did.signal]]
+name = "soc_display"
+start = 28
+length = 1
+scale = 0.5
+unit = "%"
+
+[[ecu.did]]
+id = "0102"
+[ecu.did.cells]
+start = 1
+count = 32
+length = 1
+scale = 0.02
+first = 0
+
+[[ecu.did]]
+id = "0103"
+[ecu.did.cells]
+start = 1
+count = 32
+length = 1
+scale = 0.02
+first = 32
+
+[[ecu.did]]
+id = "0104"
+[ecu.did.cells]
+start = 1
+count = 32
+length = 1
+scale = 0.02
+first = 64
+
+[[ecu.did]]
+id = "010A"
+[ecu.did.cells]
+start = 1
+count = 32
+length = 1
+scale = 0.02
+first = 96
+
+[[ecu.did]]
+id = "010B"
+[ecu.did.cells]
+start = 1
+count = 32
+length = 1
+scale = 0.02
+first = 128
+
+[[ecu.did]]
+id = "010C"
+[ecu.did.cells]
+start = 1
+count = 32
+length = 1
+scale = 0.02
+first = 160

@@ -53,6 +53,8 @@ pub enum UdsCommand {
         #[arg(long, value_parser = parse_uds_dtc, help = "extended data records of one DTC, such as P0300-00")]
         extended: Option<UdsDtc>,
     },
+    #[command(skip)]
+    Battery { car: String },
     #[command(about = "switch the diagnostic session: 1 default, 3 extended")]
     Session {
         #[arg(value_parser = parse_byte)]
@@ -72,6 +74,92 @@ pub enum UdsCommand {
         #[arg(long, default_value = "FFFFFF", value_parser = parse_group, help = "DTC group, FFFFFF is all")]
         group: u32,
     },
+}
+
+#[derive(Args, Clone, Debug)]
+pub struct BatteryArgs {
+    #[arg(
+        long,
+        default_value = "kia-egmp",
+        help = "vehicle profile: kia-egmp or vw-meb"
+    )]
+    pub car: String,
+    #[arg(
+        long,
+        default_value_t = 1000,
+        help = "milliseconds to wait for an answer (P2)"
+    )]
+    pub p2_ms: u64,
+}
+
+pub fn battery_uds_args(b: &BatteryArgs) -> Result<UdsArgs, String> {
+    let profile = battery::by_id(&b.car).ok_or_else(|| {
+        format!(
+            "no vehicle profile {:?}; the shipped ones are kia-egmp and vw-meb",
+            b.car
+        )
+    })?;
+    let ecu = &profile.ecus[0];
+    Ok(UdsArgs {
+        tx: Some(ecu.request_id()),
+        rx: Some(ecu.response_id()),
+        p2_ms: b.p2_ms,
+        command: UdsCommand::Battery { car: b.car.clone() },
+    })
+}
+
+fn print_battery(profile: &battery::Profile, snap: &battery::Snapshot, out: &mut Out) {
+    let s = snap.summary();
+    let num = |v: Option<f64>, digits: usize, unit: &str| match v {
+        Some(v) => format!("{v:.digits$} {unit}"),
+        None => "not answered".to_string(),
+    };
+    say!(out, "vehicle: {}", profile.vehicle.name);
+    if !profile.vehicle.confirmed {
+        say!(out, "note: this profile has not been checked on a real car");
+    }
+    say!(
+        out,
+        "state of charge, displayed: {}",
+        num(s.soc_display, 1, "%")
+    );
+    say!(
+        out,
+        "state of charge, real (BMS): {}",
+        num(s.soc_real, 1, "%")
+    );
+    say!(out, "state of health: {}", num(s.soh, 1, "%"));
+    say!(out, "pack voltage: {}", num(s.pack_voltage, 1, "V"));
+    say!(out, "pack current: {}", num(s.pack_current, 1, "A"));
+    say!(out, "pack power: {}", num(s.power_kw, 1, "kW"));
+    say!(out, "cell voltage min: {}", num(s.cell_min, 3, "V"));
+    say!(out, "cell voltage max: {}", num(s.cell_max, 3, "V"));
+    say!(
+        out,
+        "cell spread: {}",
+        num(s.cell_spread.map(|v| v * 1000.0), 0, "mV")
+    );
+    say!(out, "cells read: {}", s.cell_count);
+    if s.temperatures.is_empty() {
+        say!(out, "battery temperatures: not answered");
+    } else {
+        let list: Vec<String> = s
+            .temperatures
+            .iter()
+            .map(|(_, v)| format!("{v:.1}"))
+            .collect();
+        say!(out, "battery temperatures (C): {}", list.join(" "));
+    }
+    say!(out, "energy charged: {}", num(s.charged_kwh, 1, "kWh"));
+    say!(
+        out,
+        "energy discharged: {}",
+        num(s.discharged_kwh, 1, "kWh")
+    );
+    say!(out, "odometer: {}", num(s.odometer_km, 0, "km"));
+    for f in &snap.failures {
+        say!(out, "problem: {f}");
+    }
 }
 
 pub fn parse_can_id(s: &str) -> Result<CanId, String> {
@@ -349,6 +437,12 @@ fn commands<T: Transport>(
                 "descriptions are our own wording for the generic codes; the three bytes are the SAE J2012 code and a failure type"
             );
             Ok(true)
+        }
+        UdsCommand::Battery { car } => {
+            let profile = battery::by_id(car).ok_or_else(|| format!("no profile {car:?}"))?;
+            let snap = battery::poll(client, &profile);
+            print_battery(&profile, &snap, out);
+            Ok(snap.failures.is_empty())
         }
         UdsCommand::Session { session } => {
             let t = client.session_control(*session).map_err(uds_err)?;

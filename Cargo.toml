@@ -8,6 +8,7 @@ members = [
     "crates/cli",
     "crates/isotp",
     "crates/uds",
+    "crates/battery",
     "crates/kwp",
     "crates/kline-sim",
     "crates/writes",
@@ -35,6 +36,7 @@ obd = { path = "crates/obd" }
 elm-sim = { path = "crates/elm-sim" }
 isotp = { path = "crates/isotp" }
 uds = { path = "crates/uds" }
+battery = { path = "crates/battery" }
 kwp = { path = "crates/kwp" }
 kline-sim = { path = "crates/kline-sim" }
 writes = { path = "crates/writes" }
