@@ -115,6 +115,7 @@ Notice the app can show, built from the above: changes to engine, emission or sa
 
 ## Open items
 
+- XDF `mmedtypeflags` bits as `crates/calib` reads them: 0x01 signed, 0x02 LSB first, 0x04 column major, 0x10000 float. Inferred, not from a specification: `bri3d/a2l2xdf` writes 0x02 with `lsbfirst="1"` defaults, 0x06 on z axes and adds 0x10000 for FLOAT32_IEEE; in the MSS52 file the signed bit 0x01 is set on 22 of the 87 z axes, 8 of them with a negative `min`, and 3 z axes with a negative `min` have no flags at all, so the file does not settle the bit. Any other bit makes the object skipped. Confirm each bit against a TunerPro reading of a known image.
 - A licensed XDF or A2L of a car the user owns, for a fixture beyond the MIT MSS52 file (user supplied).
 - ISO 14229-1 text, paid standard (user decision to buy). The public ids above come from udsoncan citing annex F.
 - Irish owner offence and penalty under the Road Traffic Acts, and the NCT fail grading, were not extracted.

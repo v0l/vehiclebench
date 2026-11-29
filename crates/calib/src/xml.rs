@@ -14,10 +14,37 @@ pub struct Import {
 
 pub fn decode(bytes: &[u8]) -> String {
     let bytes = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(bytes);
-    match std::str::from_utf8(bytes) {
+    let text = match std::str::from_utf8(bytes) {
         Ok(text) => text.to_string(),
         Err(_) => bytes.iter().map(|&b| char::from(b)).collect(),
+    };
+    drop_control_references(&text)
+}
+
+fn drop_control_references(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(at) = rest.find("&#") {
+        out.push_str(&rest[..at]);
+        let tail = &rest[at + 2..];
+        let forbidden = tail.find(';').filter(|&end| end <= 10).and_then(|end| {
+            let body = &tail[..end];
+            let code = match body.strip_prefix('x').or_else(|| body.strip_prefix('X')) {
+                Some(hex) => u32::from_str_radix(hex, 16).ok(),
+                None => body.parse().ok(),
+            }?;
+            (code < 0x20 && !matches!(code, 0x09 | 0x0A | 0x0D)).then_some(end)
+        });
+        match forbidden {
+            Some(end) => rest = &tail[end + 1..],
+            None => {
+                out.push_str("&#");
+                rest = tail;
+            }
+        }
     }
+    out.push_str(rest);
+    out
 }
 
 pub fn parse(text: &str) -> Result<roxmltree::Document<'_>, Error> {

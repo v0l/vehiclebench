@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Hand written for the calib tests in the ecu_defs.dtd element form. Synthetic. -->
+<roms>
+  <rom name="DTD0001" idaddress="0" idstring="DTD0001" description="Bench DTD form">
+    <scales>
+      <scale name="kpa" storagetype="uint8" endian="big">
+        <unit name="kPa" to_real="(x*.5)-10" to_byte="(x+10)/.5" />
+      </scale>
+      <scale name="pct" storagetype="uint16" endian="little">
+        <unit name="%" to_real="x/10" to_byte="x*10" />
+      </scale>
+      <scale name="rpm" storagetype="uint16" endian="big">
+        <unit name="RPM" to_real="x" to_byte="x" />
+      </scale>
+      <scale name="speed" storagetype="uint8">
+        <unit name="km/h" to_real="x" to_byte="x" />
+      </scale>
+    </scales>
+    <tables>
+      <category name="Boost">
+        <table3d name="Boost target" scale="kpa" address="0x20" xaddress="0x10" yaddress="0x16" sizex="3" sizey="2">
+          <xaxis name="Throttle" scale="pct" size="3" />
+          <yaxis name="Engine speed" scale="rpm" size="2" />
+          <description>Target boost by throttle and speed</description>
+        </table3d>
+      </category>
+      <category name="Limits">
+        <table2d name="Speed limit" scale="speed" address="0x3A" size="2">
+          <axis name="Gear" static="true" size="2"><data>1 2</data></axis>
+        </table2d>
+        <parameter name="Top speed" scale="speed" address="0x3E" />
+        <switch name="Limiter fix" address="0x3C" size="2">
+          <on name="fix on" data="2828" />
+          <off name="fix off" data="2929" />
+        </switch>
+      </category>
+    </tables>
+  </rom>
+</roms>

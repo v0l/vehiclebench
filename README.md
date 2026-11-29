@@ -47,6 +47,7 @@ Licence: GPL-3.0-or-later.
 | `crates/cli` | The `vehiclebench` command line tool |
 | `crates/writes` | The one write gate every write goes through: OBD mode 04, UDS 0x14, and UDS 0x31 and 0x2E as framework only (no maker routines or identifiers shipped). A per ECU confirmation token with a fresh nonce that expires after 60 s, battery and session checks before sending, and "done" only from the ECU's positive reply. Also the verified-on records in `data/verified/*.toml` |
 | `crates/app` | The desktop and Android app on the egui_bench look: connect, codes, live data, vehicle, settings |
+| `crates/calib` | Calibration definitions as data, with no ECU traffic: scalars, curves, 2D and 3D maps, shared or own axes (stored, fixed or labels), u8 to u32, i8 to i32 and f32 in either byte order, row or column order, strides, bit masks, linear or formula scaling with its inverse, units, min and max, categories. Reads and writes a parameter in an image in memory with exact byte placement, refuses values outside the definition's limits or the storage type, and diffs two images through one definition. Imports a user's TunerPro XDF (XML form) and RomRaider or ECUFlash XML (both element forms, with base and include roms); objects it cannot model (XDF patches, flipped tables, unknown type flags) are listed as skipped, never guessed. Our own definitions are TOML. No definition and no image is shipped: the test files in `crates/calib/tests/defs` are hand written and synthetic |
 
 ## Code descriptions
 

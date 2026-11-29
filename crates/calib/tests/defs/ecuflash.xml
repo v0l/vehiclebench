@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Hand written for the calib tests. Synthetic, not from any car. -->
+<rom>
+  <romid>
+    <xmlid>FLASH001</xmlid>
+    <internalidaddress>0</internalidaddress>
+    <internalidstring>FLASH001</internalidstring>
+    <model>Bench</model>
+  </romid>
+  <include>FLASHBASE</include>
+  <table name="Boost target" address="20">
+    <table name="X" address="10" />
+    <table name="Y" address="16" />
+  </table>
+  <table name="Speed limit" address="3a" />
+  <table name="Limiter fix" address="3c" />
+</rom>

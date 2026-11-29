@@ -103,12 +103,27 @@ impl Spec {
         if !child.blob.is_empty() {
             self.blob.clone_from(&child.blob);
         }
-        if !child.states.is_empty() {
-            self.states.clone_from(&child.states);
+        for (name, data) in &child.states {
+            match self
+                .states
+                .iter_mut()
+                .find(|(n, _)| n.eq_ignore_ascii_case(name))
+            {
+                Some(slot) => slot.1.clone_from(data),
+                None => self.states.push((name.clone(), data.clone())),
+            }
         }
         for (i, axis) in child.axes.iter().enumerate() {
             match self.matching_axis(axis, i) {
-                Some(slot) => self.axes[slot].merge(axis),
+                Some(slot) => {
+                    let name = self.axes[slot].attrs.get("name").map(str::to_string);
+                    self.axes[slot].merge(axis);
+                    if let Some(name) = name {
+                        self.axes[slot]
+                            .attrs
+                            .merge(&Attrs(vec![("name".into(), name)]));
+                    }
+                }
                 None => self.axes.push(axis.clone()),
             }
         }
@@ -456,6 +471,13 @@ fn build(chain: &[&Rom]) -> Result<Import, Error> {
     let mut skipped = Vec::new();
     for t in &tables {
         let name = t.name().to_string();
+        if t.attrs
+            .get("storageaddress")
+            .or(t.attrs.get("address"))
+            .is_none()
+        {
+            continue;
+        }
         let result = if t.kind() == "switch" || ctx.storage(t).as_deref() == Some("bloblist") {
             ctx.switch(t).map(Item::Switch)
         } else {
