@@ -19,3 +19,7 @@ kline-sim.workspace = true
 can-net-sim.workspace = true
 serialport.workspace = true
 clap.workspace = true
+
+[dev-dependencies]
+elm.workspace = true
+uds.workspace = true

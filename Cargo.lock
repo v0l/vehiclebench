@@ -5204,11 +5204,13 @@ version = "0.1.0"
 dependencies = [
  "can-net-sim",
  "clap",
+ "elm",
  "isotp",
  "kline-sim",
  "kwp",
  "link",
  "serialport",
+ "uds",
  "xtool",
 ]
 
