@@ -1,0 +1,49 @@
+[network]
+name = "kia-egmp"
+description = "An invented Kia EV6 (E-GMP): a BMS on 7E4 answering the community battery identifiers 0101 to 0105 and the cell pages"
+seed = 21
+
+[[bus]]
+name = "main"
+bitrate = 500000
+
+[[module]]
+name = "bms"
+kind = "other"
+request_id = "7E4"
+response_id = "7EC"
+protocols = ["uds"]
+vin = "KNAC381AAAA000001"
+answer_delay_ms = 3
+
+[[module.did]]
+id = "0101"
+hex = "00 A0 00 00 00 00 00 00 C8 0E 10 1C 18 1A 1B 1B 1C 1A 00 00 C9 2A C7 07 00 00 7D 00 01 86 A0 00 01 5F 90 00 00 A4 10 00 00 9C 40 00"
+
+[[module.did]]
+id = "0105"
+hex = "00 00 00 00 00 00 1A 1B 1A 1B 1C 1B 1A 27 10 2E E0 00 00 00 00 00 03 64 00 00 00 00 B2"
+
+[[module.did]]
+id = "0102"
+hex = "00 C8 C8 C8 C8 C8 C8 C8 C7 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8"
+
+[[module.did]]
+id = "0103"
+hex = "00 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C9 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8"
+
+[[module.did]]
+id = "0104"
+hex = "00 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8"
+
+[[module.did]]
+id = "010A"
+hex = "00 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8"
+
+[[module.did]]
+id = "010B"
+hex = "00 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8"
+
+[[module.did]]
+id = "010C"
+hex = "00 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8 C8"

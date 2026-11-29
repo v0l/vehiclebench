@@ -1,0 +1,114 @@
+[network]
+name = "vw-meb"
+description = "An invented Audi Q4 e-tron (MEB): a BMS on 7E5 answering the VW Group battery identifiers with moving signals"
+seed = 22
+
+[[bus]]
+name = "main"
+bitrate = 500000
+
+[[module]]
+name = "bms"
+kind = "other"
+request_id = "7E5"
+response_id = "7ED"
+protocols = ["uds"]
+vin = "WAUZZZF4XXX000001"
+answer_delay_ms = 3
+
+[[module.signal]]
+name = "pack_volts"
+kind = "random_walk"
+value = 372
+min = 340
+max = 400
+step = 0.5
+every_ms = 100
+
+[[module.signal]]
+name = "current_code"
+kind = "random_walk"
+value = 495
+min = 470
+max = 520
+step = 0.5
+every_ms = 100
+
+[[module.signal]]
+name = "soc"
+kind = "ramp"
+min = 78
+max = 77
+period_ms = 600000
+
+[[module.signal]]
+name = "cell_hi"
+kind = "constant"
+value = 3.95
+
+[[module.signal]]
+name = "cell_lo"
+kind = "constant"
+value = 3.91
+
+[[module.signal]]
+name = "temp"
+kind = "sine"
+min = 24
+max = 27
+period_ms = 120000
+
+[[module.signal]]
+name = "capacity"
+kind = "constant"
+value = 205
+
+[[module.did]]
+id = "1E3B"
+signal = "pack_volts"
+bytes = 2
+scale = 0.25
+
+[[module.did]]
+id = "1E3D"
+signal = "current_code"
+bytes = 2
+scale = 0.25
+
+[[module.did]]
+id = "028C"
+signal = "soc"
+bytes = 1
+scale = 0.4
+
+[[module.did]]
+id = "1E33"
+signal = "cell_hi"
+bytes = 2
+scale = 0.000244140625
+
+[[module.did]]
+id = "1E34"
+signal = "cell_lo"
+bytes = 2
+scale = 0.000244140625
+
+[[module.did]]
+id = "2A0B"
+signal = "temp"
+bytes = 2
+scale = 0.015625
+
+[[module.did]]
+id = "74CB"
+signal = "capacity"
+bytes = 2
+scale = 0.01
+
+[[module.did]]
+id = "02BD"
+hex = "00 00 1E 24"
+
+[[module.did]]
+id = "1E32"
+hex = "00 00 00 00 00 00 00 00 00 06 B3 10 FF F9 4C F0"
