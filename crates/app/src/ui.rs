@@ -24,8 +24,8 @@ use crate::explain::{Problem, chip_words, clone_warning, verdict_words};
 use crate::export::{Sample, csv, file_stamp, header, row as csv_row};
 use crate::store::Store;
 use crate::target::{
-    BAUDS, J2534_SIM_NAME, J2534Entry, Kind, Port, SIM_BUSES, Target, XTOOL_SIM_PREFIX, list_j2534,
-    list_ports,
+    BAUDS, CAN_BITRATES, J2534_SIM_NAME, J2534Entry, Kind, Port, SIM_BUSES, Target,
+    XTOOL_SIM_PREFIX, list_j2534, list_ports,
 };
 use crate::wmi;
 use crate::worker::{Codes, Command, Connected, Event, STAGES, Timing, Vehicle, Worker};
@@ -288,6 +288,8 @@ pub fn kind_name(k: Kind) -> &'static str {
         Kind::Usb => "USB",
         Kind::J2534 => "J2534 pass-thru",
         Kind::Xtool => "XTOOL A30M",
+        Kind::Slcan => "CAN serial (slcan)",
+        Kind::GsUsb => "CAN USB (gs_usb)",
         Kind::Replay => "recording",
     }
 }
@@ -470,7 +472,7 @@ impl App {
     fn refresh_devices_now_and_then(&mut self) {
         let wanted = matches!(
             self.target.kind,
-            Kind::Bluetooth | Kind::Usb | Kind::Ble | Kind::Xtool
+            Kind::Bluetooth | Kind::Usb | Kind::Ble | Kind::Xtool | Kind::Slcan | Kind::GsUsb
         ) && self.tab == Tab::Connect;
         let stale = self
             .phone
@@ -1007,6 +1009,8 @@ impl App {
                 Kind::Ble => self.ble_rows(ui),
                 Kind::J2534 => self.j2534_rows(ui),
                 Kind::Xtool => self.xtool_rows(ui),
+                Kind::Slcan => self.slcan_rows(ui),
+                Kind::GsUsb => self.gsusb_rows(ui),
             }
             let problem = self.link_problem();
             if let Some(p) = &problem {
@@ -1280,6 +1284,128 @@ impl App {
         hint(
             ui,
             "Devices come from ~/.passthru/*.json and /usr/share/passthru. sim is the built in J2534 simulator library on the petrol network.",
+        );
+    }
+
+    fn can_bitrate_row(&mut self, ui: &mut Ui) {
+        row(ui, "bit rate", |ui| {
+            choice(
+                ui,
+                "can bit rate",
+                &mut self.target.can_bitrate,
+                CAN_BITRATES
+                    .iter()
+                    .map(|b| (*b, format!("{} kbit/s", b / 1000))),
+            );
+        });
+    }
+
+    fn slcan_rows(&mut self, ui: &mut Ui) {
+        if self.devices.lists_ble() {
+            self.usb_rows_for_can(ui);
+        } else {
+            row(ui, "port", |ui| {
+                let mut options: Vec<(String, String)> = self
+                    .ports
+                    .iter()
+                    .map(|p| (p.path.clone(), p.label.clone()))
+                    .collect();
+                if options.is_empty() {
+                    options.push((String::new(), "no ports found".into()));
+                }
+                let mut picked = self.target.can_port.clone();
+                ui.allocate_ui(
+                    egui::vec2((ui.available_width() - 110.0).max(120.0), KEY_H),
+                    |ui| {
+                        choice(ui, "can serial port", &mut picked, options);
+                    },
+                );
+                if picked != self.target.can_port && !picked.is_empty() {
+                    self.target.can_port = picked;
+                }
+                if ui
+                    .add(Key::new("refresh").outline(VALUE).min_width(100.0))
+                    .clicked()
+                {
+                    self.ports = list_ports();
+                }
+            });
+            row(ui, "path", |ui| {
+                field(
+                    ui,
+                    &mut self.target.can_port,
+                    if cfg!(windows) {
+                        "COM5 or \\\\.\\COM10"
+                    } else {
+                        "/dev/ttyACM0"
+                    },
+                );
+            });
+        }
+        self.can_bitrate_row(ui);
+        hint(
+            ui,
+            "A CANable or WiCAN with slcan firmware shows up as a serial port. A CANable with candleLight firmware is a gs_usb board instead.",
+        );
+    }
+
+    fn usb_rows_for_can(&mut self, ui: &mut Ui) {
+        let list = self.phone.usb.clone();
+        row(ui, "adapter", |ui| {
+            let mut options: Vec<(String, String)> = list
+                .iter()
+                .map(|d| (d.name.clone(), usb_label(d)))
+                .collect();
+            if options.is_empty() {
+                options.push((String::new(), "no USB adapter plugged in".into()));
+            }
+            let mut picked = self.target.can_port.clone();
+            choice(ui, "can usb adapter", &mut picked, options);
+            if !picked.is_empty() {
+                self.target.can_port = picked;
+            }
+        });
+        if let Some(d) = list.iter().find(|d| d.name == self.target.can_port)
+            && !d.allowed
+        {
+            status(ui, false, "Vehiclebench may not use this USB device yet");
+            let name = d.name.clone();
+            if ui
+                .add(Key::new("allow USB").outline(VALUE).min_width(160.0))
+                .clicked()
+            {
+                self.devices.ask_usb(&name);
+                self.phone.checked = None;
+            }
+        }
+    }
+
+    fn gsusb_rows(&mut self, ui: &mut Ui) {
+        row(ui, "board", |ui| {
+            let boards = self.devices.gs_usb_boards();
+            let mut options: Vec<(String, String)> = vec![(
+                String::new(),
+                if boards.is_empty() {
+                    "no gs_usb board found, first one that appears".into()
+                } else {
+                    "first board".into()
+                },
+            )];
+            options.extend(boards.into_iter().map(|b| (b.id, b.label)));
+            let mut picked = self.target.gsusb.clone();
+            choice(ui, "gs_usb board", &mut picked, options);
+            self.target.gsusb = picked;
+        });
+        self.can_bitrate_row(ui);
+        hint(
+            ui,
+            if cfg!(windows) {
+                "A CANable or candleLight board with gs_usb firmware. On Windows it needs the WinUSB driver: run Zadig once and install WinUSB for the board."
+            } else if cfg!(target_os = "android") {
+                "A CANable or candleLight board with gs_usb firmware, plugged in through a USB OTG cable. Accept the USB prompt."
+            } else {
+                "A CANable or candleLight board with gs_usb firmware. If the kernel gs_usb driver holds it, use a SocketCAN link instead, or add a udev rule for the board."
+            },
         );
     }
 
@@ -1638,6 +1764,8 @@ impl App {
                         chip(ui, "likely clone", WARN, true);
                     } else if matches!(a.chip, elm::Chip::PassThru { .. }) {
                         chip(ui, "J2534", OK, true);
+                    } else if matches!(&a.chip, elm::Chip::Vci { device, .. } if device.ends_with("CAN interface")) {
+                        chip(ui, "CAN", OK, true);
                     } else if matches!(a.chip, elm::Chip::Vci { .. }) {
                         chip(ui, "XTOOL", OK, true);
                     } else {

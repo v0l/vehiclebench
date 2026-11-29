@@ -20,6 +20,23 @@ pub trait Devices: Send + Sync {
     fn open_bluetooth(&self, address: &str) -> Result<Box<dyn Link>, LinkError>;
     fn open_usb(&self, name: &str, baud: u32) -> Result<Box<dyn Link>, LinkError>;
     fn open_ble(&self, name: &str, scan: Duration) -> Result<Box<dyn Link>, LinkError>;
+    fn open_slcan(&self, port: &str, baud: u32) -> Result<Box<dyn Link>, LinkError> {
+        Ok(Box::new(link::open_serial(port, baud)?))
+    }
+    fn open_gsusb(
+        &self,
+        serial: &str,
+        config: canif::GsUsbConfig,
+    ) -> Result<Box<dyn isotp::CanBus>, LinkError>;
+    fn gs_usb_boards(&self) -> Vec<GsBoard> {
+        Vec::new()
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GsBoard {
+    pub id: String,
+    pub label: String,
 }
 
 pub type SharedDevices = Arc<dyn Devices>;
@@ -42,6 +59,8 @@ impl Devices for Desktop {
             Kind::Wifi,
             Kind::Ble,
             Kind::J2534,
+            Kind::Slcan,
+            Kind::GsUsb,
         ]
     }
     fn bluetooth(&self) -> BluetoothState {
@@ -102,6 +121,33 @@ impl Devices for Desktop {
             "this build has no Bluetooth LE",
         ))
     }
+    fn open_gsusb(
+        &self,
+        serial: &str,
+        config: canif::GsUsbConfig,
+    ) -> Result<Box<dyn isotp::CanBus>, LinkError> {
+        let target = format!("gs_usb {serial}");
+        let io = canif::NusbGs::open((!serial.is_empty()).then_some(serial)).map_err(|reason| {
+            LinkError::Open {
+                target: target.clone(),
+                reason,
+            }
+        })?;
+        let bus = canif::GsUsbBus::open(io, config).map_err(|e| LinkError::Open {
+            target,
+            reason: e.to_string(),
+        })?;
+        Ok(Box::new(bus))
+    }
+    fn gs_usb_boards(&self) -> Vec<GsBoard> {
+        canif::list_gs_usb()
+            .into_iter()
+            .map(|d| GsBoard {
+                id: d.serial.clone(),
+                label: d.label(),
+            })
+            .collect()
+    }
 }
 
 #[cfg(target_os = "android")]
@@ -117,6 +163,8 @@ impl Devices for Android {
             Kind::Usb,
             Kind::Ble,
             Kind::Wifi,
+            Kind::Slcan,
+            Kind::GsUsb,
         ]
     }
     fn bluetooth(&self) -> BluetoothState {
@@ -155,6 +203,44 @@ impl Devices for Android {
     }
     fn open_ble(&self, name: &str, scan: Duration) -> Result<Box<dyn Link>, LinkError> {
         Ok(Box::new(link::android::open_ble(name, scan)?))
+    }
+    fn open_slcan(&self, port: &str, baud: u32) -> Result<Box<dyn Link>, LinkError> {
+        Ok(Box::new(link::android::open_usb(port, baud)?))
+    }
+    fn open_gsusb(
+        &self,
+        serial: &str,
+        config: canif::GsUsbConfig,
+    ) -> Result<Box<dyn isotp::CanBus>, LinkError> {
+        let target = format!("gs_usb {serial}");
+        let board = self
+            .usb()
+            .into_iter()
+            .find(|d| {
+                canif::known_device(d.vid, d.pid).is_some()
+                    && (serial.is_empty() || d.name == serial)
+            })
+            .ok_or_else(|| LinkError::Open {
+                target: target.clone(),
+                reason: "no gs_usb or candleLight board is plugged in".into(),
+            })?;
+        let io = link::android::open_usb_io(&board.name)?;
+        let bus = canif::GsUsbBus::open(canif::UsbIoGs::new(io, usb_label(&board)), config)
+            .map_err(|e| LinkError::Open {
+                target,
+                reason: e.to_string(),
+            })?;
+        Ok(Box::new(bus))
+    }
+    fn gs_usb_boards(&self) -> Vec<GsBoard> {
+        self.usb()
+            .into_iter()
+            .filter(|d| canif::known_device(d.vid, d.pid).is_some())
+            .map(|d| GsBoard {
+                label: usb_label(&d),
+                id: d.name,
+            })
+            .collect()
     }
 }
 

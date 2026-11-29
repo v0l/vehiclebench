@@ -4446,6 +4446,8 @@ dependencies = [
  "android-activity",
  "android_logger",
  "can-net-sim",
+ "canif",
+ "canif-sim",
  "eframe",
  "egui",
  "egui_bench",

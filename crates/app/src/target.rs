@@ -22,6 +22,8 @@ pub enum Kind {
     Usb,
     J2534,
     Xtool,
+    Slcan,
+    GsUsb,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -46,6 +48,9 @@ pub struct Target {
     pub j2534: String,
     pub xtool: String,
     pub xtool_name: String,
+    pub can_port: String,
+    pub can_bitrate: u32,
+    pub gsusb: String,
 }
 
 impl Default for Target {
@@ -70,6 +75,9 @@ impl Default for Target {
             j2534: String::new(),
             xtool: String::new(),
             xtool_name: String::new(),
+            can_port: String::new(),
+            can_bitrate: 500_000,
+            gsusb: String::new(),
         }
     }
 }
@@ -117,6 +125,15 @@ impl Target {
             Kind::J2534 => format!("J2534 {}", self.j2534.trim()),
             Kind::Xtool if !self.xtool_name.is_empty() => format!("XTOOL A30M {}", self.xtool_name),
             Kind::Xtool => format!("XTOOL A30M {}", self.xtool.trim()),
+            Kind::Slcan => format!(
+                "slcan {} at {} bit/s",
+                self.can_port.trim(),
+                self.can_bitrate
+            ),
+            Kind::GsUsb if self.gsusb.trim().is_empty() => {
+                format!("gs_usb first board at {} bit/s", self.can_bitrate)
+            }
+            Kind::GsUsb => format!("gs_usb {} at {} bit/s", self.gsusb.trim(), self.can_bitrate),
         }
     }
 
@@ -157,12 +174,28 @@ impl Target {
                 "pick a J2534 device, or type the path to its library (.dll or .so)".into(),
             ),
             Kind::Xtool if self.xtool.trim().is_empty() => Some(XTOOL_PICK_PORT.into()),
+            Kind::Slcan if self.can_port.trim().is_empty() => Some(SLCAN_PICK_PORT.into()),
+            Kind::Slcan | Kind::GsUsb if canif::bitrate_code(self.can_bitrate).is_err() => {
+                Some(format!(
+                    "{} bit/s is not a CAN rate the adapters take: 125000, 250000, 500000 or 1000000",
+                    self.can_bitrate
+                ))
+            }
             _ => None,
         }
     }
 }
 
 pub const J2534_SUPPORTED: bool = cfg!(not(target_os = "android"));
+pub const CAN_BITRATES: &[u32] = &[125_000, 250_000, 500_000, 1_000_000];
+pub const SLCAN_BAUD: u32 = 115_200;
+pub const SLCAN_PICK_PORT: &str = if cfg!(target_os = "android") {
+    "plug the CANable in through a USB OTG cable and pick it"
+} else if cfg!(windows) {
+    "pick the CANable's COM port, such as COM5"
+} else {
+    "pick the CANable's port, such as /dev/ttyACM0"
+};
 pub const XTOOL_SIM_PREFIX: &str = "sim:";
 pub const XTOOL_BAUD: u32 = 115_200;
 pub const XTOOL_PICK_PORT: &str = "pick the A30M's port (a COM port on Windows, /dev/rfcomm0 once it is bound on Linux), or sim:ev for the simulator";
@@ -175,9 +208,16 @@ pub fn xtool_sim_network(port: &str) -> Option<&str> {
 
 pub enum Carrier {
     Elm(Box<dyn Link>),
+    Can(CanCarrier),
     #[cfg(not(target_os = "android"))]
     J2534(j2534::Device),
     Xtool(xtool::SharedVci),
+}
+
+pub struct CanCarrier {
+    pub bus: Box<dyn isotp::CanBus>,
+    pub bitrate: u32,
+    pub through: &'static str,
 }
 
 pub struct Opened {
@@ -369,7 +409,53 @@ pub fn open(
         Kind::Usb => plain(devices.open_usb(target.usb.trim(), target.baud)?),
         Kind::J2534 => open_j2534(target),
         Kind::Xtool => open_xtool(target, ble_scan, devices),
+        Kind::Slcan => open_slcan(target, devices),
+        Kind::GsUsb => open_gsusb(target, devices),
     }
+}
+
+fn can_opened(carrier: CanCarrier) -> Opened {
+    Opened {
+        carrier: Carrier::Can(carrier),
+        sim: None,
+        network: None,
+        vci_sim: None,
+    }
+}
+
+fn open_slcan(target: &Target, devices: &dyn Devices) -> Result<Opened, LinkError> {
+    let port = devices.open_slcan(target.can_port.trim(), SLCAN_BAUD)?;
+    let bus = canif::SlcanBus::open(
+        port,
+        canif::SlcanConfig {
+            bitrate: target.can_bitrate,
+            listen_only: false,
+        },
+    )
+    .map_err(|e| LinkError::Open {
+        target: target.describe(),
+        reason: e.to_string(),
+    })?;
+    Ok(can_opened(CanCarrier {
+        bus: Box::new(bus),
+        bitrate: target.can_bitrate,
+        through: "slcan",
+    }))
+}
+
+fn open_gsusb(target: &Target, devices: &dyn Devices) -> Result<Opened, LinkError> {
+    let bus = devices.open_gsusb(
+        target.gsusb.trim(),
+        canif::GsUsbConfig {
+            bitrate: target.can_bitrate,
+            ..canif::GsUsbConfig::default()
+        },
+    )?;
+    Ok(can_opened(CanCarrier {
+        bus,
+        bitrate: target.can_bitrate,
+        through: "gs_usb",
+    }))
 }
 
 fn open_replay(target: &Target) -> Result<Opened, LinkError> {

@@ -15,7 +15,10 @@ pub fn obd_protocol(extended: bool, bitrate: u32, through: &str) -> Protocol {
     let bits = if extended { 29 } else { 11 };
     Protocol {
         number,
-        name: format!("ISO 15765-4 (CAN {bits}/{}) through {through}", bitrate / 1000),
+        name: format!(
+            "ISO 15765-4 (CAN {bits}/{}) through {through}",
+            bitrate / 1000
+        ),
         auto: true,
     }
 }

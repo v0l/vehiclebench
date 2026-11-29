@@ -492,6 +492,33 @@ pub fn open_ble(wanted: &str, scan: Duration) -> Result<AndroidBleLink, LinkErro
     gatt_link(JavaPort(port), &address)
 }
 
+pub fn open_usb_io(name: &str) -> Result<JavaUsb, LinkError> {
+    let target = format!("USB {name}");
+    let list = usb_devices().map_err(|r| open_err(target.clone(), r))?;
+    let Some(dev) = list.iter().find(|d| d.name == name) else {
+        return Err(open_err(
+            target,
+            "the USB adapter is not plugged in any more; plug it in and pick it again".into(),
+        ));
+    };
+    if !dev.allowed {
+        ask_usb(name).ok();
+        return Err(open_err(
+            target,
+            "Vehiclebench may not use this USB device yet. Accept the prompt, then connect again"
+                .into(),
+        ));
+    }
+    let obj = open_port(
+        "openUsb",
+        "(Ljava/lang/String;)Lio/v0l/vehiclebench/UsbPort;",
+        name,
+        None,
+    )
+    .map_err(|r| open_err(target.clone(), r))?;
+    JavaUsb::new(obj).map_err(|r| open_err(target, r))
+}
+
 pub fn open_usb(name: &str, baud: u32) -> Result<AndroidUsbLink, LinkError> {
     let target = format!("USB {name}");
     let list = usb_devices().map_err(|r| open_err(target.clone(), r))?;

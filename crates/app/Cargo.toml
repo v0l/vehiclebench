@@ -27,6 +27,7 @@ can-net-sim.workspace = true
 xtool.workspace = true
 xtool-sim.workspace = true
 isotp.workspace = true
+canif.workspace = true
 writes.workspace = true
 serialport.workspace = true
 egui = "0.37"
@@ -46,6 +47,7 @@ android_logger = "0.14"
 
 [target.'cfg(not(target_os = "android"))'.dev-dependencies]
 j2534-sim.workspace = true
+canif-sim.workspace = true
 
 [dev-dependencies]
 egui_kittest = { version = "0.37", features = ["wgpu", "snapshot"] }

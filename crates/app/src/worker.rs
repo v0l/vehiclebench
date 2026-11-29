@@ -168,6 +168,7 @@ enum Backend {
     #[cfg(not(target_os = "android"))]
     J2534(CanObd<IsoTpChannel>),
     Xtool(Box<elm::CanObd<xtool::XtoolChannel>>, xtool::SharedVci),
+    Can(Box<elm::CanObd<canif::BoxedChannel>>),
 }
 
 impl Backend {
@@ -177,6 +178,7 @@ impl Backend {
             #[cfg(not(target_os = "android"))]
             Backend::J2534(o) => o,
             Backend::Xtool(o, _) => o.as_mut(),
+            Backend::Can(o) => o.as_mut(),
         }
     }
 
@@ -190,6 +192,7 @@ impl Backend {
             Backend::Xtool(_, vci) => {
                 let _ = vci.lock().unwrap_or_else(|e| e.into_inner()).close();
             }
+            Backend::Can(_) => {}
         }
     }
 }
@@ -349,6 +352,10 @@ impl Session {
                         Err(e) => refused(Refusal::Unsupported(e)),
                         Ok(mut target) => self.gate.run(&mut target, Some(&allow), &function),
                     },
+                    Backend::Can(obd) => match writes::ObdCanTarget::new(obd.as_mut(), ecu) {
+                        Err(e) => refused(Refusal::Unsupported(e)),
+                        Ok(mut target) => self.gate.run(&mut target, Some(&allow), &function),
+                    },
                 },
             },
         };
@@ -420,6 +427,10 @@ impl Session {
         #[cfg(not(target_os = "android"))]
         let link = match opened.carrier {
             Carrier::Elm(link) => link,
+            Carrier::Can(can) => {
+                self.connect_can(can, timing);
+                return;
+            }
             Carrier::J2534(device) => {
                 self.connect_j2534(device, timing);
                 return;
@@ -432,6 +443,10 @@ impl Session {
         #[cfg(target_os = "android")]
         let link = match opened.carrier {
             Carrier::Elm(link) => link,
+            Carrier::Can(can) => {
+                self.connect_can(can, timing);
+                return;
+            }
             Carrier::Xtool(vci) => {
                 self.connect_xtool(vci, opened.network, opened.vci_sim, timing);
                 return;
@@ -472,6 +487,44 @@ impl Session {
         self.elm = Some(Backend::Elm(Box::new(elm)));
         self.sim = opened.sim;
         self.network = opened.network;
+        self.emit(Event::Connected(Box::new(connected)));
+        if let Err(e) = supported {
+            self.emit(Event::SupportedFailed(explain(&e)));
+        }
+    }
+
+    fn connect_can(&mut self, can: crate::target::CanCarrier, timing: Timing) {
+        self.emit(Event::Stage(1));
+        let adapter = elm::AdapterReport {
+            chip: elm::Chip::Vci {
+                device: format!("{} CAN interface", can.through),
+                firmware: String::new(),
+            },
+            id_string: can.through.to_string(),
+            description: Some(can.bus.describe()),
+            maker: None,
+            voltage: None,
+            checks: Vec::new(),
+        };
+        self.emit(Event::Stage(2));
+        let first = Duration::from_millis(timing.answer_ms.min(1500));
+        let mut obd = match canif::open_obd(can.bus, can.bitrate, can.through, first) {
+            Ok(o) => o,
+            Err(e) => {
+                self.emit(Event::ConnectFailed(explain(&e)));
+                return;
+            }
+        };
+        self.emit(Event::Stage(4));
+        let supported = obd.supported_pids();
+        let connected = Connected {
+            link: obd.obd_describe(),
+            adapter,
+            protocol: obd.protocol().clone(),
+            supported: supported.as_ref().cloned().unwrap_or_default(),
+            notes: Vec::new(),
+        };
+        self.elm = Some(Backend::Can(Box::new(obd)));
         self.emit(Event::Connected(Box::new(connected)));
         if let Err(e) = supported {
             self.emit(Event::SupportedFailed(explain(&e)));
