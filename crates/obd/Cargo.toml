@@ -8,3 +8,5 @@ rust-version.workspace = true
 
 [dependencies]
 thiserror.workspace = true
+serde = { version = "1", features = ["derive"] }
+toml = { version = "1", default-features = false, features = ["parse", "serde"] }

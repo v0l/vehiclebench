@@ -1,4 +1,5 @@
 use crate::dtc::Dtc;
+use crate::generic::{Description, generic_description};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Range {
@@ -12,9 +13,17 @@ pub struct Meaning {
     pub system: &'static str,
     pub range: Range,
     pub group: Option<&'static str>,
+    pub description: Option<&'static Description>,
 }
 
 impl Meaning {
+    pub fn text(&self) -> String {
+        match self.description {
+            Some(d) => d.sentence(),
+            None => self.summary(),
+        }
+    }
+
     pub fn summary(&self) -> String {
         let range = match self.range {
             Range::Standard => "standard code",
@@ -61,5 +70,9 @@ pub fn dtc_meaning(dtc: Dtc) -> Meaning {
         system,
         range,
         group,
+        description: match range {
+            Range::Standard => generic_description(dtc),
+            _ => None,
+        },
     }
 }

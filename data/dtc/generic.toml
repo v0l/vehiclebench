@@ -1,0 +1,2567 @@
+[parts]
+ac_clutch_relay = "air conditioning compressor clutch relay"
+ac_evaporator_temp = "air conditioning evaporator temperature sensor"
+ac_mil_request = "air conditioning control unit"
+ac_refrigerant = "air conditioning refrigerant"
+ac_refrigerant_pressure = "air conditioning pressure sensor {letter}"
+ac_refrigerant_valve = "air conditioning refrigerant valve {letter}"
+ac_request = "air conditioning request input {letter}"
+actuator_supply = "actuator supply voltage {letter}"
+air_assist_injector = "injector air assist"
+air_filter_to_maf = "intake path from air filter to air flow meter"
+air_flow_meter = "air flow meter {letter}"
+air_leak_maf_throttle = "intake path from air flow meter to throttle"
+air_leak_throttle_valves = "intake path from throttle to intake valves"
+ambient_temp = "outside air temperature sensor {letter}"
+auto_shift_learning = "automated manual gearbox, learned values"
+auto_shift_manual = "automated manual gearbox"
+auto_shift_mode = "automated manual gearbox mode input"
+barometric = "air pressure reading"
+barometric_sensor = "outside air pressure sensor {letter}"
+battery_temp = "battery temperature sensor"
+boost_control = "boost pressure control {letter}"
+boost_control_position = "boost control position sensor {letter}"
+boost_pressure = "boost pressure {letter}"
+boost_sensor = "boost pressure sensor {letter}"
+boost_system = "boost system {letter}"
+brake_booster = "brake servo pressure sensor"
+brake_pedal_vs_accelerator = "brake pedal and accelerator pedal"
+brake_switch = "brake light switch {letter}"
+bus = "network bus {letter}"
+bus_high = "network bus {letter}, high wire"
+bus_low = "network bus {letter}, low wire"
+bus_low_to_high = "network bus {letter}, wires"
+bypass_valve = "boost bypass valve {letter}"
+cam_actuator = "camshaft {letter} timing actuator"
+cam_advanced = "camshaft {letter} timing"
+cam_retarded = "camshaft {letter} timing"
+cam_sensor = "camshaft sensor {letter}"
+cam_signal_out = "camshaft {letter} position output"
+can_high = "fast CAN bus"
+can_high_high = "fast CAN bus, high wire"
+can_high_low = "fast CAN bus, low wire"
+can_high_wires = "fast CAN bus, wires"
+can_low = "slow CAN bus"
+can_low_high = "slow CAN bus, high wire"
+can_low_low = "slow CAN bus, low wire"
+can_low_wires = "slow CAN bus, wires"
+can_medium = "medium speed CAN bus"
+can_medium_high = "medium speed CAN bus, high wire"
+can_medium_low = "medium speed CAN bus, low wire"
+can_medium_wires = "medium speed CAN bus, wires"
+catalyst = "catalytic converter {number}"
+catalyst_hc = "hydrocarbon trap catalytic converter"
+catalyst_heated = "heated catalytic converter"
+catalyst_heater = "catalytic converter heater"
+catalyst_system = "catalytic converter system"
+catalyst_temp = "catalytic converter temperature sensor"
+charging = "charging voltage"
+closed_throttle_switch = "throttle closed switch"
+clutch_actuator = "clutch {letter} actuator"
+clutch_actuator_temp = "clutch actuator temperature"
+clutch_learning = "clutch {letter}, learned values"
+clutch_pedal_switch = "clutch pedal switch {letter}"
+clutch_position = "clutch position sensor {letter}"
+clutch_position_control = "clutch position control"
+clutch_slip = "clutch {letter}"
+clutch_switch = "clutch switch input"
+clutch_temp = "clutch {letter} temperature"
+cold_start_injector = "cold start injector {number}"
+control_module = "control unit"
+control_module_checksum = "control unit memory"
+control_module_kam = "control unit keep alive memory"
+control_module_options = "control unit vehicle options"
+control_module_programming = "control unit programming"
+control_module_ram = "control unit working memory"
+control_module_rom = "control unit program memory"
+control_module_software = "control unit software"
+control_module_temp = "control unit temperature {letter}"
+control_module_temp_sensor = "control unit temperature sensor {letter}"
+control_module_vss_out = "control unit road speed output {letter}"
+coolant_level = "coolant level"
+coolant_level_sensor = "coolant level sensor"
+coolant_pump = "coolant pump {letter}"
+coolant_temp = "coolant temperature"
+coolant_temp_closed_loop = "coolant temperature for closed loop fuel control"
+coolant_temp_sensor = "coolant temperature sensor {number}"
+coolant_temp_stable = "coolant temperature for steady running"
+cooling = "cooling system"
+crank_cam = "crankshaft against camshaft sensor {letter}"
+crank_sensor = "crankshaft sensor {letter}"
+crank_signal_out = "crankshaft position output"
+crank_variation = "crankshaft position variation"
+cruise_accelerate = "cruise control accelerate input"
+cruise_coast = "cruise control coast input"
+cruise_input = "cruise control input"
+cruise_multi = "cruise control switch input {letter}"
+cruise_off = "cruise control off input"
+cruise_on = "cruise control on input"
+cruise_resume = "cruise control resume input"
+cruise_servo = "cruise control servo"
+cruise_set = "cruise control set input"
+cruise_speed = "cruise control road speed"
+cruise_vacuum = "cruise control vacuum"
+cruise_vent = "cruise control vent"
+cylinder_balance = "power balance"
+cylinder_deactivation = "cylinder shut off system"
+dcdc_enable = "DC to DC converter enable line"
+dcdc_status = "DC to DC converter status line"
+deactivation_valve = "shut off or intake valve"
+doc = "ozone catalyst"
+doc_sensor = "ozone catalyst wear sensor"
+doc_temp = "ozone catalyst temperature sensor"
+downshift_switch = "shift down switch"
+drive_switch = "drive position switch"
+driveline_switch = "driveline disconnect switch"
+driver_display = "driver display serial link"
+ecm_off_timer = "engine off timer"
+ecm_power_input = "engine unit power input"
+ecm_power_relay = "engine unit power relay"
+ecm_power_relay_sense = "engine unit power relay feedback"
+ecm_tcm = "engine unit and gearbox unit"
+egr = "exhaust gas return {letter}"
+egr_cooling = "exhaust gas return cooler valve"
+egr_flow = "exhaust gas return {letter} flow"
+egr_sensor = "exhaust gas return sensor {letter}"
+egr_throttle = "exhaust gas return throttle"
+egr_vent = "exhaust gas return vent"
+engine = "engine"
+engine_hot_lamp = "engine hot lamp"
+engine_mount = "active engine mount {letter}"
+engine_position = "engine timing system"
+engine_rpm_output = "engine speed output"
+engine_shutoff = "engine stop solenoid"
+engine_speed_input = "engine speed input"
+evap_fuel_vapour_temp = "fuel vapour temperature sensor"
+evap_leak = "fuel vapour system"
+evap_leak_pump = "fuel vapour leak check pump"
+evap_leak_pump_sense = "fuel vapour leak check pump feedback"
+evap_pressure = "fuel vapour pressure sensor {letter}"
+evap_purge_flow = "fuel vapour purge flow sensor"
+evap_purge_valve = "fuel vapour purge valve {letter}"
+evap_switching_valve = "fuel vapour switching valve"
+evap_system = "fuel vapour system"
+evap_vent = "fuel vapour vent"
+evap_vent_valve = "fuel vapour vent valve"
+event_recorder = "event recorder request"
+exhaust_pressure = "exhaust back pressure sensor {letter}"
+exhaust_pressure_valve = "exhaust back pressure valve {letter}"
+exhaust_pressure_vent = "exhaust back pressure vent solenoid"
+exhaust_temp = "exhaust temperature"
+exhaust_temp_sensor = "exhaust temperature sensor"
+exhaust_valve = "exhaust valve"
+exhaust_valve_solenoid = "exhaust camshaft timing solenoid"
+fan = "cooling fan {number}"
+fan_check = "cooling fan"
+fan_power = "cooling fan power or earth"
+fan_speed_sensor = "cooling fan speed sensor"
+four_wd_low_switch = "four wheel drive low range switch"
+four_wd_switch = "four wheel drive switch"
+fuel_cap_lamp = "fuel cap lamp"
+fuel_cap_sensor = "fuel cap sensor"
+fuel_composition = "fuel blend"
+fuel_composition_sensor = "fuel blend sensor"
+fuel_delivery = "fuel delivery"
+fuel_heater = "fuel burning heater"
+fuel_injector_group = "injector group {letter} supply voltage"
+fuel_injector_module = "injector control unit"
+fuel_injector_module_relay = "injector control unit relay"
+fuel_level = "fuel level sensor {letter}"
+fuel_mode_lamp = "fuel mode lamp"
+fuel_pressure_regulator = "fuel pressure regulator {letter}"
+fuel_pump = "fuel pump {letter}"
+fuel_pump_primary = "main fuel pump"
+fuel_pump_secondary = "second fuel pump"
+fuel_rail_pressure = "fuel rail pressure"
+fuel_rail_sensor = "fuel rail pressure sensor"
+fuel_shutoff = "fuel shut off valve {letter}"
+fuel_system = "fuel system"
+fuel_temp = "fuel temperature"
+fuel_temp_sensor = "fuel temperature sensor {letter}"
+fuel_timing = "fuel injection timing"
+fuel_trim = "fuel trim"
+fuel_volume = "fuel volume regulator {letter}"
+gate_select_actuator = "gate select actuator"
+gate_select_control = "gate select control"
+gate_select_direction = "gate select direction"
+gate_select_position = "gate select position {letter}"
+gear = "gear {number}"
+gear_lever_push_pull = "gear lever push pull switch"
+gear_lever_x = "gear lever X position sensor {number}"
+gear_lever_xy = "gear lever X and Y position sensor"
+gear_lever_y = "gear lever Y position sensor {number}"
+gear_ratio = "gear ratio"
+gear_shift_actuator_temp = "gear shift actuator temperature"
+gear_shift_direction = "gear shift direction"
+gear_shift_forward = "gear shift forward actuator"
+gear_shift_lock = "gear shift lock"
+gear_shift_module_link = "gear shift unit {letter} link"
+gear_shift_position = "gear shift position {letter}"
+gear_shift_position_control = "gear shift position control"
+gear_shift_reverse = "gear shift reverse actuator"
+gearbox_disengage = "gear"
+gears_multiple = "gears"
+generator = "alternator"
+generator_field = "alternator field terminal"
+generator_lamp = "alternator warning lamp"
+generator_lamp_terminal = "alternator lamp terminal"
+generator_torque = "generator torque sensor"
+glow_plug = "glow plug"
+glow_plug_heater = "glow plug or intake heater {letter}"
+glow_plug_lamp = "glow plug lamp"
+glow_plug_module = "glow plug control unit {number}"
+glow_plug_module_link = "glow plug unit link to engine unit"
+hv_battery_off = "traction battery switch off line"
+hydraulic_leak = "gearbox hydraulic unit"
+hydraulic_oil_temp = "gearbox hydraulic oil temperature sensor"
+hydraulic_pressure = "gearbox hydraulic pressure sensor"
+hydraulic_pump_relay = "gearbox hydraulic pump relay"
+hydraulic_unit = "gearbox hydraulic unit"
+hydraulic_unit_cycle = "gearbox hydraulic unit cycle time"
+idle_air = "idle air valve"
+idle_control = "idle speed control"
+idle_rpm = "idle speed"
+ignition_coil = "ignition coil"
+ignition_coil_primary = "ignition coil {letter}, primary side"
+ignition_coil_secondary = "ignition coil {letter}, secondary side"
+ignition_speed_input = "ignition engine speed input"
+ignition_switch_accessory = "ignition switch accessory position"
+ignition_switch_run = "ignition switch run position"
+ignition_switch_start = "ignition switch on and start position"
+immobiliser_key = "immobiliser key"
+immobiliser_key_program = "immobiliser key in engine unit"
+immobiliser_lamp = "immobiliser lamp"
+injection_pump = "injection pump fuel metering {letter}"
+injection_timing = "injection timing"
+injector = "injector {letter}"
+injector_pressure = "injector oil pressure"
+injector_pressure_cranking = "injector oil pressure while cranking"
+injector_pressure_off = "injector oil pressure with engine off"
+injector_pressure_regulator = "injector oil pressure regulator"
+injector_pressure_sensor = "injector oil pressure sensor"
+intake_air_temp = "intake air temperature"
+intake_air_temp_sensor = "intake air temperature sensor {number}"
+intake_heater = "intake air heater {letter}"
+intake_leak = "intake air path"
+intake_valve_solenoid = "intake camshaft timing solenoid"
+intermediate_shaft = "intermediate shaft speed sensor {letter}"
+invalid_data_any = "control unit"
+knock_control = "knock control system"
+knock_cylinder = "knock level"
+knock_sensor = "knock sensor {letter}"
+low_pressure_fuel_sensor = "low pressure fuel sensor"
+map_maf_throttle = "load reading against throttle position"
+map_sensor = "manifold pressure sensor"
+map_vs_baro = "manifold pressure against outside air pressure"
+mil = "engine warning lamp"
+misfire = "combustion"
+misfire_low_fuel = "combustion"
+misfire_random = "combustion"
+misfire_shutoff = "combustion"
+misfire_single = "combustion"
+misfire_start = "combustion"
+module = "{module}"
+motor_coolant_pump = "drive motor electronics coolant pump {letter}"
+motor_coolant_temp = "drive motor electronics coolant temperature sensor {letter}"
+motor_torque = "drive motor torque sensor"
+normal_performance_switch = "normal or sport mode switch"
+nox_adsorber = "nitrogen oxide trap"
+nox_sensor = "nitrogen oxide sensor"
+nox_sensor_heater = "nitrogen oxide sensor heater"
+nox_sensor_heater_sense = "nitrogen oxide sensor heater feedback"
+odometer_program = "odometer in engine unit"
+oil_pressure = "oil pressure"
+oil_pressure_sensor = "oil pressure sensor {letter}"
+oil_temp = "oil temperature"
+oil_temp_sensor = "oil temperature sensor {letter}"
+output_shaft = "output shaft speed sensor"
+oxygen_sensor = "oxygen sensor"
+oxygen_sensor_decel = "oxygen sensor on overrun"
+oxygen_sensor_heater = "oxygen sensor heater"
+oxygen_sensor_heater_resistance = "oxygen sensor heater"
+oxygen_sensor_negative = "oxygen sensor negative current"
+oxygen_sensor_pair = "oxygen sensor {sensor} on bank 1 and bank 2"
+oxygen_sensor_pair_23 = "oxygen sensors 2 and 3"
+oxygen_sensor_positive = "oxygen sensor positive current"
+oxygen_sensor_reference = "oxygen sensor reference voltage"
+oxygen_sensor_sample = "oxygen sensor exhaust sample"
+oxygen_sensor_short = "oxygen sensor signal wire"
+oxygen_sensor_trim = "oxygen sensor pump current trim"
+park_neutral_switch = "park or neutral switch"
+particulate_filter = "particulate filter"
+post_cat_trim = "fuel trim after the catalytic converter"
+power_steering = "power steering"
+power_steering_sensor = "power steering pressure sensor"
+pressure_solenoid = "pressure control solenoid {letter}"
+reductant_air_pressure = "urea dosing air pressure sensor {letter}"
+reductant_air_pump = "urea dosing air pump"
+reductant_supply = "urea or regeneration supply"
+reductant_temp = "urea temperature sensor {letter}"
+reductant_valve = "urea dosing valve"
+reverse = "reverse gear"
+reverse_inhibit = "reverse lockout"
+reverse_output = "reverse output"
+rocker_actuator = "rocker arm actuator {letter}"
+rocker_system = "rocker arm actuator {letter} system"
+rough_road = "rough road sensor {letter}"
+rough_road_hardware = "rough road sensor"
+runner = "intake runner flap"
+runner_sensor = "intake runner flap sensor"
+secondary_air = "secondary air system {letter}"
+secondary_air_control = "secondary air control {letter}"
+secondary_air_flow = "secondary air flow"
+secondary_air_pressure = "secondary air flow or pressure sensor"
+secondary_air_pump = "secondary air pump"
+secondary_air_valve = "secondary air valve {letter}"
+sensor_reference = "sensor supply voltage {letter}"
+serial_link = "serial data link"
+shift = "shift"
+shift_lamp = "shift up or skip shift lamp"
+shift_numbered = "shift from {number}"
+shift_skip_solenoid = "shift up or skip shift solenoid"
+shift_solenoid = "shift solenoid {letter}"
+shift_time = "shift time"
+shift_timing_solenoid = "shift timing solenoid {letter}"
+speed_control_lamp = "speed control lamp"
+starter_disable = "starter lockout"
+starter_relay = "starter relay {letter}"
+starter_request = "starter request"
+system_mixture = "fuel mixture"
+system_voltage = "supply voltage"
+tcm_link = "gearbox unit link"
+tcm_power_input = "gearbox unit power input"
+tcm_power_relay = "gearbox unit power relay"
+tcm_power_relay_sense = "gearbox unit power relay feedback"
+tcm_processor = "gearbox unit processor"
+tcm_speed_output = "gearbox unit engine speed output"
+thermostat = "thermostat"
+thermostat_heater = "thermostat heater"
+throttle_actuator = "throttle actuator"
+throttle_actuator_air = "throttle actuator system air flow"
+throttle_actuator_current = "throttle actuator {letter} motor current"
+throttle_actuator_idle = "throttle actuator {letter} idle position"
+throttle_actuator_module = "throttle actuator {letter} control unit"
+throttle_actuator_motor = "throttle actuator {letter} motor"
+throttle_actuator_power = "throttle actuator system"
+throttle_actuator_processor = "throttle actuator {letter} control unit processor"
+throttle_actuator_rpm = "throttle actuator {letter} system"
+throttle_body = "throttle body {letter}"
+throttle_fuel_inhibit = "throttle or fuel cut input {letter}"
+throttle_output = "throttle position output"
+throttle_sensor = "throttle or pedal sensor {letter}"
+throttle_stop_max = "throttle or pedal sensor {letter} at full travel"
+throttle_stop_min = "throttle or pedal sensor {letter} at rest"
+timing_reference = "high resolution timing signal {letter}"
+torque_converter = "torque converter clutch"
+torque_converter_solenoid = "torque converter clutch pressure solenoid"
+torque_converter_temp = "torque converter temperature"
+torque_feedback = "torque feedback signal {letter}"
+torque_request = "torque request input {letter}"
+traction_input = "traction control input"
+transfer_case_mil = "transfer case control"
+transmission_control = "gearbox control system"
+transmission_cooler = "gearbox oil cooler"
+transmission_fluid = "gearbox oil"
+transmission_friction = "gearbox clutch element {letter} apply time"
+transmission_mil = "gearbox control"
+transmission_mil_line = "gearbox warning lamp request line"
+transmission_pressure = "gearbox oil pressure"
+transmission_pressure_sensor = "gearbox oil pressure sensor {letter}"
+transmission_range = "gear selector sensor {letter}"
+transmission_range_display = "gear selector display"
+transmission_slip = "gearbox"
+transmission_temp = "gearbox oil temperature sensor {letter}"
+tuning_valve = "intake tuning valve"
+tuning_valve_sensor = "intake tuning valve sensor"
+turbine_shaft = "gearbox input shaft speed sensor {letter}"
+turbo = "turbo or supercharger {letter}"
+turbo_bypass_mechanical = "boost bypass valve {letter}"
+up_down_range = "shift up and down switch against gear selector"
+up_down_switch = "shift up and down switch"
+upshift_switch = "shift up switch"
+vacuum_reservoir = "vacuum store pressure sensor"
+vehicle = "vehicle"
+vehicle_speed = "road speed sensor {letter}"
+vin_program = "VIN in {module}"
+wastegate = "wastegate {letter}"
+water_in_fuel = "water in fuel sensor {letter}"
+
+[faults]
+above_limit = "above its limit"
+above_target = "above the target"
+above_threshold = "above the limit"
+advanced_or_performance = "earlier than commanded, or slow to follow"
+alt_fuel_error = "memory error"
+at_limit = "at the end of its range"
+below_limit = "below its limit"
+below_target = "below the target"
+both_pressed = "pressed at the same time"
+charge_lost = "charge lost"
+checksum = "checksum does not match"
+circuit = "electrical fault"
+control_circuit = "drive circuit fault"
+control_electrical = "drive circuit electrical fault"
+control_high = "drive circuit voltage high"
+control_intermittent = "drive circuit drops in and out"
+control_low = "drive circuit voltage low"
+control_open = "drive circuit open"
+control_performance = "drive circuit not working as expected"
+control_performance_or_stuck_off = "drive circuit not working or stays off"
+control_range = "drive circuit outside its expected range"
+control_stuck_on = "drive circuit stays on"
+correlation = "readings disagree"
+current_high = "current draw high"
+disabled = "switched off"
+dropped_out = "dropped out without being asked"
+efficiency_low = "cleaning less than it should"
+electrical = "electrical fault"
+erratic = "reading unsteady"
+erratic_pulses = "pulses irregular"
+error = "internal error"
+fault = "fault"
+flow_high = "flow too high"
+flow_jump_high = "sudden rise in flow"
+flow_jump_low = "sudden drop in flow"
+flow_low_only = "flow too low"
+forced_idle = "held at idle"
+forced_stop = "engine stopped on purpose"
+high = "signal voltage high"
+high_voltage = "circuit voltage high"
+implausible = "does not behave as expected"
+intermittent = "signal drops in and out"
+intermittent_or_high = "signal drops out, jumps or reads high"
+invalid_data = "messages arrive with bad data"
+invalid_data_any = "messages arrive with bad data"
+leak = "air leak"
+leak_cap = "leak, fuel cap loose or missing"
+leak_large = "large leak"
+leak_or_blocked = "air leak or blockage"
+leak_small = "small leak"
+leak_very_small = "very small leak"
+leaking = "losing fluid"
+lean = "lean"
+lean_at_idle = "lean at idle"
+lean_at_load = "lean under heavy load"
+lean_off_idle = "lean above idle"
+limited_power = "power cut back"
+limited_rpm = "engine speed cut back"
+lost_communication = "no messages received"
+low = "signal voltage low"
+low_flow = "flow too low or not working as expected"
+low_voltage = "circuit voltage low"
+mechanical = "mechanical fault"
+mil_request = "asked to light the warning lamp"
+misfire = "misfire found"
+misfire_at_start = "misfire in the first moments after starting"
+misfire_fuel_cut = "misfire, fuel cut off"
+misfire_low_fuel = "misfire while the tank is nearly empty"
+misfire_one = "misfire on one cylinder, which one is not known"
+misfire_random = "misfire on random or several cylinders"
+mismatch = "do not match"
+missing = "not fitted"
+no_activity = "signal does not change"
+no_pulses = "no pulses"
+no_signal = "no signal"
+not_built = "no boost made"
+not_learned = "not learned yet"
+not_programmed = "not programmed"
+not_reached = "never warm enough"
+open = "circuit broken"
+out_of_balance = "out of step with the other cylinders"
+overboost = "boost too high"
+overheat = "overheating"
+overspeed = "running too fast"
+performance = "not working as expected"
+performance_or_stuck_off = "not working or stays off"
+pressure_lost = "pressure lost"
+purge_high = "purge flow too high"
+purge_low = "purge flow too low"
+purge_wrong = "purge flow wrong"
+range = "reading outside its expected range"
+reads_high = "reading high"
+reads_low = "reading low"
+requested = "asked to light the warning lamp"
+resistance_wrong = "resistance wrong"
+retarded = "later than commanded"
+rich = "rich"
+rich_at_idle = "rich at idle"
+rich_at_load = "rich under heavy load"
+rich_off_idle = "rich above idle"
+several_engaged = "more than one engaged"
+shift = "wrong or not completed"
+shorted = "circuit shorted"
+shorted_to_heater = "shorted to the heater wire"
+slipping = "slipping"
+slow_response = "answers too slowly"
+software_mismatch = "software does not match"
+software_mismatch_self = "software does not match"
+stuck = "input stuck"
+stuck_closed = "stays closed"
+stuck_lean = "reads lean all the time"
+stuck_off = "stays off"
+stuck_on = "stays on"
+stuck_open = "stays open"
+stuck_rich = "reads rich all the time"
+swapped = "wired the wrong way round"
+too_cold = "not hot enough"
+too_few_pulses = "fewer pulses than expected"
+too_long = "longer than expected"
+too_many_pulses = "more pulses than expected"
+too_short = "shorter than expected"
+underboost = "boost too low"
+unstable = "unsteady"
+vin_missing = "missing or does not match"
+warms_too_slowly = "engine stays below working temperature"
+water_found = "water found"
+wires_shorted = "wires shorted together"
+worn_out = "worn out"
+wrong = "wrong"
+wrong_any = "does not match any gear"
+wrong_flow = "flow wrong"
+wrong_ratio = "ratio wrong"
+
+[modules]
+abs_control_unit = "ABS control unit {letter}"
+acceleration_sensor_unit = "acceleration sensor unit {letter}"
+aerial_control_unit = "aerial control unit"
+airbag_control_unit = "airbag control unit"
+airbag_sensor = "airbag sensor {letter}"
+alarm_unit = "alarm unit"
+alternative_fuel_control_unit = "alternative fuel control unit"
+audio_amplifier = "audio amplifier {letter}"
+automatic_lights_unit = "automatic lights unit"
+auxiliary_heater_unit = "auxiliary heater unit"
+battery_energy_unit = "battery energy unit {letter}"
+blind_spot_unit = "blind spot unit {letter}"
+body_control_unit = "body control unit {letter}"
+brake_control_unit = "brake control unit {letter}"
+compass_unit = "compass unit"
+cruise_control_unit = "cruise control unit"
+digital_audio_unit = "digital audio unit {letter}"
+disc_player_or_changer = "disc player or changer {letter}"
+door_control_unit = "door control unit {letter}"
+door_switch_unit = "door switch unit {letter}"
+door_window_motor_unit = "door window motor unit {letter}"
+drive_motor_control_unit = "drive motor control unit {letter}"
+emissions_data = "emissions data"
+engine_control_unit = "engine control unit {letter}"
+folding_roof_unit = "folding roof unit"
+four_wheel_drive_clutch_unit = "four wheel drive clutch unit"
+front_distance_sensor_single_or_middle = "front distance sensor, single or middle"
+front_lighting_unit = "front lighting unit {letter}"
+fuel_pump_control_unit = "fuel pump control unit {letter}"
+gear_shift_control_unit = "gear shift control unit {letter}"
+gearbox_control_unit = "gearbox control unit"
+glow_plug_control_unit = "glow plug control unit {number}"
+head_up_display = "head up display"
+headlamp_levelling_unit = "headlamp levelling unit {letter}"
+heating_and_air_conditioning_unit = "heating and air conditioning unit"
+immobiliser_unit = "immobiliser unit"
+information_display = "information display {letter}"
+injector_control_unit = "injector control unit"
+instrument_cluster = "instrument cluster"
+instrument_panel_unit = "instrument panel unit"
+left_side_airbag_unit = "left side airbag unit"
+memory_settings_unit = "memory settings unit"
+mirror_control_unit = "mirror control unit {letter}"
+navigation_display = "navigation display"
+navigation_unit = "navigation unit"
+network_gateway = "network gateway {letter}"
+onboard_computer = "onboard computer"
+opening_roof_control_unit = "opening roof control unit {letter}"
+parking_aid_unit = "parking aid unit {letter}"
+parking_brake_unit = "parking brake unit"
+power_steering_unit = "power steering unit {letter}"
+radio = "radio"
+rain_sensor = "rain sensor"
+rear_entertainment_unit = "rear entertainment unit {letter}"
+rear_heating_and_air_conditioning_unit = "rear heating and air conditioning unit"
+rear_lighting_unit = "rear lighting unit {letter}"
+remote_key_function_unit = "remote key function unit"
+right_side_airbag_unit = "right side airbag unit"
+seat_control_unit = "seat control unit {letter}"
+seat_occupant_sensing_unit = "seat occupant sensing unit"
+side_acceleration_sensor = "side acceleration sensor"
+stability_control_unit = "stability control unit"
+steering_angle_sensor = "steering angle sensor"
+steering_column_unit = "steering column unit"
+steering_effort_unit = "steering effort unit"
+steering_wheel_heater_unit = "steering wheel heater unit"
+subscription_radio_receiver = "subscription radio receiver"
+sunroof_control_unit = "sunroof control unit"
+suspension_control_unit = "suspension control unit {letter}"
+tailgate_unit = "tailgate unit"
+telematics_unit = "telematics unit"
+telephone_unit = "telephone unit"
+television_unit = "television unit"
+throttle_control_unit = "throttle control unit {letter}"
+transfer_case_unit = "transfer case unit"
+tyre_pressure_unit = "tyre pressure unit"
+warning_sound_unit = "warning sound unit"
+yaw_rate_sensor = "yaw rate sensor"
+
+[codes]
+P0001 = { part = "fuel_volume", fault = "control_open", letter = "A" }
+P0002 = { part = "fuel_volume", fault = "control_performance", letter = "A" }
+P0003 = { part = "fuel_volume", fault = "control_low", letter = "A" }
+P0004 = { part = "fuel_volume", fault = "control_high", letter = "A" }
+P0005 = { part = "fuel_shutoff", fault = "control_open", letter = "A" }
+P0006 = { part = "fuel_shutoff", fault = "control_low", letter = "A" }
+P0007 = { part = "fuel_shutoff", fault = "control_high", letter = "A" }
+P0008 = { part = "engine_position", fault = "performance", bank = 1 }
+P0009 = { part = "engine_position", fault = "performance", bank = 2 }
+P0010 = { part = "cam_actuator", fault = "control_open", bank = 1, letter = "A" }
+P0011 = { part = "cam_advanced", fault = "advanced_or_performance", bank = 1, letter = "A" }
+P0012 = { part = "cam_retarded", fault = "retarded", bank = 1, letter = "A" }
+P0013 = { part = "cam_actuator", fault = "control_open", bank = 1, letter = "B" }
+P0014 = { part = "cam_advanced", fault = "advanced_or_performance", bank = 1, letter = "B" }
+P0015 = { part = "cam_retarded", fault = "retarded", bank = 1, letter = "B" }
+P0016 = { part = "crank_cam", fault = "correlation", bank = 1, letter = "A" }
+P0017 = { part = "crank_cam", fault = "correlation", bank = 1, letter = "B" }
+P0018 = { part = "crank_cam", fault = "correlation", bank = 2, letter = "A" }
+P0019 = { part = "crank_cam", fault = "correlation", bank = 2, letter = "B" }
+P0020 = { part = "cam_actuator", fault = "control_open", bank = 2, letter = "A" }
+P0021 = { part = "cam_advanced", fault = "advanced_or_performance", bank = 2, letter = "A" }
+P0022 = { part = "cam_retarded", fault = "retarded", bank = 2, letter = "A" }
+P0023 = { part = "cam_actuator", fault = "control_open", bank = 2, letter = "B" }
+P0024 = { part = "cam_advanced", fault = "advanced_or_performance", bank = 2, letter = "B" }
+P0025 = { part = "cam_retarded", fault = "retarded", bank = 2, letter = "B" }
+P0026 = { part = "intake_valve_solenoid", fault = "range", bank = 1 }
+P0027 = { part = "exhaust_valve_solenoid", fault = "range", bank = 1 }
+P0028 = { part = "intake_valve_solenoid", fault = "range", bank = 2 }
+P0029 = { part = "exhaust_valve_solenoid", fault = "range", bank = 2 }
+P0030 = { part = "oxygen_sensor_heater", fault = "control_circuit", bank = 1, sensor = 1 }
+P0031 = { part = "oxygen_sensor_heater", fault = "control_low", bank = 1, sensor = 1 }
+P0032 = { part = "oxygen_sensor_heater", fault = "control_high", bank = 1, sensor = 1 }
+P0033 = { part = "bypass_valve", fault = "control_circuit", letter = "A" }
+P0034 = { part = "bypass_valve", fault = "control_low", letter = "A" }
+P0035 = { part = "bypass_valve", fault = "control_high", letter = "A" }
+P0036 = { part = "oxygen_sensor_heater", fault = "control_circuit", bank = 1, sensor = 2 }
+P0037 = { part = "oxygen_sensor_heater", fault = "control_low", bank = 1, sensor = 2 }
+P0038 = { part = "oxygen_sensor_heater", fault = "control_high", bank = 1, sensor = 2 }
+P0039 = { part = "bypass_valve", fault = "control_range", letter = "A" }
+P0040 = { part = "oxygen_sensor_pair", fault = "swapped", sensor = 1 }
+P0041 = { part = "oxygen_sensor_pair", fault = "swapped", sensor = 2 }
+P0043 = { part = "oxygen_sensor_heater", fault = "control_low", bank = 1, sensor = 3 }
+P0044 = { part = "oxygen_sensor_heater", fault = "control_high", bank = 1, sensor = 3 }
+P0045 = { part = "boost_control", fault = "open", letter = "A" }
+P0046 = { part = "boost_control", fault = "range", letter = "A" }
+P0047 = { part = "boost_control", fault = "low", letter = "A" }
+P0048 = { part = "boost_control", fault = "high", letter = "A" }
+P0049 = { part = "turbo", fault = "overspeed", letter = "A" }
+P0050 = { part = "oxygen_sensor_heater", fault = "control_circuit", bank = 2, sensor = 1 }
+P0051 = { part = "oxygen_sensor_heater", fault = "control_low", bank = 2, sensor = 1 }
+P0052 = { part = "oxygen_sensor_heater", fault = "control_high", bank = 2, sensor = 1 }
+P0054 = { part = "oxygen_sensor_heater_resistance", fault = "resistance_wrong", bank = 1, sensor = 2 }
+P0055 = { part = "oxygen_sensor_heater_resistance", fault = "resistance_wrong", bank = 1, sensor = 3 }
+P0056 = { part = "oxygen_sensor_heater", fault = "control_circuit", bank = 2, sensor = 2 }
+P0057 = { part = "oxygen_sensor_heater", fault = "control_low", bank = 2, sensor = 2 }
+P0058 = { part = "oxygen_sensor_heater", fault = "control_high", bank = 2, sensor = 2 }
+P0059 = { part = "oxygen_sensor_heater_resistance", fault = "resistance_wrong", bank = 2, sensor = 1 }
+P0060 = { part = "oxygen_sensor_heater_resistance", fault = "resistance_wrong", bank = 2, sensor = 2 }
+P0061 = { part = "oxygen_sensor_heater_resistance", fault = "resistance_wrong", bank = 2, sensor = 3 }
+P0062 = { part = "oxygen_sensor_heater", fault = "control_circuit", bank = 2, sensor = 3 }
+P0063 = { part = "oxygen_sensor_heater", fault = "control_low", bank = 2, sensor = 3 }
+P0064 = { part = "oxygen_sensor_heater", fault = "control_high", bank = 2, sensor = 3 }
+P0065 = { part = "air_assist_injector", fault = "range" }
+P0066 = { part = "air_assist_injector", fault = "control_low" }
+P0067 = { part = "air_assist_injector", fault = "control_high" }
+P0068 = { part = "map_maf_throttle", fault = "correlation" }
+P0069 = { part = "map_vs_baro", fault = "correlation" }
+P0070 = { part = "ambient_temp", fault = "circuit" }
+P0071 = { part = "ambient_temp", fault = "range" }
+P0072 = { part = "ambient_temp", fault = "low" }
+P0073 = { part = "ambient_temp", fault = "high" }
+P0074 = { part = "ambient_temp", fault = "intermittent" }
+P0075 = { part = "intake_valve_solenoid", fault = "circuit", bank = 1 }
+P0076 = { part = "intake_valve_solenoid", fault = "low", bank = 1 }
+P0077 = { part = "intake_valve_solenoid", fault = "high", bank = 1 }
+P0078 = { part = "exhaust_valve_solenoid", fault = "circuit", bank = 1 }
+P0079 = { part = "exhaust_valve_solenoid", fault = "low", bank = 1 }
+P0080 = { part = "exhaust_valve_solenoid", fault = "high", bank = 1 }
+P0081 = { part = "intake_valve_solenoid", fault = "circuit", bank = 2 }
+P0082 = { part = "intake_valve_solenoid", fault = "low", bank = 2 }
+P0083 = { part = "intake_valve_solenoid", fault = "high", bank = 2 }
+P0084 = { part = "exhaust_valve_solenoid", fault = "circuit", bank = 2 }
+P0085 = { part = "exhaust_valve_solenoid", fault = "low", bank = 2 }
+P0086 = { part = "exhaust_valve_solenoid", fault = "high", bank = 2 }
+P0087 = { part = "fuel_rail_pressure", fault = "below_limit", bank = 1 }
+P0088 = { part = "fuel_rail_pressure", fault = "above_limit", bank = 1 }
+P0089 = { part = "fuel_pressure_regulator", fault = "performance", letter = "A" }
+P0090 = { part = "fuel_pressure_regulator", fault = "control_open", letter = "A" }
+P0091 = { part = "fuel_pressure_regulator", fault = "control_low", letter = "A" }
+P0092 = { part = "fuel_pressure_regulator", fault = "control_high", letter = "A" }
+P0093 = { part = "fuel_system", fault = "leak_large" }
+P0094 = { part = "fuel_system", fault = "leak_small" }
+P0095 = { part = "intake_air_temp_sensor", fault = "circuit", bank = 1, number = "2" }
+P0096 = { part = "intake_air_temp_sensor", fault = "range", bank = 1, number = "2" }
+P0097 = { part = "intake_air_temp_sensor", fault = "low", bank = 1, number = "2" }
+P0098 = { part = "intake_air_temp_sensor", fault = "high", bank = 1, number = "2" }
+P0099 = { part = "intake_air_temp_sensor", fault = "intermittent", bank = 1, number = "2" }
+P0100 = { part = "air_flow_meter", fault = "circuit", letter = "A" }
+P0101 = { part = "air_flow_meter", fault = "range", letter = "A" }
+P0102 = { part = "air_flow_meter", fault = "low", letter = "A" }
+P0103 = { part = "air_flow_meter", fault = "high", letter = "A" }
+P0104 = { part = "air_flow_meter", fault = "intermittent", letter = "A" }
+P0105 = { part = "map_sensor", fault = "circuit" }
+P0106 = { part = "map_sensor", fault = "range" }
+P0107 = { part = "map_sensor", fault = "low" }
+P0108 = { part = "map_sensor", fault = "high" }
+P0109 = { part = "map_sensor", fault = "intermittent" }
+P0110 = { part = "intake_air_temp_sensor", fault = "circuit", bank = 1, number = "1" }
+P0111 = { part = "intake_air_temp_sensor", fault = "range", bank = 1, number = "1" }
+P0112 = { part = "intake_air_temp_sensor", fault = "low", bank = 1, number = "1" }
+P0113 = { part = "intake_air_temp_sensor", fault = "high", bank = 1, number = "1" }
+P0114 = { part = "intake_air_temp_sensor", fault = "intermittent", bank = 1, number = "1" }
+P0115 = { part = "coolant_temp_sensor", fault = "circuit", number = "1" }
+P0116 = { part = "coolant_temp_sensor", fault = "range", number = "1" }
+P0117 = { part = "coolant_temp_sensor", fault = "low", number = "1" }
+P0118 = { part = "coolant_temp_sensor", fault = "high", number = "1" }
+P0119 = { part = "coolant_temp_sensor", fault = "intermittent", number = "1" }
+P0120 = { part = "throttle_sensor", fault = "circuit", letter = "A" }
+P0121 = { part = "throttle_sensor", fault = "range", letter = "A" }
+P0122 = { part = "throttle_sensor", fault = "low", letter = "A" }
+P0123 = { part = "throttle_sensor", fault = "high", letter = "A" }
+P0124 = { part = "throttle_sensor", fault = "intermittent", letter = "A" }
+P0125 = { part = "coolant_temp_closed_loop", fault = "not_reached" }
+P0126 = { part = "coolant_temp_stable", fault = "not_reached" }
+P0127 = { part = "intake_air_temp", fault = "above_limit" }
+P0128 = { part = "thermostat", fault = "warms_too_slowly" }
+P0129 = { part = "barometric", fault = "below_limit" }
+P0130 = { part = "oxygen_sensor", fault = "circuit", bank = 1, sensor = 1 }
+P0131 = { part = "oxygen_sensor", fault = "low_voltage", bank = 1, sensor = 1 }
+P0133 = { part = "oxygen_sensor", fault = "slow_response", bank = 1, sensor = 1 }
+P0134 = { part = "oxygen_sensor", fault = "no_activity", bank = 1, sensor = 1 }
+P0135 = { part = "oxygen_sensor_heater", fault = "circuit", bank = 1, sensor = 1 }
+P0136 = { part = "oxygen_sensor", fault = "circuit", bank = 1, sensor = 2 }
+P0137 = { part = "oxygen_sensor", fault = "low_voltage", bank = 1, sensor = 2 }
+P0138 = { part = "oxygen_sensor", fault = "high_voltage", bank = 1, sensor = 2 }
+P0139 = { part = "oxygen_sensor", fault = "slow_response", bank = 1, sensor = 2 }
+P0140 = { part = "oxygen_sensor", fault = "no_activity", bank = 1, sensor = 2 }
+P0141 = { part = "oxygen_sensor_heater", fault = "circuit", bank = 1, sensor = 2 }
+P0142 = { part = "oxygen_sensor", fault = "circuit", bank = 1, sensor = 3 }
+P0143 = { part = "oxygen_sensor", fault = "low_voltage", bank = 1, sensor = 3 }
+P0144 = { part = "oxygen_sensor", fault = "high_voltage", bank = 1, sensor = 3 }
+P0145 = { part = "oxygen_sensor", fault = "slow_response", bank = 1, sensor = 3 }
+P0146 = { part = "oxygen_sensor", fault = "no_activity", bank = 1, sensor = 3 }
+P0147 = { part = "oxygen_sensor_heater", fault = "circuit", bank = 1, sensor = 3 }
+P0148 = { part = "fuel_delivery", fault = "error" }
+P0149 = { part = "fuel_timing", fault = "error" }
+P0151 = { part = "oxygen_sensor", fault = "low_voltage", bank = 2, sensor = 1 }
+P0152 = { part = "oxygen_sensor", fault = "high_voltage", bank = 2, sensor = 1 }
+P0154 = { part = "oxygen_sensor", fault = "no_activity", bank = 2, sensor = 1 }
+P0155 = { part = "oxygen_sensor_heater", fault = "circuit", bank = 2, sensor = 1 }
+P0156 = { part = "oxygen_sensor", fault = "circuit", bank = 2, sensor = 2 }
+P0157 = { part = "oxygen_sensor", fault = "low_voltage", bank = 2, sensor = 2 }
+P0158 = { part = "oxygen_sensor", fault = "high_voltage", bank = 2, sensor = 2 }
+P0159 = { part = "oxygen_sensor", fault = "slow_response", bank = 2, sensor = 2 }
+P0160 = { part = "oxygen_sensor", fault = "no_activity", bank = 2, sensor = 2 }
+P0161 = { part = "oxygen_sensor_heater", fault = "circuit", bank = 2, sensor = 2 }
+P0162 = { part = "oxygen_sensor", fault = "circuit", bank = 2, sensor = 3 }
+P0163 = { part = "oxygen_sensor", fault = "low_voltage", bank = 2, sensor = 3 }
+P0164 = { part = "oxygen_sensor", fault = "high_voltage", bank = 2, sensor = 3 }
+P0165 = { part = "oxygen_sensor", fault = "slow_response", bank = 2, sensor = 3 }
+P0166 = { part = "oxygen_sensor", fault = "no_activity", bank = 2, sensor = 3 }
+P0167 = { part = "oxygen_sensor_heater", fault = "circuit", bank = 2, sensor = 3 }
+P0168 = { part = "fuel_temp", fault = "above_limit" }
+P0169 = { part = "fuel_composition", fault = "wrong" }
+P0170 = { part = "fuel_trim", fault = "fault", bank = 1 }
+P0171 = { part = "system_mixture", fault = "lean", bank = 1 }
+P0172 = { part = "system_mixture", fault = "rich", bank = 1 }
+P0173 = { part = "fuel_trim", fault = "fault", bank = 2 }
+P0174 = { part = "system_mixture", fault = "lean", bank = 2 }
+P0175 = { part = "system_mixture", fault = "rich", bank = 2 }
+P0176 = { part = "fuel_composition_sensor", fault = "circuit" }
+P0177 = { part = "fuel_composition_sensor", fault = "range" }
+P0178 = { part = "fuel_composition_sensor", fault = "low" }
+P0179 = { part = "fuel_composition_sensor", fault = "high" }
+P0180 = { part = "fuel_temp_sensor", fault = "circuit", letter = "A" }
+P0181 = { part = "fuel_temp_sensor", fault = "range", letter = "A" }
+P0182 = { part = "fuel_temp_sensor", fault = "low", letter = "A" }
+P0183 = { part = "fuel_temp_sensor", fault = "high", letter = "A" }
+P0184 = { part = "fuel_temp_sensor", fault = "intermittent", letter = "A" }
+P0185 = { part = "fuel_temp_sensor", fault = "circuit", letter = "B" }
+P0186 = { part = "fuel_temp_sensor", fault = "range", letter = "B" }
+P0187 = { part = "fuel_temp_sensor", fault = "low", letter = "B" }
+P0188 = { part = "fuel_temp_sensor", fault = "high", letter = "B" }
+P0189 = { part = "fuel_temp_sensor", fault = "intermittent", letter = "B" }
+P0190 = { part = "fuel_rail_sensor", fault = "circuit", bank = 1 }
+P0191 = { part = "fuel_rail_sensor", fault = "range", bank = 1 }
+P0192 = { part = "fuel_rail_sensor", fault = "low", bank = 1 }
+P0193 = { part = "fuel_rail_sensor", fault = "high", bank = 1 }
+P0194 = { part = "fuel_rail_sensor", fault = "intermittent", bank = 1 }
+P0195 = { part = "oil_temp_sensor", fault = "circuit", letter = "A" }
+P0196 = { part = "oil_temp_sensor", fault = "range", letter = "A" }
+P0197 = { part = "oil_temp_sensor", fault = "low", letter = "A" }
+P0198 = { part = "oil_temp_sensor", fault = "high", letter = "A" }
+P0199 = { part = "oil_temp_sensor", fault = "intermittent", letter = "A" }
+P0200 = { part = "injector", fault = "open" }
+P0201 = { part = "injector", fault = "circuit", cylinder = 1, letter = "A" }
+P0202 = { part = "injector", fault = "circuit", cylinder = 2, letter = "A" }
+P0203 = { part = "injector", fault = "circuit", cylinder = 3, letter = "A" }
+P0204 = { part = "injector", fault = "circuit", cylinder = 4, letter = "A" }
+P0205 = { part = "injector", fault = "circuit", cylinder = 5, letter = "A" }
+P0206 = { part = "injector", fault = "circuit", cylinder = 6, letter = "A" }
+P0207 = { part = "injector", fault = "circuit", cylinder = 7, letter = "A" }
+P0208 = { part = "injector", fault = "circuit", cylinder = 8, letter = "A" }
+P0209 = { part = "injector", fault = "circuit", cylinder = 9, letter = "A" }
+P0210 = { part = "injector", fault = "circuit", cylinder = 10, letter = "A" }
+P0212 = { part = "injector", fault = "circuit", cylinder = 12, letter = "A" }
+P0213 = { part = "cold_start_injector", fault = "fault", number = "1" }
+P0214 = { part = "cold_start_injector", fault = "fault", number = "2" }
+P0215 = { part = "engine_shutoff", fault = "fault" }
+P0216 = { part = "injection_timing", fault = "control_circuit" }
+P0217 = { part = "coolant_temp", fault = "overheat" }
+P0218 = { part = "transmission_temp", fault = "overheat", letter = "A" }
+P0219 = { part = "engine", fault = "overspeed" }
+P0220 = { part = "throttle_sensor", fault = "circuit", letter = "B" }
+P0221 = { part = "throttle_sensor", fault = "range", letter = "B" }
+P0222 = { part = "throttle_sensor", fault = "low", letter = "B" }
+P0223 = { part = "throttle_sensor", fault = "high", letter = "B" }
+P0224 = { part = "throttle_sensor", fault = "intermittent", letter = "B" }
+P0225 = { part = "throttle_sensor", fault = "circuit", letter = "C" }
+P0226 = { part = "throttle_sensor", fault = "range", letter = "C" }
+P0227 = { part = "throttle_sensor", fault = "low", letter = "C" }
+P0228 = { part = "throttle_sensor", fault = "high", letter = "C" }
+P0229 = { part = "throttle_sensor", fault = "intermittent", letter = "C" }
+P0230 = { part = "fuel_pump_primary", fault = "circuit" }
+P0231 = { part = "fuel_pump_secondary", fault = "low" }
+P0232 = { part = "fuel_pump_secondary", fault = "high" }
+P0233 = { part = "fuel_pump_secondary", fault = "intermittent" }
+P0234 = { part = "turbo", fault = "overboost", letter = "A" }
+P0235 = { part = "boost_sensor", fault = "circuit", letter = "A" }
+P0236 = { part = "boost_sensor", fault = "range", letter = "A" }
+P0237 = { part = "boost_sensor", fault = "low", letter = "A" }
+P0238 = { part = "boost_sensor", fault = "high", letter = "A" }
+P0239 = { part = "boost_sensor", fault = "circuit", letter = "B" }
+P0240 = { part = "boost_sensor", fault = "range", letter = "B" }
+P0241 = { part = "boost_sensor", fault = "low", letter = "B" }
+P0242 = { part = "boost_sensor", fault = "high", letter = "B" }
+P0243 = { part = "wastegate", fault = "fault", letter = "A" }
+P0244 = { part = "wastegate", fault = "range", letter = "A" }
+P0245 = { part = "wastegate", fault = "reads_low", letter = "A" }
+P0246 = { part = "wastegate", fault = "reads_high", letter = "A" }
+P0247 = { part = "wastegate", fault = "fault", letter = "B" }
+P0248 = { part = "wastegate", fault = "range", letter = "B" }
+P0249 = { part = "wastegate", fault = "reads_low", letter = "B" }
+P0250 = { part = "wastegate", fault = "reads_high", letter = "B" }
+P0251 = { part = "injection_pump", fault = "fault", letter = "A" }
+P0252 = { part = "injection_pump", fault = "range", letter = "A" }
+P0253 = { part = "injection_pump", fault = "reads_low", letter = "A" }
+P0254 = { part = "injection_pump", fault = "reads_high", letter = "A" }
+P0255 = { part = "injection_pump", fault = "intermittent", letter = "A" }
+P0256 = { part = "injection_pump", fault = "fault", letter = "B" }
+P0257 = { part = "injection_pump", fault = "range", letter = "B" }
+P0258 = { part = "injection_pump", fault = "reads_low", letter = "B" }
+P0259 = { part = "injection_pump", fault = "reads_high", letter = "B" }
+P0260 = { part = "injection_pump", fault = "intermittent", letter = "B" }
+P0262 = { part = "injector", fault = "high", cylinder = 1, letter = "A" }
+P0263 = { part = "cylinder_balance", fault = "out_of_balance", cylinder = 1 }
+P0264 = { part = "injector", fault = "low", cylinder = 2, letter = "A" }
+P0265 = { part = "injector", fault = "high", cylinder = 2, letter = "A" }
+P0266 = { part = "cylinder_balance", fault = "out_of_balance", cylinder = 2 }
+P0267 = { part = "injector", fault = "low", cylinder = 3, letter = "A" }
+P0268 = { part = "injector", fault = "high", cylinder = 3, letter = "A" }
+P0269 = { part = "cylinder_balance", fault = "out_of_balance", cylinder = 3 }
+P0270 = { part = "injector", fault = "low", cylinder = 4, letter = "A" }
+P0271 = { part = "injector", fault = "high", cylinder = 4, letter = "A" }
+P0272 = { part = "cylinder_balance", fault = "out_of_balance", cylinder = 4 }
+P0273 = { part = "injector", fault = "low", cylinder = 5, letter = "A" }
+P0274 = { part = "injector", fault = "high", cylinder = 5, letter = "A" }
+P0275 = { part = "cylinder_balance", fault = "out_of_balance", cylinder = 5 }
+P0276 = { part = "injector", fault = "low", cylinder = 6, letter = "A" }
+P0277 = { part = "injector", fault = "high", cylinder = 6, letter = "A" }
+P0278 = { part = "cylinder_balance", fault = "out_of_balance", cylinder = 6 }
+P0279 = { part = "injector", fault = "low", cylinder = 7, letter = "A" }
+P0280 = { part = "injector", fault = "high", cylinder = 7, letter = "A" }
+P0281 = { part = "cylinder_balance", fault = "out_of_balance", cylinder = 7 }
+P0282 = { part = "injector", fault = "low", cylinder = 8, letter = "A" }
+P0283 = { part = "injector", fault = "high", cylinder = 8, letter = "A" }
+P0285 = { part = "injector", fault = "low", cylinder = 9, letter = "A" }
+P0286 = { part = "injector", fault = "high", cylinder = 9, letter = "A" }
+P0287 = { part = "cylinder_balance", fault = "out_of_balance", cylinder = 9 }
+P0288 = { part = "injector", fault = "low", cylinder = 10, letter = "A" }
+P0289 = { part = "injector", fault = "high", cylinder = 10, letter = "A" }
+P0290 = { part = "cylinder_balance", fault = "out_of_balance", cylinder = 10 }
+P0291 = { part = "injector", fault = "low", cylinder = 11, letter = "A" }
+P0292 = { part = "injector", fault = "high", cylinder = 11, letter = "A" }
+P0294 = { part = "injector", fault = "low", cylinder = 12, letter = "A" }
+P0295 = { part = "injector", fault = "high", cylinder = 12, letter = "A" }
+P0296 = { part = "cylinder_balance", fault = "out_of_balance", cylinder = 12 }
+P0297 = { part = "vehicle", fault = "overspeed" }
+P0298 = { part = "oil_temp", fault = "overheat" }
+P0299 = { part = "turbo", fault = "underboost", letter = "A" }
+P0300 = { part = "misfire_random", fault = "misfire_random" }
+P0301 = { part = "misfire", fault = "misfire", cylinder = 1 }
+P0302 = { part = "misfire", fault = "misfire", cylinder = 2 }
+P0303 = { part = "misfire", fault = "misfire", cylinder = 3 }
+P0304 = { part = "misfire", fault = "misfire", cylinder = 4 }
+P0305 = { part = "misfire", fault = "misfire", cylinder = 5 }
+P0306 = { part = "misfire", fault = "misfire", cylinder = 6 }
+P0307 = { part = "misfire", fault = "misfire", cylinder = 7 }
+P0308 = { part = "misfire", fault = "misfire", cylinder = 8 }
+P0309 = { part = "misfire", fault = "misfire", cylinder = 9 }
+P0310 = { part = "misfire", fault = "misfire", cylinder = 10 }
+P0312 = { part = "misfire", fault = "misfire", cylinder = 12 }
+P0313 = { part = "misfire_low_fuel", fault = "misfire_low_fuel" }
+P0314 = { part = "misfire_single", fault = "misfire_one" }
+P0315 = { part = "crank_variation", fault = "not_learned" }
+P0316 = { part = "misfire_start", fault = "misfire_at_start" }
+P0317 = { part = "rough_road_hardware", fault = "missing" }
+P0318 = { part = "rough_road", fault = "circuit", letter = "A" }
+P0319 = { part = "rough_road", fault = "circuit", letter = "B" }
+P0320 = { part = "ignition_speed_input", fault = "circuit" }
+P0321 = { part = "ignition_speed_input", fault = "range" }
+P0322 = { part = "ignition_speed_input", fault = "no_signal" }
+P0323 = { part = "ignition_speed_input", fault = "intermittent" }
+P0324 = { part = "knock_control", fault = "error" }
+P0325 = { part = "knock_sensor", fault = "circuit", letter = "A" }
+P0326 = { part = "knock_sensor", fault = "range", letter = "A" }
+P0327 = { part = "knock_sensor", fault = "low", letter = "A" }
+P0328 = { part = "knock_sensor", fault = "high", letter = "A" }
+P0329 = { part = "knock_sensor", fault = "intermittent", letter = "A" }
+P0330 = { part = "knock_sensor", fault = "circuit", letter = "B" }
+P0331 = { part = "knock_sensor", fault = "range", letter = "B" }
+P0332 = { part = "knock_sensor", fault = "low", letter = "B" }
+P0333 = { part = "knock_sensor", fault = "high", letter = "B" }
+P0334 = { part = "knock_sensor", fault = "intermittent", letter = "B" }
+P0335 = { part = "crank_sensor", fault = "circuit", letter = "A" }
+P0336 = { part = "crank_sensor", fault = "range", letter = "A" }
+P0337 = { part = "crank_sensor", fault = "low", letter = "A" }
+P0338 = { part = "crank_sensor", fault = "high", letter = "A" }
+P0339 = { part = "crank_sensor", fault = "intermittent", letter = "A" }
+P0340 = { part = "cam_sensor", fault = "circuit", bank = 1, letter = "A" }
+P0341 = { part = "cam_sensor", fault = "range", bank = 1, letter = "A" }
+P0342 = { part = "cam_sensor", fault = "low", bank = 1, letter = "A" }
+P0343 = { part = "cam_sensor", fault = "high", bank = 1, letter = "A" }
+P0344 = { part = "cam_sensor", fault = "intermittent", bank = 1, letter = "A" }
+P0345 = { part = "cam_sensor", fault = "circuit", bank = 2, letter = "A" }
+P0346 = { part = "cam_sensor", fault = "range", bank = 2, letter = "A" }
+P0347 = { part = "cam_sensor", fault = "low", bank = 2, letter = "A" }
+P0348 = { part = "cam_sensor", fault = "high", bank = 2, letter = "A" }
+P0349 = { part = "cam_sensor", fault = "intermittent", bank = 2, letter = "A" }
+P0350 = { part = "ignition_coil", fault = "open" }
+P0351 = { part = "ignition_coil_primary", fault = "control_open", letter = "A" }
+P0352 = { part = "ignition_coil_primary", fault = "control_open", letter = "B" }
+P0354 = { part = "ignition_coil_primary", fault = "control_open", letter = "D" }
+P0355 = { part = "ignition_coil_primary", fault = "control_open", letter = "E" }
+P0356 = { part = "ignition_coil_primary", fault = "control_open", letter = "F" }
+P0357 = { part = "ignition_coil_primary", fault = "control_open", letter = "G" }
+P0358 = { part = "ignition_coil_primary", fault = "control_open", letter = "H" }
+P0359 = { part = "ignition_coil_primary", fault = "control_open", letter = "I" }
+P0360 = { part = "ignition_coil_primary", fault = "control_open", letter = "J" }
+P0361 = { part = "ignition_coil_primary", fault = "control_open", letter = "K" }
+P0362 = { part = "ignition_coil_primary", fault = "control_open", letter = "L" }
+P0363 = { part = "misfire_shutoff", fault = "misfire_fuel_cut" }
+P0365 = { part = "cam_sensor", fault = "circuit", bank = 1, letter = "B" }
+P0366 = { part = "cam_sensor", fault = "range", bank = 1, letter = "B" }
+P0367 = { part = "cam_sensor", fault = "low", bank = 1, letter = "B" }
+P0368 = { part = "cam_sensor", fault = "high", bank = 1, letter = "B" }
+P0369 = { part = "cam_sensor", fault = "intermittent", bank = 1, letter = "B" }
+P0370 = { part = "timing_reference", fault = "fault", letter = "A" }
+P0371 = { part = "timing_reference", fault = "too_many_pulses", letter = "A" }
+P0372 = { part = "timing_reference", fault = "too_few_pulses", letter = "A" }
+P0373 = { part = "timing_reference", fault = "erratic_pulses", letter = "A" }
+P0374 = { part = "timing_reference", fault = "no_pulses", letter = "A" }
+P0375 = { part = "timing_reference", fault = "fault", letter = "B" }
+P0376 = { part = "timing_reference", fault = "too_many_pulses", letter = "B" }
+P0377 = { part = "timing_reference", fault = "too_few_pulses", letter = "B" }
+P0378 = { part = "timing_reference", fault = "erratic_pulses", letter = "B" }
+P0379 = { part = "timing_reference", fault = "no_pulses", letter = "B" }
+P0380 = { part = "glow_plug_heater", fault = "circuit" }
+P0381 = { part = "glow_plug_lamp", fault = "control_open" }
+P0382 = { part = "glow_plug_heater", fault = "circuit", letter = "B" }
+P0385 = { part = "crank_sensor", fault = "circuit", letter = "B" }
+P0386 = { part = "crank_sensor", fault = "range", letter = "B" }
+P0387 = { part = "crank_sensor", fault = "low", letter = "B" }
+P0388 = { part = "crank_sensor", fault = "high", letter = "B" }
+P0389 = { part = "crank_sensor", fault = "intermittent", letter = "B" }
+P0390 = { part = "cam_sensor", fault = "circuit", bank = 2, letter = "B" }
+P0391 = { part = "cam_sensor", fault = "range", bank = 2, letter = "B" }
+P0392 = { part = "cam_sensor", fault = "low", bank = 2, letter = "B" }
+P0394 = { part = "cam_sensor", fault = "intermittent", bank = 2, letter = "B" }
+P0400 = { part = "egr_flow", fault = "fault", letter = "A" }
+P0401 = { part = "egr_flow", fault = "flow_low_only", letter = "A" }
+P0402 = { part = "egr_flow", fault = "flow_high", letter = "A" }
+P0403 = { part = "egr", fault = "control_open", letter = "A" }
+P0404 = { part = "egr", fault = "control_range", letter = "A" }
+P0405 = { part = "egr_sensor", fault = "low", letter = "A" }
+P0406 = { part = "egr_sensor", fault = "high", letter = "A" }
+P0407 = { part = "egr_sensor", fault = "low", letter = "B" }
+P0408 = { part = "egr_sensor", fault = "high", letter = "B" }
+P0409 = { part = "egr_sensor", fault = "circuit", letter = "A" }
+P0410 = { part = "secondary_air", fault = "fault", letter = "A" }
+P0411 = { part = "secondary_air", fault = "wrong_flow", letter = "A" }
+P0412 = { part = "secondary_air_valve", fault = "circuit", letter = "A" }
+P0413 = { part = "secondary_air_valve", fault = "open", letter = "A" }
+P0414 = { part = "secondary_air_valve", fault = "shorted", letter = "A" }
+P0415 = { part = "secondary_air_valve", fault = "circuit", letter = "B" }
+P0416 = { part = "secondary_air_valve", fault = "open", letter = "B" }
+P0417 = { part = "secondary_air_valve", fault = "shorted", letter = "B" }
+P0418 = { part = "secondary_air_control", fault = "circuit", letter = "A" }
+P0419 = { part = "secondary_air_control", fault = "circuit", letter = "B" }
+P0420 = { part = "catalyst_system", fault = "efficiency_low", bank = 1 }
+P0421 = { part = "catalyst", fault = "efficiency_low", bank = 1, number = "1" }
+P0422 = { part = "catalyst", fault = "efficiency_low", bank = 1, number = "2" }
+P0423 = { part = "catalyst_heated", fault = "efficiency_low", bank = 1 }
+P0424 = { part = "catalyst_heated", fault = "too_cold", bank = 1 }
+P0425 = { part = "catalyst_temp", fault = "circuit", bank = 1, sensor = 1 }
+P0426 = { part = "catalyst_temp", fault = "range", bank = 1, sensor = 1 }
+P0427 = { part = "catalyst_temp", fault = "low", bank = 1, sensor = 1 }
+P0428 = { part = "catalyst_temp", fault = "high", bank = 1, sensor = 1 }
+P0429 = { part = "catalyst_heater", fault = "control_open", bank = 1 }
+P0430 = { part = "catalyst_system", fault = "efficiency_low", bank = 2 }
+P0431 = { part = "catalyst", fault = "efficiency_low", bank = 2, number = "1" }
+P0432 = { part = "catalyst", fault = "efficiency_low", bank = 2, number = "2" }
+P0433 = { part = "catalyst_heated", fault = "efficiency_low", bank = 2 }
+P0434 = { part = "catalyst_heated", fault = "too_cold", bank = 2 }
+P0435 = { part = "catalyst_temp", fault = "circuit", bank = 2, sensor = 1 }
+P0436 = { part = "catalyst_temp", fault = "range", bank = 2, sensor = 1 }
+P0437 = { part = "catalyst_temp", fault = "low", bank = 2, sensor = 1 }
+P0438 = { part = "catalyst_temp", fault = "high", bank = 2, sensor = 1 }
+P0439 = { part = "catalyst_heater", fault = "control_open", bank = 2 }
+P0440 = { part = "evap_system", fault = "fault" }
+P0441 = { part = "evap_system", fault = "purge_wrong" }
+P0442 = { part = "evap_leak", fault = "leak_small" }
+P0443 = { part = "evap_purge_valve", fault = "circuit", letter = "A" }
+P0444 = { part = "evap_purge_valve", fault = "open", letter = "A" }
+P0445 = { part = "evap_purge_valve", fault = "shorted", letter = "A" }
+P0446 = { part = "evap_vent", fault = "control_circuit" }
+P0447 = { part = "evap_vent", fault = "open" }
+P0448 = { part = "evap_vent", fault = "shorted" }
+P0449 = { part = "evap_vent_valve", fault = "control_open" }
+P0450 = { part = "evap_pressure", fault = "circuit", letter = "A" }
+P0451 = { part = "evap_pressure", fault = "range", letter = "A" }
+P0452 = { part = "evap_pressure", fault = "low", letter = "A" }
+P0453 = { part = "evap_pressure", fault = "high", letter = "A" }
+P0454 = { part = "evap_pressure", fault = "intermittent", letter = "A" }
+P0455 = { part = "evap_leak", fault = "leak_large" }
+P0456 = { part = "evap_leak", fault = "leak_very_small" }
+P0457 = { part = "evap_leak", fault = "leak_cap" }
+P0458 = { part = "evap_purge_valve", fault = "low", letter = "A" }
+P0459 = { part = "evap_purge_valve", fault = "high", letter = "A" }
+P0460 = { part = "fuel_level", fault = "circuit", letter = "A" }
+P0461 = { part = "fuel_level", fault = "range", letter = "A" }
+P0462 = { part = "fuel_level", fault = "low", letter = "A" }
+P0463 = { part = "fuel_level", fault = "high", letter = "A" }
+P0464 = { part = "fuel_level", fault = "intermittent", letter = "A" }
+P0465 = { part = "evap_purge_flow", fault = "circuit" }
+P0466 = { part = "evap_purge_flow", fault = "range" }
+P0467 = { part = "evap_purge_flow", fault = "low" }
+P0468 = { part = "evap_purge_flow", fault = "high" }
+P0469 = { part = "evap_purge_flow", fault = "intermittent" }
+P0470 = { part = "exhaust_pressure", fault = "circuit", letter = "A" }
+P0471 = { part = "exhaust_pressure", fault = "range", letter = "A" }
+P0472 = { part = "exhaust_pressure", fault = "low", letter = "A" }
+P0473 = { part = "exhaust_pressure", fault = "high", letter = "A" }
+P0474 = { part = "exhaust_pressure", fault = "intermittent", letter = "A" }
+P0475 = { part = "exhaust_pressure_valve", fault = "fault", letter = "A" }
+P0476 = { part = "exhaust_pressure_valve", fault = "range", letter = "A" }
+P0477 = { part = "exhaust_pressure_valve", fault = "reads_low", letter = "A" }
+P0478 = { part = "exhaust_pressure_valve", fault = "reads_high", letter = "A" }
+P0479 = { part = "exhaust_pressure_valve", fault = "intermittent", letter = "A" }
+P0480 = { part = "fan", fault = "control_circuit", number = "1" }
+P0481 = { part = "fan", fault = "control_circuit", number = "2" }
+P0482 = { part = "fan", fault = "control_circuit", number = "3" }
+P0483 = { part = "fan_check", fault = "implausible" }
+P0484 = { part = "fan", fault = "current_high" }
+P0485 = { part = "fan_power", fault = "circuit" }
+P0486 = { part = "egr_sensor", fault = "circuit", letter = "B" }
+P0487 = { part = "egr_throttle", fault = "control_open" }
+P0488 = { part = "egr_throttle", fault = "control_range" }
+P0489 = { part = "egr", fault = "control_low", letter = "A" }
+P0490 = { part = "egr", fault = "control_high", letter = "A" }
+P0491 = { part = "secondary_air_flow", fault = "flow_low_only", bank = 1 }
+P0492 = { part = "secondary_air_flow", fault = "flow_low_only", bank = 2 }
+P0493 = { part = "fan", fault = "overspeed" }
+P0496 = { part = "evap_system", fault = "purge_high" }
+P0497 = { part = "evap_system", fault = "purge_low" }
+P0498 = { part = "evap_vent_valve", fault = "control_low" }
+P0499 = { part = "evap_vent_valve", fault = "control_high" }
+P0500 = { part = "vehicle_speed", fault = "circuit", letter = "A" }
+P0501 = { part = "vehicle_speed", fault = "range", letter = "A" }
+P0502 = { part = "vehicle_speed", fault = "low", letter = "A" }
+P0503 = { part = "vehicle_speed", fault = "intermittent_or_high", letter = "A" }
+P0504 = { part = "brake_switch", fault = "correlation", letter = "A/B" }
+P0505 = { part = "idle_control", fault = "fault" }
+P0506 = { part = "idle_rpm", fault = "below_target" }
+P0507 = { part = "idle_rpm", fault = "above_target" }
+P0508 = { part = "idle_air", fault = "low" }
+P0509 = { part = "idle_air", fault = "high" }
+P0510 = { part = "closed_throttle_switch", fault = "fault" }
+P0511 = { part = "idle_air", fault = "control_circuit" }
+P0512 = { part = "starter_request", fault = "circuit" }
+P0513 = { part = "immobiliser_key", fault = "wrong" }
+P0514 = { part = "battery_temp", fault = "range" }
+P0515 = { part = "battery_temp", fault = "circuit" }
+P0516 = { part = "battery_temp", fault = "low" }
+P0517 = { part = "battery_temp", fault = "high" }
+P0518 = { part = "idle_air", fault = "control_intermittent" }
+P0519 = { part = "idle_air", fault = "performance" }
+P0520 = { part = "oil_pressure_sensor", fault = "circuit", letter = "A" }
+P0521 = { part = "oil_pressure_sensor", fault = "range", letter = "A" }
+P0522 = { part = "oil_pressure_sensor", fault = "reads_low", letter = "A" }
+P0523 = { part = "oil_pressure_sensor", fault = "reads_high", letter = "A" }
+P0524 = { part = "oil_pressure", fault = "below_limit" }
+P0525 = { part = "cruise_servo", fault = "control_range" }
+P0526 = { part = "fan_speed_sensor", fault = "circuit" }
+P0527 = { part = "fan_speed_sensor", fault = "range" }
+P0528 = { part = "fan_speed_sensor", fault = "no_signal" }
+P0529 = { part = "fan_speed_sensor", fault = "intermittent" }
+P0530 = { part = "ac_refrigerant_pressure", fault = "circuit", letter = "A" }
+P0531 = { part = "ac_refrigerant_pressure", fault = "range", letter = "A" }
+P0532 = { part = "ac_refrigerant_pressure", fault = "low", letter = "A" }
+P0533 = { part = "ac_refrigerant_pressure", fault = "high", letter = "A" }
+P0534 = { part = "ac_refrigerant", fault = "charge_lost" }
+P0535 = { part = "ac_evaporator_temp", fault = "circuit" }
+P0536 = { part = "ac_evaporator_temp", fault = "range" }
+P0537 = { part = "ac_evaporator_temp", fault = "low" }
+P0538 = { part = "ac_evaporator_temp", fault = "high" }
+P0539 = { part = "ac_evaporator_temp", fault = "intermittent" }
+P0540 = { part = "intake_heater", fault = "circuit", letter = "A" }
+P0541 = { part = "intake_heater", fault = "low", letter = "A" }
+P0542 = { part = "intake_heater", fault = "high", letter = "A" }
+P0543 = { part = "intake_heater", fault = "open", letter = "A" }
+P0544 = { part = "exhaust_temp_sensor", fault = "circuit", bank = 1, sensor = 1 }
+P0545 = { part = "exhaust_temp_sensor", fault = "low", bank = 1, sensor = 1 }
+P0546 = { part = "exhaust_temp_sensor", fault = "high", bank = 1, sensor = 1 }
+P0547 = { part = "exhaust_temp_sensor", fault = "circuit", bank = 2, sensor = 1 }
+P0548 = { part = "exhaust_temp_sensor", fault = "low", bank = 2, sensor = 1 }
+P0549 = { part = "exhaust_temp_sensor", fault = "high", bank = 2, sensor = 1 }
+P0550 = { part = "power_steering_sensor", fault = "circuit" }
+P0551 = { part = "power_steering_sensor", fault = "range" }
+P0552 = { part = "power_steering_sensor", fault = "low" }
+P0553 = { part = "power_steering_sensor", fault = "high" }
+P0554 = { part = "power_steering_sensor", fault = "intermittent" }
+P0555 = { part = "brake_booster", fault = "circuit" }
+P0556 = { part = "brake_booster", fault = "range" }
+P0557 = { part = "brake_booster", fault = "low" }
+P0558 = { part = "brake_booster", fault = "high" }
+P0559 = { part = "brake_booster", fault = "intermittent" }
+P0560 = { part = "system_voltage", fault = "fault" }
+P0561 = { part = "system_voltage", fault = "unstable" }
+P0562 = { part = "system_voltage", fault = "reads_low" }
+P0563 = { part = "system_voltage", fault = "reads_high" }
+P0564 = { part = "cruise_multi", fault = "circuit", letter = "A" }
+P0565 = { part = "cruise_on", fault = "fault" }
+P0566 = { part = "cruise_off", fault = "fault" }
+P0567 = { part = "cruise_resume", fault = "fault" }
+P0568 = { part = "cruise_set", fault = "fault" }
+P0569 = { part = "cruise_coast", fault = "fault" }
+P0570 = { part = "cruise_accelerate", fault = "fault" }
+P0571 = { part = "brake_switch", fault = "circuit", letter = "A" }
+P0572 = { part = "brake_switch", fault = "low", letter = "A" }
+P0573 = { part = "brake_switch", fault = "high", letter = "A" }
+P0574 = { part = "cruise_speed", fault = "above_limit" }
+P0575 = { part = "cruise_input", fault = "circuit" }
+P0576 = { part = "cruise_input", fault = "low" }
+P0577 = { part = "cruise_input", fault = "high" }
+P0578 = { part = "cruise_multi", fault = "stuck", letter = "A" }
+P0579 = { part = "cruise_multi", fault = "range", letter = "A" }
+P0580 = { part = "cruise_multi", fault = "low", letter = "A" }
+P0581 = { part = "cruise_multi", fault = "high", letter = "A" }
+P0582 = { part = "cruise_vacuum", fault = "control_open" }
+P0583 = { part = "cruise_vacuum", fault = "control_low" }
+P0584 = { part = "cruise_vacuum", fault = "control_high" }
+P0585 = { part = "cruise_multi", fault = "correlation", letter = "A/B" }
+P0586 = { part = "cruise_vent", fault = "control_open" }
+P0587 = { part = "cruise_vent", fault = "control_low" }
+P0588 = { part = "cruise_vent", fault = "control_high" }
+P0589 = { part = "cruise_multi", fault = "circuit", letter = "B" }
+P0590 = { part = "cruise_multi", fault = "stuck", letter = "B" }
+P0591 = { part = "cruise_multi", fault = "range", letter = "B" }
+P0592 = { part = "cruise_multi", fault = "low", letter = "B" }
+P0593 = { part = "cruise_multi", fault = "high", letter = "B" }
+P0594 = { part = "cruise_servo", fault = "control_open" }
+P0595 = { part = "cruise_servo", fault = "control_low" }
+P0596 = { part = "cruise_servo", fault = "control_high" }
+P0597 = { part = "thermostat_heater", fault = "control_open" }
+P0598 = { part = "thermostat_heater", fault = "control_low" }
+P0599 = { part = "thermostat_heater", fault = "control_high" }
+P0600 = { part = "serial_link", fault = "fault" }
+P0601 = { part = "control_module_checksum", fault = "checksum" }
+P0602 = { part = "control_module_programming", fault = "error" }
+P0603 = { part = "control_module_kam", fault = "error" }
+P0604 = { part = "control_module_ram", fault = "error" }
+P0605 = { part = "control_module_rom", fault = "error" }
+P0607 = { part = "control_module", fault = "performance" }
+P0608 = { part = "control_module_vss_out", fault = "fault", letter = "A" }
+P0609 = { part = "control_module_vss_out", fault = "fault", letter = "B" }
+P0610 = { part = "control_module_options", fault = "error" }
+P0611 = { part = "fuel_injector_module", fault = "performance" }
+P0612 = { part = "fuel_injector_module_relay", fault = "control_circuit" }
+P0613 = { part = "tcm_processor", fault = "fault" }
+P0614 = { part = "ecm_tcm", fault = "mismatch" }
+P0615 = { part = "starter_relay", fault = "circuit", letter = "A" }
+P0616 = { part = "starter_relay", fault = "low", letter = "A" }
+P0617 = { part = "starter_relay", fault = "high", letter = "A" }
+P0618 = { part = "control_module_kam", fault = "alt_fuel_error" }
+P0619 = { part = "control_module_ram", fault = "alt_fuel_error" }
+P0620 = { part = "generator", fault = "control_circuit" }
+P0621 = { part = "generator_lamp_terminal", fault = "circuit" }
+P0622 = { part = "generator_field", fault = "circuit" }
+P0623 = { part = "generator_lamp", fault = "control_circuit" }
+P0624 = { part = "fuel_cap_lamp", fault = "control_circuit" }
+P0625 = { part = "generator_field", fault = "low" }
+P0626 = { part = "generator_field", fault = "high" }
+P0627 = { part = "fuel_pump", fault = "control_open", letter = "A" }
+P0628 = { part = "fuel_pump", fault = "control_low", letter = "A" }
+P0629 = { part = "fuel_pump", fault = "control_high", letter = "A" }
+P0630 = { part = "vin_program", fault = "vin_missing", module = "engine_control_unit" }
+P0631 = { part = "vin_program", fault = "vin_missing", module = "gearbox_control_unit" }
+P0632 = { part = "odometer_program", fault = "not_programmed" }
+P0633 = { part = "immobiliser_key_program", fault = "not_programmed" }
+P0634 = { part = "control_module_temp", fault = "above_limit", letter = "A" }
+P0635 = { part = "power_steering", fault = "control_circuit" }
+P0636 = { part = "power_steering", fault = "control_low" }
+P0637 = { part = "power_steering", fault = "control_high" }
+P0638 = { part = "throttle_actuator", fault = "range", bank = 1 }
+P0639 = { part = "throttle_actuator", fault = "range", bank = 2 }
+P0641 = { part = "sensor_reference", fault = "open", letter = "A" }
+P0643 = { part = "sensor_reference", fault = "high", letter = "A" }
+P0644 = { part = "driver_display", fault = "circuit" }
+P0645 = { part = "ac_clutch_relay", fault = "control_circuit" }
+P0647 = { part = "ac_clutch_relay", fault = "control_high" }
+P0648 = { part = "immobiliser_lamp", fault = "control_circuit" }
+P0649 = { part = "speed_control_lamp", fault = "control_circuit" }
+P0650 = { part = "mil", fault = "control_open" }
+P0651 = { part = "sensor_reference", fault = "open", letter = "B" }
+P0652 = { part = "sensor_reference", fault = "low", letter = "B" }
+P0653 = { part = "sensor_reference", fault = "high", letter = "B" }
+P0654 = { part = "engine_rpm_output", fault = "open" }
+P0655 = { part = "engine_hot_lamp", fault = "control_circuit" }
+P0657 = { part = "actuator_supply", fault = "open", letter = "A" }
+P0660 = { part = "tuning_valve", fault = "control_open", bank = 1 }
+P0661 = { part = "tuning_valve", fault = "control_low", bank = 1 }
+P0662 = { part = "tuning_valve", fault = "control_high", bank = 1 }
+P0663 = { part = "tuning_valve", fault = "control_open", bank = 2 }
+P0664 = { part = "tuning_valve", fault = "control_low", bank = 2 }
+P0665 = { part = "tuning_valve", fault = "control_high", bank = 2 }
+P0666 = { part = "control_module_temp_sensor", fault = "circuit", letter = "A" }
+P0667 = { part = "control_module_temp_sensor", fault = "range", letter = "A" }
+P0668 = { part = "control_module_temp_sensor", fault = "low", letter = "A" }
+P0669 = { part = "control_module_temp_sensor", fault = "high", letter = "A" }
+P0670 = { part = "glow_plug_module", fault = "control_open", number = "1" }
+P0671 = { part = "glow_plug", fault = "open", cylinder = 1 }
+P0672 = { part = "glow_plug", fault = "open", cylinder = 2 }
+P0673 = { part = "glow_plug", fault = "open", cylinder = 3 }
+P0674 = { part = "glow_plug", fault = "open", cylinder = 4 }
+P0675 = { part = "glow_plug", fault = "open", cylinder = 5 }
+P0676 = { part = "glow_plug", fault = "open", cylinder = 6 }
+P0677 = { part = "glow_plug", fault = "open", cylinder = 7 }
+P0678 = { part = "glow_plug", fault = "open", cylinder = 8 }
+P0679 = { part = "glow_plug", fault = "open", cylinder = 9 }
+P0680 = { part = "glow_plug", fault = "open", cylinder = 10 }
+P0682 = { part = "glow_plug", fault = "open", cylinder = 12 }
+P0683 = { part = "glow_plug_module_link", fault = "circuit" }
+P0684 = { part = "glow_plug_module_link", fault = "range" }
+P0685 = { part = "ecm_power_relay", fault = "control_open" }
+P0686 = { part = "ecm_power_relay", fault = "control_low" }
+P0687 = { part = "ecm_power_relay", fault = "control_high" }
+P0688 = { part = "ecm_power_relay_sense", fault = "open" }
+P0689 = { part = "ecm_power_relay_sense", fault = "low" }
+P0690 = { part = "ecm_power_relay_sense", fault = "high" }
+P0691 = { part = "fan", fault = "control_low", number = "1" }
+P0692 = { part = "fan", fault = "control_high", number = "1" }
+P0693 = { part = "fan", fault = "control_low", number = "2" }
+P0694 = { part = "fan", fault = "control_high", number = "2" }
+P0695 = { part = "fan", fault = "control_low", number = "3" }
+P0696 = { part = "fan", fault = "control_high", number = "3" }
+P0697 = { part = "sensor_reference", fault = "open", letter = "C" }
+P0698 = { part = "sensor_reference", fault = "low", letter = "C" }
+P0699 = { part = "sensor_reference", fault = "high", letter = "C" }
+P0700 = { part = "transmission_mil", fault = "mil_request" }
+P0701 = { part = "transmission_control", fault = "range" }
+P0702 = { part = "transmission_control", fault = "electrical" }
+P0703 = { part = "brake_switch", fault = "circuit", letter = "B" }
+P0704 = { part = "clutch_switch", fault = "circuit" }
+P0705 = { part = "transmission_range", fault = "circuit", letter = "A" }
+P0706 = { part = "transmission_range", fault = "range", letter = "A" }
+P0707 = { part = "transmission_range", fault = "low", letter = "A" }
+P0708 = { part = "transmission_range", fault = "high", letter = "A" }
+P0709 = { part = "transmission_range", fault = "intermittent", letter = "A" }
+P0710 = { part = "transmission_temp", fault = "circuit", letter = "A" }
+P0712 = { part = "transmission_temp", fault = "low", letter = "A" }
+P0713 = { part = "transmission_temp", fault = "high", letter = "A" }
+P0714 = { part = "transmission_temp", fault = "intermittent", letter = "A" }
+P0715 = { part = "turbine_shaft", fault = "circuit", letter = "A" }
+P0716 = { part = "turbine_shaft", fault = "range", letter = "A" }
+P0717 = { part = "turbine_shaft", fault = "no_signal", letter = "A" }
+P0718 = { part = "turbine_shaft", fault = "intermittent", letter = "A" }
+P0719 = { part = "brake_switch", fault = "low", letter = "B" }
+P0720 = { part = "output_shaft", fault = "circuit" }
+P0721 = { part = "output_shaft", fault = "range" }
+P0722 = { part = "output_shaft", fault = "no_signal" }
+P0723 = { part = "output_shaft", fault = "intermittent" }
+P0724 = { part = "brake_switch", fault = "high", letter = "B" }
+P0725 = { part = "engine_speed_input", fault = "circuit" }
+P0726 = { part = "engine_speed_input", fault = "range" }
+P0727 = { part = "engine_speed_input", fault = "no_signal" }
+P0728 = { part = "engine_speed_input", fault = "intermittent" }
+P0729 = { part = "gear", fault = "wrong_ratio", number = "6" }
+P0730 = { part = "gear_ratio", fault = "wrong_any" }
+P0731 = { part = "gear", fault = "wrong_ratio", number = "1" }
+P0732 = { part = "gear", fault = "wrong_ratio", number = "2" }
+P0733 = { part = "gear", fault = "wrong_ratio", number = "3" }
+P0734 = { part = "gear", fault = "wrong_ratio", number = "4" }
+P0735 = { part = "gear", fault = "wrong_ratio", number = "5" }
+P0736 = { part = "reverse", fault = "wrong_ratio" }
+P0737 = { part = "tcm_speed_output", fault = "circuit" }
+P0738 = { part = "tcm_speed_output", fault = "low" }
+P0739 = { part = "tcm_speed_output", fault = "high" }
+P0740 = { part = "torque_converter", fault = "open" }
+P0741 = { part = "torque_converter", fault = "performance_or_stuck_off" }
+P0742 = { part = "torque_converter", fault = "stuck_on" }
+P0743 = { part = "torque_converter", fault = "electrical" }
+P0744 = { part = "torque_converter", fault = "intermittent" }
+P0745 = { part = "pressure_solenoid", fault = "fault", letter = "A" }
+P0746 = { part = "pressure_solenoid", fault = "performance_or_stuck_off", letter = "A" }
+P0747 = { part = "pressure_solenoid", fault = "stuck_on", letter = "A" }
+P0748 = { part = "pressure_solenoid", fault = "electrical", letter = "A" }
+P0749 = { part = "pressure_solenoid", fault = "intermittent", letter = "A" }
+P0750 = { part = "shift_solenoid", fault = "fault", letter = "A" }
+P0751 = { part = "shift_solenoid", fault = "performance_or_stuck_off", letter = "A" }
+P0752 = { part = "shift_solenoid", fault = "stuck_on", letter = "A" }
+P0753 = { part = "shift_solenoid", fault = "electrical", letter = "A" }
+P0754 = { part = "shift_solenoid", fault = "intermittent", letter = "A" }
+P0755 = { part = "shift_solenoid", fault = "fault", letter = "B" }
+P0756 = { part = "shift_solenoid", fault = "performance_or_stuck_off", letter = "B" }
+P0757 = { part = "shift_solenoid", fault = "stuck_on", letter = "B" }
+P0758 = { part = "shift_solenoid", fault = "electrical", letter = "B" }
+P0759 = { part = "shift_solenoid", fault = "intermittent", letter = "B" }
+P0760 = { part = "shift_solenoid", fault = "fault", letter = "C" }
+P0761 = { part = "shift_solenoid", fault = "performance_or_stuck_off", letter = "C" }
+P0762 = { part = "shift_solenoid", fault = "stuck_on", letter = "C" }
+P0763 = { part = "shift_solenoid", fault = "electrical", letter = "C" }
+P0764 = { part = "shift_solenoid", fault = "intermittent", letter = "C" }
+P0765 = { part = "shift_solenoid", fault = "fault", letter = "D" }
+P0766 = { part = "shift_solenoid", fault = "performance_or_stuck_off", letter = "D" }
+P0767 = { part = "shift_solenoid", fault = "stuck_on", letter = "D" }
+P0768 = { part = "shift_solenoid", fault = "electrical", letter = "D" }
+P0769 = { part = "shift_solenoid", fault = "intermittent", letter = "D" }
+P0770 = { part = "shift_solenoid", fault = "fault", letter = "E" }
+P0772 = { part = "shift_solenoid", fault = "stuck_on", letter = "E" }
+P0773 = { part = "shift_solenoid", fault = "electrical", letter = "E" }
+P0774 = { part = "shift_solenoid", fault = "intermittent", letter = "E" }
+P0775 = { part = "pressure_solenoid", fault = "fault", letter = "B" }
+P0776 = { part = "pressure_solenoid", fault = "performance_or_stuck_off", letter = "B" }
+P0777 = { part = "pressure_solenoid", fault = "stuck_on", letter = "B" }
+P0778 = { part = "pressure_solenoid", fault = "electrical", letter = "B" }
+P0779 = { part = "pressure_solenoid", fault = "intermittent", letter = "B" }
+P0780 = { part = "shift", fault = "error" }
+P0781 = { part = "shift_numbered", fault = "shift", number = "1 to 2" }
+P0782 = { part = "shift_numbered", fault = "shift", number = "2 to 3" }
+P0783 = { part = "shift_numbered", fault = "shift", number = "3 to 4" }
+P0784 = { part = "shift_numbered", fault = "shift", number = "4 to 5" }
+P0785 = { part = "shift_timing_solenoid", fault = "fault", letter = "A" }
+P0786 = { part = "shift_timing_solenoid", fault = "range", letter = "A" }
+P0787 = { part = "shift_timing_solenoid", fault = "reads_low", letter = "A" }
+P0788 = { part = "shift_timing_solenoid", fault = "reads_high", letter = "A" }
+P0789 = { part = "shift_timing_solenoid", fault = "intermittent", letter = "A" }
+P0790 = { part = "normal_performance_switch", fault = "circuit" }
+P0791 = { part = "intermediate_shaft", fault = "circuit", letter = "A" }
+P0792 = { part = "intermediate_shaft", fault = "range", letter = "A" }
+P0793 = { part = "intermediate_shaft", fault = "no_signal", letter = "A" }
+P0794 = { part = "intermediate_shaft", fault = "intermittent", letter = "A" }
+P0795 = { part = "pressure_solenoid", fault = "fault", letter = "C" }
+P0796 = { part = "pressure_solenoid", fault = "performance_or_stuck_off", letter = "C" }
+P0797 = { part = "pressure_solenoid", fault = "stuck_on", letter = "C" }
+P0798 = { part = "pressure_solenoid", fault = "electrical", letter = "C" }
+P0799 = { part = "pressure_solenoid", fault = "intermittent", letter = "C" }
+P0800 = { part = "transfer_case_mil", fault = "mil_request" }
+P0801 = { part = "reverse_inhibit", fault = "control_open" }
+P0802 = { part = "transmission_mil_line", fault = "open" }
+P0803 = { part = "shift_skip_solenoid", fault = "control_circuit" }
+P0804 = { part = "shift_lamp", fault = "control_circuit" }
+P0805 = { part = "clutch_position", fault = "circuit", letter = "A" }
+P0806 = { part = "clutch_position", fault = "range", letter = "A" }
+P0807 = { part = "clutch_position", fault = "low", letter = "A" }
+P0808 = { part = "clutch_position", fault = "high", letter = "A" }
+P0809 = { part = "clutch_position", fault = "intermittent", letter = "A" }
+P0810 = { part = "clutch_position_control", fault = "error" }
+P0811 = { part = "clutch_slip", fault = "slipping", letter = "A" }
+P0812 = { part = "reverse", fault = "circuit" }
+P0813 = { part = "reverse_output", fault = "circuit" }
+P0814 = { part = "transmission_range_display", fault = "circuit" }
+P0815 = { part = "upshift_switch", fault = "circuit" }
+P0816 = { part = "downshift_switch", fault = "circuit" }
+P0817 = { part = "starter_disable", fault = "open" }
+P0818 = { part = "driveline_switch", fault = "circuit" }
+P0819 = { part = "up_down_range", fault = "correlation" }
+P0820 = { part = "gear_lever_xy", fault = "circuit" }
+P0821 = { part = "gear_lever_x", fault = "circuit", number = "1" }
+P0823 = { part = "gear_lever_x", fault = "intermittent", number = "1" }
+P0824 = { part = "gear_lever_y", fault = "intermittent", number = "1" }
+P0825 = { part = "gear_lever_push_pull", fault = "fault" }
+P0826 = { part = "up_down_switch", fault = "circuit" }
+P0827 = { part = "up_down_switch", fault = "low" }
+P0828 = { part = "up_down_switch", fault = "high" }
+P0829 = { part = "shift_numbered", fault = "shift", number = "5 to 6" }
+P0830 = { part = "clutch_pedal_switch", fault = "circuit", letter = "A" }
+P0831 = { part = "clutch_pedal_switch", fault = "low", letter = "A" }
+P0832 = { part = "clutch_pedal_switch", fault = "high", letter = "A" }
+P0833 = { part = "clutch_pedal_switch", fault = "circuit", letter = "B" }
+P0834 = { part = "clutch_pedal_switch", fault = "low", letter = "B" }
+P0835 = { part = "clutch_pedal_switch", fault = "high", letter = "B" }
+P0836 = { part = "four_wd_switch", fault = "circuit" }
+P0837 = { part = "four_wd_switch", fault = "range" }
+P0838 = { part = "four_wd_switch", fault = "low" }
+P0839 = { part = "four_wd_switch", fault = "high" }
+P0840 = { part = "transmission_pressure_sensor", fault = "circuit", letter = "A" }
+P0841 = { part = "transmission_pressure_sensor", fault = "range", letter = "A" }
+P0842 = { part = "transmission_pressure_sensor", fault = "low", letter = "A" }
+P0843 = { part = "transmission_pressure_sensor", fault = "high", letter = "A" }
+P0844 = { part = "transmission_pressure_sensor", fault = "intermittent", letter = "A" }
+P0845 = { part = "transmission_pressure_sensor", fault = "circuit", letter = "B" }
+P0846 = { part = "transmission_pressure_sensor", fault = "range", letter = "B" }
+P0847 = { part = "transmission_pressure_sensor", fault = "low", letter = "B" }
+P0848 = { part = "transmission_pressure_sensor", fault = "high", letter = "B" }
+P0849 = { part = "transmission_pressure_sensor", fault = "intermittent", letter = "B" }
+P0850 = { part = "park_neutral_switch", fault = "circuit" }
+P0851 = { part = "park_neutral_switch", fault = "low" }
+P0852 = { part = "park_neutral_switch", fault = "high" }
+P0853 = { part = "drive_switch", fault = "circuit" }
+P0854 = { part = "drive_switch", fault = "low" }
+P0855 = { part = "drive_switch", fault = "high" }
+P0857 = { part = "traction_input", fault = "range" }
+P0858 = { part = "traction_input", fault = "reads_low" }
+P0859 = { part = "traction_input", fault = "reads_high" }
+P0860 = { part = "gear_shift_module_link", fault = "circuit", letter = "A" }
+P0861 = { part = "gear_shift_module_link", fault = "low", letter = "A" }
+P0862 = { part = "gear_shift_module_link", fault = "high", letter = "A" }
+P0863 = { part = "tcm_link", fault = "circuit" }
+P0864 = { part = "tcm_link", fault = "range" }
+P0866 = { part = "tcm_link", fault = "high" }
+P0867 = { part = "transmission_pressure", fault = "fault" }
+P0868 = { part = "transmission_pressure", fault = "reads_low" }
+P0870 = { part = "transmission_pressure_sensor", fault = "circuit", letter = "C" }
+P0871 = { part = "transmission_pressure_sensor", fault = "range", letter = "C" }
+P0872 = { part = "transmission_pressure_sensor", fault = "low", letter = "C" }
+P0873 = { part = "transmission_pressure_sensor", fault = "high", letter = "C" }
+P0874 = { part = "transmission_pressure_sensor", fault = "intermittent", letter = "C" }
+P0875 = { part = "transmission_pressure_sensor", fault = "circuit", letter = "D" }
+P0876 = { part = "transmission_pressure_sensor", fault = "range", letter = "D" }
+P0877 = { part = "transmission_pressure_sensor", fault = "low", letter = "D" }
+P0878 = { part = "transmission_pressure_sensor", fault = "high", letter = "D" }
+P0879 = { part = "transmission_pressure_sensor", fault = "intermittent", letter = "D" }
+P0880 = { part = "tcm_power_input", fault = "fault" }
+P0881 = { part = "tcm_power_input", fault = "range" }
+P0882 = { part = "tcm_power_input", fault = "reads_low" }
+P0883 = { part = "tcm_power_input", fault = "reads_high" }
+P0884 = { part = "tcm_power_input", fault = "intermittent" }
+P0885 = { part = "tcm_power_relay", fault = "control_open" }
+P0886 = { part = "tcm_power_relay", fault = "control_low" }
+P0887 = { part = "tcm_power_relay", fault = "control_high" }
+P0888 = { part = "tcm_power_relay_sense", fault = "circuit" }
+P0889 = { part = "tcm_power_relay_sense", fault = "range" }
+P0890 = { part = "tcm_power_relay_sense", fault = "low" }
+P0891 = { part = "tcm_power_relay_sense", fault = "high" }
+P0892 = { part = "tcm_power_relay_sense", fault = "intermittent" }
+P0893 = { part = "gears_multiple", fault = "several_engaged" }
+P0894 = { part = "transmission_slip", fault = "slipping" }
+P0895 = { part = "shift_time", fault = "too_short" }
+P0896 = { part = "shift_time", fault = "too_long" }
+P0897 = { part = "transmission_fluid", fault = "worn_out" }
+P0898 = { part = "transmission_mil_line", fault = "low" }
+P0899 = { part = "transmission_mil_line", fault = "high" }
+P0900 = { part = "clutch_actuator", fault = "control_open", letter = "A" }
+P0901 = { part = "clutch_actuator", fault = "control_range", letter = "A" }
+P0902 = { part = "clutch_actuator", fault = "control_low", letter = "A" }
+P0903 = { part = "clutch_actuator", fault = "control_high", letter = "A" }
+P0904 = { part = "gate_select_position", fault = "circuit" }
+P0905 = { part = "gate_select_position", fault = "range" }
+P0906 = { part = "gate_select_position", fault = "low" }
+P0907 = { part = "gate_select_position", fault = "high" }
+P0908 = { part = "gate_select_position", fault = "intermittent", letter = "A" }
+P0909 = { part = "gate_select_control", fault = "error" }
+P0910 = { part = "gate_select_actuator", fault = "open" }
+P0911 = { part = "gate_select_actuator", fault = "range" }
+P0912 = { part = "gate_select_actuator", fault = "low" }
+P0913 = { part = "gate_select_actuator", fault = "high" }
+P0914 = { part = "gear_shift_position", fault = "circuit" }
+P0915 = { part = "gear_shift_position", fault = "range" }
+P0916 = { part = "gear_shift_position", fault = "low" }
+P0917 = { part = "gear_shift_position", fault = "high" }
+P0918 = { part = "gear_shift_position", fault = "intermittent", letter = "A" }
+P0919 = { part = "gear_shift_position_control", fault = "error" }
+P0920 = { part = "gear_shift_forward", fault = "open" }
+P0921 = { part = "gear_shift_forward", fault = "range" }
+P0922 = { part = "gear_shift_forward", fault = "low" }
+P0923 = { part = "gear_shift_forward", fault = "high" }
+P0924 = { part = "gear_shift_reverse", fault = "open" }
+P0925 = { part = "gear_shift_reverse", fault = "range" }
+P0926 = { part = "gear_shift_reverse", fault = "low" }
+P0927 = { part = "gear_shift_reverse", fault = "high" }
+P0928 = { part = "gear_shift_lock", fault = "control_open" }
+P0929 = { part = "gear_shift_lock", fault = "control_range" }
+P0930 = { part = "gear_shift_lock", fault = "control_low" }
+P0931 = { part = "gear_shift_lock", fault = "control_high" }
+P0932 = { part = "hydraulic_pressure", fault = "circuit" }
+P0933 = { part = "hydraulic_pressure", fault = "range" }
+P0934 = { part = "hydraulic_pressure", fault = "low" }
+P0935 = { part = "hydraulic_pressure", fault = "high" }
+P0936 = { part = "hydraulic_pressure", fault = "intermittent" }
+P0937 = { part = "hydraulic_oil_temp", fault = "circuit" }
+P0938 = { part = "hydraulic_oil_temp", fault = "range" }
+P0939 = { part = "hydraulic_oil_temp", fault = "low" }
+P0940 = { part = "hydraulic_oil_temp", fault = "high" }
+P0941 = { part = "hydraulic_oil_temp", fault = "intermittent" }
+P0942 = { part = "hydraulic_unit", fault = "fault" }
+P0943 = { part = "hydraulic_unit_cycle", fault = "too_short" }
+P0944 = { part = "hydraulic_unit", fault = "pressure_lost" }
+P0945 = { part = "hydraulic_pump_relay", fault = "open" }
+P0946 = { part = "hydraulic_pump_relay", fault = "range" }
+P0947 = { part = "hydraulic_pump_relay", fault = "low" }
+P0948 = { part = "hydraulic_pump_relay", fault = "high" }
+P0949 = { part = "auto_shift_learning", fault = "not_learned" }
+P0950 = { part = "auto_shift_manual", fault = "control_circuit" }
+P0951 = { part = "auto_shift_manual", fault = "control_range" }
+P0952 = { part = "auto_shift_manual", fault = "control_low" }
+P0953 = { part = "auto_shift_manual", fault = "control_high" }
+P0954 = { part = "auto_shift_manual", fault = "control_intermittent" }
+P0956 = { part = "auto_shift_mode", fault = "range" }
+P0957 = { part = "auto_shift_mode", fault = "low" }
+P0958 = { part = "auto_shift_mode", fault = "high" }
+P0959 = { part = "auto_shift_mode", fault = "intermittent" }
+P0960 = { part = "pressure_solenoid", fault = "control_open", letter = "A" }
+P0961 = { part = "pressure_solenoid", fault = "control_range", letter = "A" }
+P0962 = { part = "pressure_solenoid", fault = "control_low", letter = "A" }
+P0963 = { part = "pressure_solenoid", fault = "control_high", letter = "A" }
+P0964 = { part = "pressure_solenoid", fault = "control_open", letter = "B" }
+P0965 = { part = "pressure_solenoid", fault = "control_range", letter = "B" }
+P0966 = { part = "pressure_solenoid", fault = "control_low", letter = "B" }
+P0967 = { part = "pressure_solenoid", fault = "control_high", letter = "B" }
+P0968 = { part = "pressure_solenoid", fault = "control_open", letter = "C" }
+P0969 = { part = "pressure_solenoid", fault = "control_range", letter = "C" }
+P0970 = { part = "pressure_solenoid", fault = "control_low", letter = "C" }
+P0971 = { part = "pressure_solenoid", fault = "control_high", letter = "C" }
+P0972 = { part = "shift_solenoid", fault = "control_range", letter = "A" }
+P0973 = { part = "shift_solenoid", fault = "control_low", letter = "A" }
+P0974 = { part = "shift_solenoid", fault = "control_high", letter = "A" }
+P0975 = { part = "shift_solenoid", fault = "control_range", letter = "B" }
+P0976 = { part = "shift_solenoid", fault = "control_low", letter = "B" }
+P0977 = { part = "shift_solenoid", fault = "control_high", letter = "B" }
+P0978 = { part = "shift_solenoid", fault = "control_range", letter = "C" }
+P0979 = { part = "shift_solenoid", fault = "control_low", letter = "C" }
+P0980 = { part = "shift_solenoid", fault = "control_high", letter = "C" }
+P0981 = { part = "shift_solenoid", fault = "control_range", letter = "D" }
+P0982 = { part = "shift_solenoid", fault = "control_low", letter = "D" }
+P0983 = { part = "shift_solenoid", fault = "control_high", letter = "D" }
+P0984 = { part = "shift_solenoid", fault = "control_range", letter = "E" }
+P0985 = { part = "shift_solenoid", fault = "control_low", letter = "E" }
+P0986 = { part = "shift_solenoid", fault = "control_high", letter = "E" }
+P0987 = { part = "transmission_pressure_sensor", fault = "circuit", letter = "E" }
+P0988 = { part = "transmission_pressure_sensor", fault = "range", letter = "E" }
+P0989 = { part = "transmission_pressure_sensor", fault = "low", letter = "E" }
+P0990 = { part = "transmission_pressure_sensor", fault = "high", letter = "E" }
+P0991 = { part = "transmission_pressure_sensor", fault = "intermittent", letter = "E" }
+P0992 = { part = "transmission_pressure_sensor", fault = "circuit", letter = "F" }
+P0993 = { part = "transmission_pressure_sensor", fault = "range", letter = "F" }
+P0994 = { part = "transmission_pressure_sensor", fault = "low", letter = "F" }
+P0995 = { part = "transmission_pressure_sensor", fault = "high", letter = "F" }
+P0996 = { part = "transmission_pressure_sensor", fault = "intermittent", letter = "F" }
+P0997 = { part = "shift_solenoid", fault = "control_range", letter = "F" }
+P0998 = { part = "shift_solenoid", fault = "control_low", letter = "F" }
+P0999 = { part = "shift_solenoid", fault = "control_high", letter = "F" }
+P0A01 = { part = "motor_coolant_temp", fault = "range", letter = "A" }
+P0A02 = { part = "motor_coolant_temp", fault = "low", letter = "A" }
+P0A03 = { part = "motor_coolant_temp", fault = "high", letter = "A" }
+P0A04 = { part = "motor_coolant_temp", fault = "intermittent", letter = "A" }
+P0A05 = { part = "motor_coolant_pump", fault = "control_open", letter = "A" }
+P0A06 = { part = "motor_coolant_pump", fault = "control_low", letter = "A" }
+P0A07 = { part = "motor_coolant_pump", fault = "control_high", letter = "A" }
+P0A08 = { part = "dcdc_status", fault = "circuit" }
+P0A09 = { part = "dcdc_status", fault = "low" }
+P0A10 = { part = "dcdc_status", fault = "high" }
+P0A11 = { part = "dcdc_enable", fault = "open" }
+P0A12 = { part = "dcdc_enable", fault = "low" }
+P0A13 = { part = "dcdc_enable", fault = "high" }
+P0A14 = { part = "engine_mount", fault = "control_open", letter = "A" }
+P0A15 = { part = "engine_mount", fault = "control_low", letter = "A" }
+P0A16 = { part = "engine_mount", fault = "control_high", letter = "A" }
+P0A17 = { part = "motor_torque", fault = "circuit" }
+P0A18 = { part = "motor_torque", fault = "range" }
+P0A19 = { part = "motor_torque", fault = "low" }
+P0A21 = { part = "motor_torque", fault = "intermittent" }
+P0A22 = { part = "generator_torque", fault = "circuit" }
+P0A23 = { part = "generator_torque", fault = "range" }
+P0A24 = { part = "generator_torque", fault = "low" }
+P0A25 = { part = "generator_torque", fault = "high" }
+P0A26 = { part = "generator_torque", fault = "intermittent" }
+P0A27 = { part = "hv_battery_off", fault = "circuit" }
+P0A28 = { part = "hv_battery_off", fault = "low" }
+P0A29 = { part = "hv_battery_off", fault = "high" }
+P2000 = { part = "nox_adsorber", fault = "efficiency_low", bank = 1 }
+P2001 = { part = "nox_adsorber", fault = "efficiency_low", bank = 2 }
+P2002 = { part = "particulate_filter", fault = "efficiency_low", bank = 1 }
+P2003 = { part = "particulate_filter", fault = "efficiency_low", bank = 2 }
+P2004 = { part = "runner", fault = "stuck_open", bank = 1 }
+P2005 = { part = "runner", fault = "stuck_open", bank = 2 }
+P2006 = { part = "runner", fault = "stuck_closed", bank = 1 }
+P2007 = { part = "runner", fault = "stuck_closed", bank = 2 }
+P2008 = { part = "runner", fault = "control_open", bank = 1 }
+P2009 = { part = "runner", fault = "control_low", bank = 1 }
+P2010 = { part = "runner", fault = "control_high", bank = 1 }
+P2011 = { part = "runner", fault = "control_open", bank = 2 }
+P2012 = { part = "runner", fault = "control_low", bank = 2 }
+P2013 = { part = "runner", fault = "control_high", bank = 2 }
+P2014 = { part = "runner_sensor", fault = "circuit", bank = 1 }
+P2015 = { part = "runner_sensor", fault = "range", bank = 1 }
+P2016 = { part = "runner_sensor", fault = "low", bank = 1 }
+P2017 = { part = "runner_sensor", fault = "high", bank = 1 }
+P2018 = { part = "runner_sensor", fault = "intermittent", bank = 1 }
+P2019 = { part = "runner_sensor", fault = "circuit", bank = 2 }
+P2020 = { part = "runner_sensor", fault = "range", bank = 2 }
+P2021 = { part = "runner_sensor", fault = "low", bank = 2 }
+P2022 = { part = "runner_sensor", fault = "high", bank = 2 }
+P2023 = { part = "runner_sensor", fault = "intermittent", bank = 2 }
+P2024 = { part = "evap_fuel_vapour_temp", fault = "circuit" }
+P2025 = { part = "evap_fuel_vapour_temp", fault = "performance" }
+P2026 = { part = "evap_fuel_vapour_temp", fault = "low_voltage" }
+P2027 = { part = "evap_fuel_vapour_temp", fault = "high_voltage" }
+P2028 = { part = "evap_fuel_vapour_temp", fault = "intermittent" }
+P2029 = { part = "fuel_heater", fault = "disabled" }
+P2030 = { part = "fuel_heater", fault = "performance" }
+P2031 = { part = "exhaust_temp_sensor", fault = "circuit", bank = 1, sensor = 2 }
+P2032 = { part = "exhaust_temp_sensor", fault = "low", bank = 1, sensor = 2 }
+P2033 = { part = "exhaust_temp_sensor", fault = "high", bank = 1, sensor = 2 }
+P2034 = { part = "exhaust_temp_sensor", fault = "circuit", bank = 2, sensor = 2 }
+P2035 = { part = "exhaust_temp_sensor", fault = "low", bank = 2, sensor = 2 }
+P2036 = { part = "exhaust_temp_sensor", fault = "high", bank = 2, sensor = 2 }
+P2037 = { part = "reductant_air_pressure", fault = "circuit", letter = "A" }
+P2038 = { part = "reductant_air_pressure", fault = "range", letter = "A" }
+P2039 = { part = "reductant_air_pressure", fault = "low", letter = "A" }
+P2040 = { part = "reductant_air_pressure", fault = "high", letter = "A" }
+P2041 = { part = "reductant_air_pressure", fault = "intermittent", letter = "A" }
+P2042 = { part = "reductant_temp", fault = "circuit", letter = "A" }
+P2043 = { part = "reductant_temp", fault = "range", letter = "A" }
+P2044 = { part = "reductant_temp", fault = "low", letter = "A" }
+P2045 = { part = "reductant_temp", fault = "high", letter = "A" }
+P2046 = { part = "reductant_temp", fault = "intermittent", letter = "A" }
+P2047 = { part = "reductant_valve", fault = "open", bank = 1, unit = 1 }
+P2048 = { part = "reductant_valve", fault = "low", bank = 1, unit = 1 }
+P2049 = { part = "reductant_valve", fault = "high", bank = 1, unit = 1 }
+P2050 = { part = "reductant_valve", fault = "open", bank = 2, unit = 1 }
+P2051 = { part = "reductant_valve", fault = "low", bank = 2, unit = 1 }
+P2052 = { part = "reductant_valve", fault = "high", bank = 2, unit = 1 }
+P2053 = { part = "reductant_valve", fault = "open", bank = 1, unit = 2 }
+P2054 = { part = "reductant_valve", fault = "low", bank = 1, unit = 2 }
+P2055 = { part = "reductant_valve", fault = "high", bank = 1, unit = 2 }
+P2056 = { part = "reductant_valve", fault = "open", bank = 2, unit = 2 }
+P2057 = { part = "reductant_valve", fault = "low", bank = 2, unit = 2 }
+P2058 = { part = "reductant_valve", fault = "high", bank = 2, unit = 2 }
+P2059 = { part = "reductant_air_pump", fault = "control_open" }
+P2060 = { part = "reductant_air_pump", fault = "control_low" }
+P2061 = { part = "reductant_air_pump", fault = "control_high" }
+P2062 = { part = "reductant_supply", fault = "control_open" }
+P2063 = { part = "reductant_supply", fault = "control_low" }
+P2064 = { part = "reductant_supply", fault = "control_high" }
+P2065 = { part = "fuel_level", fault = "circuit", letter = "B" }
+P2066 = { part = "fuel_level", fault = "performance", letter = "B" }
+P2067 = { part = "fuel_level", fault = "low", letter = "B" }
+P2068 = { part = "fuel_level", fault = "high", letter = "B" }
+P2069 = { part = "fuel_level", fault = "intermittent", letter = "B" }
+P2070 = { part = "tuning_valve", fault = "stuck_open", bank = 1 }
+P2071 = { part = "tuning_valve", fault = "stuck_closed", bank = 1 }
+P2075 = { part = "tuning_valve_sensor", fault = "circuit", bank = 1 }
+P2076 = { part = "tuning_valve_sensor", fault = "range", bank = 1 }
+P2077 = { part = "tuning_valve_sensor", fault = "low", bank = 1 }
+P2078 = { part = "tuning_valve_sensor", fault = "high", bank = 1 }
+P2079 = { part = "tuning_valve_sensor", fault = "intermittent", bank = 1 }
+P2080 = { part = "exhaust_temp_sensor", fault = "range", bank = 1, sensor = 1 }
+P2081 = { part = "exhaust_temp_sensor", fault = "intermittent", bank = 1, sensor = 1 }
+P2082 = { part = "exhaust_temp_sensor", fault = "range", bank = 2, sensor = 1 }
+P2083 = { part = "exhaust_temp_sensor", fault = "intermittent", bank = 2, sensor = 1 }
+P2084 = { part = "exhaust_temp_sensor", fault = "range", bank = 1, sensor = 2 }
+P2085 = { part = "exhaust_temp_sensor", fault = "intermittent", bank = 1, sensor = 2 }
+P2086 = { part = "exhaust_temp_sensor", fault = "range", bank = 2, sensor = 2 }
+P2087 = { part = "exhaust_temp_sensor", fault = "intermittent", bank = 2, sensor = 2 }
+P2088 = { part = "cam_actuator", fault = "control_low", bank = 1, letter = "A" }
+P2089 = { part = "cam_actuator", fault = "control_high", bank = 1, letter = "A" }
+P2090 = { part = "cam_actuator", fault = "control_low", bank = 1, letter = "B" }
+P2091 = { part = "cam_actuator", fault = "control_high", bank = 1, letter = "B" }
+P2092 = { part = "cam_actuator", fault = "control_low", bank = 2, letter = "A" }
+P2093 = { part = "cam_actuator", fault = "control_high", bank = 2, letter = "A" }
+P2094 = { part = "cam_actuator", fault = "control_low", bank = 2, letter = "B" }
+P2095 = { part = "cam_actuator", fault = "control_high", bank = 2, letter = "B" }
+P2096 = { part = "post_cat_trim", fault = "lean", bank = 1 }
+P2097 = { part = "post_cat_trim", fault = "rich", bank = 1 }
+P2098 = { part = "post_cat_trim", fault = "lean", bank = 2 }
+P2099 = { part = "post_cat_trim", fault = "rich", bank = 2 }
+P2100 = { part = "throttle_actuator_motor", fault = "open", letter = "A" }
+P2101 = { part = "throttle_actuator_motor", fault = "range", letter = "A" }
+P2102 = { part = "throttle_actuator_motor", fault = "low", letter = "A" }
+P2103 = { part = "throttle_actuator_motor", fault = "high", letter = "A" }
+P2104 = { part = "throttle_actuator_power", fault = "forced_idle" }
+P2105 = { part = "throttle_actuator_power", fault = "forced_stop" }
+P2106 = { part = "throttle_actuator_power", fault = "limited_power" }
+P2107 = { part = "throttle_actuator_processor", fault = "fault", letter = "A" }
+P2108 = { part = "throttle_actuator_module", fault = "performance", letter = "A" }
+P2109 = { part = "throttle_stop_min", fault = "performance", letter = "A" }
+P2110 = { part = "throttle_actuator_rpm", fault = "limited_rpm", letter = "A" }
+P2111 = { part = "throttle_actuator_rpm", fault = "stuck_open", letter = "A" }
+P2112 = { part = "throttle_actuator_rpm", fault = "stuck_closed", letter = "A" }
+P2113 = { part = "throttle_stop_min", fault = "performance", letter = "B" }
+P2114 = { part = "throttle_stop_min", fault = "performance", letter = "C" }
+P2115 = { part = "throttle_stop_min", fault = "performance", letter = "D" }
+P2116 = { part = "throttle_stop_min", fault = "performance", letter = "E" }
+P2118 = { part = "throttle_actuator_current", fault = "range", letter = "A" }
+P2119 = { part = "throttle_body", fault = "range", letter = "A" }
+P2120 = { part = "throttle_sensor", fault = "circuit", letter = "D" }
+P2121 = { part = "throttle_sensor", fault = "range", letter = "D" }
+P2122 = { part = "throttle_sensor", fault = "low", letter = "D" }
+P2123 = { part = "throttle_sensor", fault = "high", letter = "D" }
+P2124 = { part = "throttle_sensor", fault = "intermittent", letter = "D" }
+P2125 = { part = "throttle_sensor", fault = "circuit", letter = "E" }
+P2126 = { part = "throttle_sensor", fault = "range", letter = "E" }
+P2127 = { part = "throttle_sensor", fault = "low", letter = "E" }
+P2128 = { part = "throttle_sensor", fault = "high", letter = "E" }
+P2129 = { part = "throttle_sensor", fault = "intermittent", letter = "E" }
+P2130 = { part = "throttle_sensor", fault = "circuit", letter = "F" }
+P2131 = { part = "throttle_sensor", fault = "range", letter = "F" }
+P2132 = { part = "throttle_sensor", fault = "low", letter = "F" }
+P2133 = { part = "throttle_sensor", fault = "high", letter = "F" }
+P2134 = { part = "throttle_sensor", fault = "intermittent", letter = "F" }
+P2135 = { part = "throttle_sensor", fault = "correlation", letter = "A/B" }
+P2136 = { part = "throttle_sensor", fault = "correlation", letter = "A/C" }
+P2137 = { part = "throttle_sensor", fault = "correlation", letter = "B/C" }
+P2138 = { part = "throttle_sensor", fault = "correlation", letter = "D/E" }
+P2139 = { part = "throttle_sensor", fault = "correlation", letter = "D/F" }
+P2140 = { part = "throttle_sensor", fault = "correlation", letter = "E/F" }
+P2141 = { part = "egr_throttle", fault = "control_low" }
+P2142 = { part = "egr_throttle", fault = "control_high" }
+P2143 = { part = "egr_vent", fault = "control_open" }
+P2144 = { part = "egr_vent", fault = "control_low" }
+P2145 = { part = "egr_vent", fault = "control_high" }
+P2146 = { part = "fuel_injector_group", fault = "open", letter = "A" }
+P2147 = { part = "fuel_injector_group", fault = "low", letter = "A" }
+P2148 = { part = "fuel_injector_group", fault = "high", letter = "A" }
+P2149 = { part = "fuel_injector_group", fault = "open", letter = "B" }
+P2150 = { part = "fuel_injector_group", fault = "low", letter = "B" }
+P2151 = { part = "fuel_injector_group", fault = "high", letter = "B" }
+P2152 = { part = "fuel_injector_group", fault = "open", letter = "C" }
+P2153 = { part = "fuel_injector_group", fault = "low", letter = "C" }
+P2154 = { part = "fuel_injector_group", fault = "high", letter = "C" }
+P2155 = { part = "fuel_injector_group", fault = "open", letter = "D" }
+P2156 = { part = "fuel_injector_group", fault = "low", letter = "D" }
+P2157 = { part = "fuel_injector_group", fault = "high", letter = "D" }
+P2158 = { part = "vehicle_speed", fault = "circuit", letter = "B" }
+P2159 = { part = "vehicle_speed", fault = "range", letter = "B" }
+P2160 = { part = "vehicle_speed", fault = "low", letter = "B" }
+P2161 = { part = "vehicle_speed", fault = "intermittent_or_high", letter = "B" }
+P2162 = { part = "vehicle_speed", fault = "correlation", letter = "A/B" }
+P2163 = { part = "throttle_stop_max", fault = "performance", letter = "A" }
+P2164 = { part = "throttle_stop_max", fault = "performance", letter = "B" }
+P2165 = { part = "throttle_stop_max", fault = "performance", letter = "C" }
+P2166 = { part = "throttle_stop_max", fault = "performance", letter = "D" }
+P2167 = { part = "throttle_stop_max", fault = "performance", letter = "E" }
+P2168 = { part = "throttle_stop_max", fault = "performance", letter = "F" }
+P2169 = { part = "exhaust_pressure_vent", fault = "control_open" }
+P2170 = { part = "exhaust_pressure_vent", fault = "control_low" }
+P2171 = { part = "exhaust_pressure_vent", fault = "control_high" }
+P2172 = { part = "throttle_actuator_air", fault = "flow_jump_high" }
+P2173 = { part = "throttle_actuator_air", fault = "flow_high" }
+P2174 = { part = "throttle_actuator_air", fault = "flow_jump_low" }
+P2175 = { part = "throttle_actuator_air", fault = "flow_low_only" }
+P2176 = { part = "throttle_actuator_idle", fault = "not_learned", letter = "A" }
+P2177 = { part = "system_mixture", fault = "lean_off_idle", bank = 1 }
+P2178 = { part = "system_mixture", fault = "rich_off_idle", bank = 1 }
+P2179 = { part = "system_mixture", fault = "lean_off_idle", bank = 2 }
+P2180 = { part = "system_mixture", fault = "rich_off_idle", bank = 2 }
+P2181 = { part = "cooling", fault = "performance" }
+P2182 = { part = "coolant_temp_sensor", fault = "circuit", number = "2" }
+P2183 = { part = "coolant_temp_sensor", fault = "range", number = "2" }
+P2184 = { part = "coolant_temp_sensor", fault = "low", number = "2" }
+P2185 = { part = "coolant_temp_sensor", fault = "high", number = "2" }
+P2186 = { part = "coolant_temp_sensor", fault = "intermittent", number = "2" }
+P2187 = { part = "system_mixture", fault = "lean_at_idle", bank = 1 }
+P2188 = { part = "system_mixture", fault = "rich_at_idle", bank = 1 }
+P2189 = { part = "system_mixture", fault = "lean_at_idle", bank = 2 }
+P2190 = { part = "system_mixture", fault = "rich_at_idle", bank = 2 }
+P2191 = { part = "system_mixture", fault = "lean_at_load", bank = 1 }
+P2192 = { part = "system_mixture", fault = "rich_at_load", bank = 1 }
+P2193 = { part = "system_mixture", fault = "lean_at_load", bank = 2 }
+P2194 = { part = "system_mixture", fault = "rich_at_load", bank = 2 }
+P2195 = { part = "oxygen_sensor", fault = "stuck_lean", bank = 1, sensor = 1 }
+P2196 = { part = "oxygen_sensor", fault = "stuck_rich", bank = 1, sensor = 1 }
+P2197 = { part = "oxygen_sensor", fault = "stuck_lean", bank = 2, sensor = 1 }
+P2198 = { part = "oxygen_sensor", fault = "stuck_rich", bank = 2, sensor = 1 }
+P2199 = { part = "intake_air_temp_sensor", fault = "correlation", number = "1/2" }
+P2200 = { part = "nox_sensor", fault = "circuit", bank = 1, sensor = 1 }
+P2201 = { part = "nox_sensor", fault = "range", bank = 1, sensor = 1 }
+P2202 = { part = "nox_sensor", fault = "low", bank = 1, sensor = 1 }
+P2203 = { part = "nox_sensor", fault = "high", bank = 1, sensor = 1 }
+P2204 = { part = "nox_sensor", fault = "intermittent", bank = 1, sensor = 1 }
+P2205 = { part = "nox_sensor_heater", fault = "control_open", bank = 1, sensor = 1 }
+P2206 = { part = "nox_sensor_heater", fault = "control_low", bank = 1, sensor = 1 }
+P2207 = { part = "nox_sensor_heater", fault = "control_high", bank = 1, sensor = 1 }
+P2208 = { part = "nox_sensor_heater_sense", fault = "circuit", bank = 1, sensor = 1 }
+P2210 = { part = "nox_sensor_heater_sense", fault = "low", bank = 1, sensor = 1 }
+P2211 = { part = "nox_sensor_heater_sense", fault = "high", bank = 1, sensor = 1 }
+P2212 = { part = "nox_sensor_heater_sense", fault = "intermittent", bank = 1, sensor = 1 }
+P2213 = { part = "nox_sensor", fault = "circuit", bank = 2 }
+P2215 = { part = "nox_sensor", fault = "low", bank = 2 }
+P2216 = { part = "nox_sensor", fault = "high", bank = 2 }
+P2217 = { part = "nox_sensor", fault = "intermittent", bank = 2 }
+P2218 = { part = "nox_sensor_heater", fault = "control_open", bank = 2 }
+P2219 = { part = "nox_sensor_heater", fault = "control_low", bank = 2 }
+P2220 = { part = "nox_sensor_heater", fault = "control_high", bank = 2 }
+P2221 = { part = "nox_sensor_heater_sense", fault = "circuit", bank = 2 }
+P2222 = { part = "nox_sensor_heater_sense", fault = "range", bank = 2 }
+P2223 = { part = "nox_sensor_heater_sense", fault = "low", bank = 2 }
+P2224 = { part = "nox_sensor_heater_sense", fault = "high", bank = 2 }
+P2225 = { part = "nox_sensor_heater_sense", fault = "intermittent", bank = 2 }
+P2226 = { part = "barometric_sensor", fault = "circuit", letter = "A" }
+P2227 = { part = "barometric_sensor", fault = "range", letter = "A" }
+P2228 = { part = "barometric_sensor", fault = "low", letter = "A" }
+P2229 = { part = "barometric_sensor", fault = "high", letter = "A" }
+P2230 = { part = "barometric_sensor", fault = "intermittent", letter = "A" }
+P2231 = { part = "oxygen_sensor_short", fault = "shorted_to_heater", bank = 1, sensor = 1 }
+P2232 = { part = "oxygen_sensor_short", fault = "shorted_to_heater", bank = 1, sensor = 2 }
+P2233 = { part = "oxygen_sensor_short", fault = "shorted_to_heater", bank = 1, sensor = 3 }
+P2235 = { part = "oxygen_sensor_short", fault = "shorted_to_heater", bank = 2, sensor = 2 }
+P2236 = { part = "oxygen_sensor_short", fault = "shorted_to_heater", bank = 2, sensor = 3 }
+P2237 = { part = "oxygen_sensor_positive", fault = "control_open", bank = 1, sensor = 1 }
+P2238 = { part = "oxygen_sensor_positive", fault = "control_low", bank = 1, sensor = 1 }
+P2240 = { part = "oxygen_sensor_positive", fault = "control_open", bank = 2, sensor = 1 }
+P2241 = { part = "oxygen_sensor_positive", fault = "control_low", bank = 2, sensor = 1 }
+P2242 = { part = "oxygen_sensor_positive", fault = "control_high", bank = 2, sensor = 1 }
+P2243 = { part = "oxygen_sensor_reference", fault = "open", bank = 1, sensor = 1 }
+P2244 = { part = "oxygen_sensor_reference", fault = "performance", bank = 1, sensor = 1 }
+P2245 = { part = "oxygen_sensor_reference", fault = "low", bank = 1, sensor = 1 }
+P2246 = { part = "oxygen_sensor_reference", fault = "high", bank = 1, sensor = 1 }
+P2247 = { part = "oxygen_sensor_reference", fault = "open", bank = 2, sensor = 1 }
+P2248 = { part = "oxygen_sensor_reference", fault = "performance", bank = 2, sensor = 1 }
+P2249 = { part = "oxygen_sensor_reference", fault = "low", bank = 2, sensor = 1 }
+P2250 = { part = "oxygen_sensor_reference", fault = "high", bank = 2, sensor = 1 }
+P2251 = { part = "oxygen_sensor_negative", fault = "control_open", bank = 1, sensor = 1 }
+P2252 = { part = "oxygen_sensor_negative", fault = "control_low", bank = 1, sensor = 1 }
+P2253 = { part = "oxygen_sensor_negative", fault = "control_high", bank = 1, sensor = 1 }
+P2255 = { part = "oxygen_sensor_negative", fault = "control_low", bank = 2, sensor = 1 }
+P2256 = { part = "oxygen_sensor_negative", fault = "control_high", bank = 2, sensor = 1 }
+P2257 = { part = "secondary_air_control", fault = "low", letter = "A" }
+P2258 = { part = "secondary_air_control", fault = "high", letter = "A" }
+P2259 = { part = "secondary_air_control", fault = "low", letter = "B" }
+P2260 = { part = "secondary_air_control", fault = "high", letter = "B" }
+P2261 = { part = "turbo_bypass_mechanical", fault = "mechanical", letter = "A" }
+P2262 = { part = "boost_pressure", fault = "not_built", letter = "A" }
+P2263 = { part = "boost_system", fault = "performance", letter = "A" }
+P2264 = { part = "water_in_fuel", fault = "circuit", letter = "A" }
+P2265 = { part = "water_in_fuel", fault = "range", letter = "A" }
+P2266 = { part = "water_in_fuel", fault = "low", letter = "A" }
+P2267 = { part = "water_in_fuel", fault = "high", letter = "A" }
+P2268 = { part = "water_in_fuel", fault = "intermittent", letter = "A" }
+P2269 = { part = "water_in_fuel", fault = "water_found", letter = "A" }
+P2270 = { part = "oxygen_sensor", fault = "stuck_lean", bank = 1, sensor = 2 }
+P2271 = { part = "oxygen_sensor", fault = "stuck_rich", bank = 1, sensor = 2 }
+P2272 = { part = "oxygen_sensor", fault = "stuck_lean", bank = 2, sensor = 2 }
+P2273 = { part = "oxygen_sensor", fault = "stuck_rich", bank = 2, sensor = 2 }
+P2274 = { part = "oxygen_sensor", fault = "stuck_lean", bank = 1, sensor = 3 }
+P2275 = { part = "oxygen_sensor", fault = "stuck_rich", bank = 1, sensor = 3 }
+P2276 = { part = "oxygen_sensor", fault = "stuck_lean", bank = 2, sensor = 3 }
+P2277 = { part = "oxygen_sensor", fault = "stuck_rich", bank = 2, sensor = 3 }
+P2278 = { part = "oxygen_sensor_pair", fault = "swapped", sensor = 3 }
+P2279 = { part = "intake_leak", fault = "leak", bank = 1 }
+P2280 = { part = "air_filter_to_maf", fault = "leak_or_blocked", bank = 1 }
+P2281 = { part = "air_leak_maf_throttle", fault = "leak" }
+P2282 = { part = "air_leak_throttle_valves", fault = "leak" }
+P2283 = { part = "injector_pressure_sensor", fault = "circuit" }
+P2284 = { part = "injector_pressure_sensor", fault = "range" }
+P2285 = { part = "injector_pressure_sensor", fault = "low" }
+P2286 = { part = "injector_pressure_sensor", fault = "high" }
+P2287 = { part = "injector_pressure_sensor", fault = "intermittent" }
+P2288 = { part = "injector_pressure", fault = "above_limit" }
+P2289 = { part = "injector_pressure_off", fault = "above_limit" }
+P2290 = { part = "injector_pressure", fault = "below_limit" }
+P2291 = { part = "injector_pressure_cranking", fault = "below_limit" }
+P2292 = { part = "injector_pressure", fault = "erratic" }
+P2293 = { part = "fuel_pressure_regulator", fault = "performance", letter = "B" }
+P2294 = { part = "fuel_pressure_regulator", fault = "control_open", letter = "B" }
+P2295 = { part = "fuel_pressure_regulator", fault = "control_low", letter = "B" }
+P2296 = { part = "fuel_pressure_regulator", fault = "control_high", letter = "B" }
+P2297 = { part = "oxygen_sensor_decel", fault = "range", bank = 1, sensor = 1 }
+P2298 = { part = "oxygen_sensor_decel", fault = "range", bank = 2, sensor = 1 }
+P2299 = { part = "brake_pedal_vs_accelerator", fault = "both_pressed" }
+P2300 = { part = "ignition_coil_primary", fault = "control_low", letter = "A" }
+P2301 = { part = "ignition_coil_primary", fault = "control_high", letter = "A" }
+P2302 = { part = "ignition_coil_secondary", fault = "circuit", letter = "A" }
+P2303 = { part = "ignition_coil_primary", fault = "control_low", letter = "B" }
+P2304 = { part = "ignition_coil_primary", fault = "control_high", letter = "B" }
+P2305 = { part = "ignition_coil_secondary", fault = "circuit", letter = "B" }
+P2306 = { part = "ignition_coil_primary", fault = "control_low", letter = "C" }
+P2307 = { part = "ignition_coil_primary", fault = "control_high", letter = "C" }
+P2308 = { part = "ignition_coil_secondary", fault = "circuit", letter = "C" }
+P2309 = { part = "ignition_coil_primary", fault = "control_low", letter = "D" }
+P2310 = { part = "ignition_coil_primary", fault = "control_high", letter = "D" }
+P2311 = { part = "ignition_coil_secondary", fault = "circuit", letter = "D" }
+P2312 = { part = "ignition_coil_primary", fault = "control_low", letter = "E" }
+P2313 = { part = "ignition_coil_primary", fault = "control_high", letter = "E" }
+P2314 = { part = "ignition_coil_secondary", fault = "circuit", letter = "E" }
+P2315 = { part = "ignition_coil_primary", fault = "control_low", letter = "F" }
+P2316 = { part = "ignition_coil_primary", fault = "control_high", letter = "F" }
+P2317 = { part = "ignition_coil_secondary", fault = "circuit", letter = "F" }
+P2318 = { part = "ignition_coil_primary", fault = "control_low", letter = "G" }
+P2319 = { part = "ignition_coil_primary", fault = "control_high", letter = "G" }
+P2320 = { part = "ignition_coil_secondary", fault = "circuit", letter = "G" }
+P2321 = { part = "ignition_coil_primary", fault = "control_low", letter = "H" }
+P2322 = { part = "ignition_coil_primary", fault = "control_high", letter = "H" }
+P2323 = { part = "ignition_coil_secondary", fault = "circuit", letter = "H" }
+P2324 = { part = "ignition_coil_primary", fault = "control_low", letter = "I" }
+P2325 = { part = "ignition_coil_primary", fault = "control_high", letter = "I" }
+P2326 = { part = "ignition_coil_secondary", fault = "circuit", letter = "I" }
+P2327 = { part = "ignition_coil_primary", fault = "control_low", letter = "J" }
+P2328 = { part = "ignition_coil_primary", fault = "control_high", letter = "J" }
+P2329 = { part = "ignition_coil_secondary", fault = "circuit", letter = "J" }
+P2330 = { part = "ignition_coil_primary", fault = "control_low", letter = "K" }
+P2331 = { part = "ignition_coil_primary", fault = "control_high", letter = "K" }
+P2332 = { part = "ignition_coil_secondary", fault = "circuit", letter = "K" }
+P2333 = { part = "ignition_coil_primary", fault = "control_low", letter = "L" }
+P2334 = { part = "ignition_coil_primary", fault = "control_high", letter = "L" }
+P2335 = { part = "ignition_coil_secondary", fault = "circuit", letter = "L" }
+P2336 = { part = "knock_cylinder", fault = "above_threshold", cylinder = 1 }
+P2337 = { part = "knock_cylinder", fault = "above_threshold", cylinder = 2 }
+P2338 = { part = "knock_cylinder", fault = "above_threshold", cylinder = 3 }
+P2339 = { part = "knock_cylinder", fault = "above_threshold", cylinder = 4 }
+P2340 = { part = "knock_cylinder", fault = "above_threshold", cylinder = 5 }
+P2341 = { part = "knock_cylinder", fault = "above_threshold", cylinder = 6 }
+P2342 = { part = "knock_cylinder", fault = "above_threshold", cylinder = 7 }
+P2343 = { part = "knock_cylinder", fault = "above_threshold", cylinder = 8 }
+P2344 = { part = "knock_cylinder", fault = "above_threshold", cylinder = 9 }
+P2345 = { part = "knock_cylinder", fault = "above_threshold", cylinder = 10 }
+P2346 = { part = "knock_cylinder", fault = "above_threshold", cylinder = 11 }
+P2347 = { part = "knock_cylinder", fault = "above_threshold", cylinder = 12 }
+P2400 = { part = "evap_leak_pump", fault = "control_open" }
+P2401 = { part = "evap_leak_pump", fault = "control_low" }
+P2402 = { part = "evap_leak_pump", fault = "control_high" }
+P2403 = { part = "evap_leak_pump_sense", fault = "open" }
+P2404 = { part = "evap_leak_pump_sense", fault = "range" }
+P2405 = { part = "evap_leak_pump_sense", fault = "low" }
+P2406 = { part = "evap_leak_pump_sense", fault = "high" }
+P2407 = { part = "evap_leak_pump_sense", fault = "intermittent" }
+P2408 = { part = "fuel_cap_sensor", fault = "circuit" }
+P2409 = { part = "fuel_cap_sensor", fault = "range" }
+P2410 = { part = "fuel_cap_sensor", fault = "low" }
+P2411 = { part = "fuel_cap_sensor", fault = "high" }
+P2412 = { part = "fuel_cap_sensor", fault = "intermittent" }
+P2413 = { part = "egr", fault = "performance" }
+P2414 = { part = "oxygen_sensor_sample", fault = "error", bank = 1, sensor = 1 }
+P2415 = { part = "oxygen_sensor_sample", fault = "error", bank = 2, sensor = 1 }
+P2416 = { part = "oxygen_sensor_pair_23", fault = "swapped", bank = 1 }
+P2417 = { part = "oxygen_sensor_pair_23", fault = "swapped", bank = 2 }
+P2418 = { part = "evap_switching_valve", fault = "control_open" }
+P2419 = { part = "evap_switching_valve", fault = "control_low" }
+P2420 = { part = "evap_switching_valve", fault = "control_high" }
+P2421 = { part = "evap_vent_valve", fault = "stuck_open" }
+P2422 = { part = "evap_vent_valve", fault = "stuck_closed" }
+P2423 = { part = "catalyst_hc", fault = "efficiency_low", bank = 1 }
+P2424 = { part = "catalyst_hc", fault = "efficiency_low", bank = 2 }
+P2425 = { part = "egr_cooling", fault = "control_open" }
+P2426 = { part = "egr_cooling", fault = "control_low" }
+P2427 = { part = "egr_cooling", fault = "control_high" }
+P2428 = { part = "exhaust_temp", fault = "above_limit", bank = 1 }
+P2429 = { part = "exhaust_temp", fault = "above_limit", bank = 2 }
+P2430 = { part = "secondary_air_pressure", fault = "circuit", bank = 1 }
+P2431 = { part = "secondary_air_pressure", fault = "range", bank = 1 }
+P2432 = { part = "secondary_air_pressure", fault = "low", bank = 1 }
+P2433 = { part = "secondary_air_pressure", fault = "high", bank = 1 }
+P2434 = { part = "secondary_air_pressure", fault = "intermittent", bank = 1 }
+P2435 = { part = "secondary_air_pressure", fault = "circuit", bank = 2 }
+P2436 = { part = "secondary_air_pressure", fault = "range", bank = 2 }
+P2437 = { part = "secondary_air_pressure", fault = "low", bank = 2 }
+P2438 = { part = "secondary_air_pressure", fault = "high", bank = 2 }
+P2439 = { part = "secondary_air_pressure", fault = "intermittent", bank = 2 }
+P2440 = { part = "secondary_air_valve", fault = "stuck_open", bank = 1 }
+P2441 = { part = "secondary_air_valve", fault = "stuck_closed", bank = 1 }
+P2442 = { part = "secondary_air_valve", fault = "stuck_open", bank = 2 }
+P2443 = { part = "secondary_air_valve", fault = "stuck_closed", bank = 2 }
+P2444 = { part = "secondary_air_pump", fault = "stuck_on", bank = 1 }
+P2445 = { part = "secondary_air_pump", fault = "stuck_off", bank = 1 }
+P2446 = { part = "secondary_air_pump", fault = "stuck_on", bank = 2 }
+P2447 = { part = "secondary_air_pump", fault = "stuck_off", bank = 2 }
+P2500 = { part = "generator_lamp_terminal", fault = "low" }
+P2501 = { part = "generator_lamp_terminal", fault = "high" }
+P2502 = { part = "charging", fault = "fault" }
+P2503 = { part = "charging", fault = "fault" }
+P2504 = { part = "charging", fault = "fault" }
+P2505 = { part = "ecm_power_input", fault = "fault" }
+P2506 = { part = "ecm_power_input", fault = "range" }
+P2507 = { part = "ecm_power_input", fault = "reads_low" }
+P2508 = { part = "ecm_power_input", fault = "reads_high" }
+P2509 = { part = "ecm_power_input", fault = "intermittent" }
+P2510 = { part = "ecm_power_relay_sense", fault = "range" }
+P2511 = { part = "ecm_power_relay_sense", fault = "intermittent" }
+P2512 = { part = "event_recorder", fault = "open" }
+P2513 = { part = "event_recorder", fault = "low" }
+P2514 = { part = "event_recorder", fault = "high" }
+P2515 = { part = "ac_refrigerant_pressure", fault = "circuit", letter = "B" }
+P2516 = { part = "ac_refrigerant_pressure", fault = "range", letter = "B" }
+P2517 = { part = "ac_refrigerant_pressure", fault = "low", letter = "B" }
+P2518 = { part = "ac_refrigerant_pressure", fault = "high", letter = "B" }
+P2519 = { part = "ac_request", fault = "circuit", letter = "A" }
+P2520 = { part = "ac_request", fault = "low", letter = "A" }
+P2521 = { part = "ac_request", fault = "high", letter = "A" }
+P2522 = { part = "ac_request", fault = "circuit", letter = "B" }
+P2523 = { part = "ac_request", fault = "low", letter = "B" }
+P2524 = { part = "ac_request", fault = "high", letter = "B" }
+P2525 = { part = "vacuum_reservoir", fault = "circuit" }
+P2526 = { part = "vacuum_reservoir", fault = "range" }
+P2527 = { part = "vacuum_reservoir", fault = "low" }
+P2528 = { part = "vacuum_reservoir", fault = "high" }
+P2529 = { part = "vacuum_reservoir", fault = "intermittent" }
+P2530 = { part = "ignition_switch_run", fault = "circuit" }
+P2531 = { part = "ignition_switch_run", fault = "low" }
+P2532 = { part = "ignition_switch_run", fault = "high" }
+P2533 = { part = "ignition_switch_start", fault = "circuit" }
+P2534 = { part = "ignition_switch_start", fault = "low" }
+P2535 = { part = "ignition_switch_start", fault = "high" }
+P2536 = { part = "ignition_switch_accessory", fault = "circuit" }
+P2537 = { part = "ignition_switch_accessory", fault = "low" }
+P2538 = { part = "ignition_switch_accessory", fault = "high" }
+P2539 = { part = "low_pressure_fuel_sensor", fault = "circuit" }
+P2540 = { part = "low_pressure_fuel_sensor", fault = "range" }
+P2541 = { part = "low_pressure_fuel_sensor", fault = "low" }
+P2542 = { part = "low_pressure_fuel_sensor", fault = "high" }
+P2543 = { part = "low_pressure_fuel_sensor", fault = "intermittent" }
+P2544 = { part = "torque_request", fault = "fault", letter = "A" }
+P2545 = { part = "torque_request", fault = "range", letter = "A" }
+P2546 = { part = "torque_request", fault = "reads_low", letter = "A" }
+P2547 = { part = "torque_request", fault = "reads_high", letter = "A" }
+P2548 = { part = "torque_request", fault = "fault", letter = "B" }
+P2549 = { part = "torque_request", fault = "range", letter = "B" }
+P2550 = { part = "torque_request", fault = "reads_low", letter = "B" }
+P2551 = { part = "torque_request", fault = "reads_high", letter = "B" }
+P2552 = { part = "throttle_fuel_inhibit", fault = "circuit", letter = "A" }
+P2553 = { part = "throttle_fuel_inhibit", fault = "range", letter = "A" }
+P2554 = { part = "throttle_fuel_inhibit", fault = "low", letter = "A" }
+P2555 = { part = "throttle_fuel_inhibit", fault = "high", letter = "A" }
+P2556 = { part = "coolant_level_sensor", fault = "circuit" }
+P2557 = { part = "coolant_level_sensor", fault = "range" }
+P2558 = { part = "coolant_level_sensor", fault = "low" }
+P2559 = { part = "coolant_level_sensor", fault = "high" }
+P2560 = { part = "coolant_level", fault = "reads_low" }
+P2561 = { part = "ac_mil_request", fault = "requested" }
+P2562 = { part = "boost_control_position", fault = "circuit", letter = "A" }
+P2563 = { part = "boost_control_position", fault = "range", letter = "A" }
+P2564 = { part = "boost_control_position", fault = "low", letter = "A" }
+P2565 = { part = "boost_control_position", fault = "high", letter = "A" }
+P2566 = { part = "boost_control_position", fault = "intermittent", letter = "A" }
+P2567 = { part = "doc_temp", fault = "circuit" }
+P2568 = { part = "doc_temp", fault = "range" }
+P2569 = { part = "doc_temp", fault = "low" }
+P2570 = { part = "doc_temp", fault = "high" }
+P2571 = { part = "doc_temp", fault = "intermittent" }
+P2572 = { part = "doc_sensor", fault = "circuit" }
+P2573 = { part = "doc_sensor", fault = "range" }
+P2574 = { part = "doc_sensor", fault = "low" }
+P2575 = { part = "doc_sensor", fault = "high" }
+P2576 = { part = "doc_sensor", fault = "intermittent" }
+P2577 = { part = "doc", fault = "efficiency_low" }
+P2600 = { part = "coolant_pump", fault = "control_open", letter = "A" }
+P2601 = { part = "coolant_pump", fault = "control_performance_or_stuck_off", letter = "A" }
+P2602 = { part = "coolant_pump", fault = "control_low", letter = "A" }
+P2603 = { part = "coolant_pump", fault = "control_high", letter = "A" }
+P2604 = { part = "intake_heater", fault = "range", letter = "A" }
+P2606 = { part = "intake_heater", fault = "range", letter = "B" }
+P2607 = { part = "intake_heater", fault = "low", letter = "B" }
+P2608 = { part = "intake_heater", fault = "high", letter = "B" }
+P2609 = { part = "intake_heater", fault = "performance" }
+P2610 = { part = "ecm_off_timer", fault = "performance" }
+P2611 = { part = "ac_refrigerant_valve", fault = "control_open", letter = "A" }
+P2612 = { part = "ac_refrigerant_valve", fault = "control_low", letter = "A" }
+P2613 = { part = "ac_refrigerant_valve", fault = "control_high", letter = "A" }
+P2614 = { part = "cam_signal_out", fault = "open", bank = 1, letter = "A" }
+P2615 = { part = "cam_signal_out", fault = "low", bank = 1, letter = "A" }
+P2616 = { part = "cam_signal_out", fault = "high", bank = 1, letter = "A" }
+P2617 = { part = "crank_signal_out", fault = "open" }
+P2618 = { part = "crank_signal_out", fault = "low" }
+P2619 = { part = "crank_signal_out", fault = "high" }
+P2620 = { part = "throttle_output", fault = "open" }
+P2621 = { part = "throttle_output", fault = "low" }
+P2622 = { part = "throttle_output", fault = "high" }
+P2623 = { part = "injector_pressure_regulator", fault = "open" }
+P2624 = { part = "injector_pressure_regulator", fault = "low" }
+P2625 = { part = "injector_pressure_regulator", fault = "high" }
+P2626 = { part = "oxygen_sensor_trim", fault = "open", bank = 1, sensor = 1 }
+P2628 = { part = "oxygen_sensor_trim", fault = "high", bank = 1, sensor = 1 }
+P2629 = { part = "oxygen_sensor_trim", fault = "open", bank = 2, sensor = 1 }
+P2631 = { part = "oxygen_sensor_trim", fault = "high", bank = 2, sensor = 1 }
+P2632 = { part = "fuel_pump", fault = "control_open", letter = "B" }
+P2633 = { part = "fuel_pump", fault = "control_low", letter = "B" }
+P2634 = { part = "fuel_pump", fault = "control_high", letter = "B" }
+P2635 = { part = "fuel_pump", fault = "low_flow", letter = "A" }
+P2636 = { part = "fuel_pump", fault = "low_flow", letter = "B" }
+P2637 = { part = "torque_feedback", fault = "fault", letter = "A" }
+P2638 = { part = "torque_feedback", fault = "range", letter = "A" }
+P2639 = { part = "torque_feedback", fault = "reads_low", letter = "A" }
+P2640 = { part = "torque_feedback", fault = "reads_high", letter = "A" }
+P2641 = { part = "torque_feedback", fault = "fault", letter = "B" }
+P2642 = { part = "torque_feedback", fault = "range", letter = "B" }
+P2643 = { part = "torque_feedback", fault = "reads_low", letter = "B" }
+P2644 = { part = "torque_feedback", fault = "reads_high", letter = "B" }
+P2645 = { part = "rocker_actuator", fault = "control_open", bank = 1, letter = "A" }
+P2646 = { part = "rocker_system", fault = "performance_or_stuck_off", bank = 1, letter = "A" }
+P2647 = { part = "rocker_system", fault = "stuck_on", bank = 1, letter = "A" }
+P2648 = { part = "rocker_actuator", fault = "control_low", bank = 1, letter = "A" }
+P2649 = { part = "rocker_actuator", fault = "control_high", bank = 1, letter = "A" }
+P2650 = { part = "rocker_actuator", fault = "control_open", bank = 1, letter = "B" }
+P2651 = { part = "rocker_system", fault = "performance_or_stuck_off", bank = 1, letter = "B" }
+P2652 = { part = "rocker_system", fault = "stuck_on", bank = 1, letter = "B" }
+P2653 = { part = "rocker_actuator", fault = "control_low", bank = 1, letter = "B" }
+P2654 = { part = "rocker_actuator", fault = "control_high", bank = 1, letter = "B" }
+P2655 = { part = "rocker_actuator", fault = "control_open", bank = 2, letter = "A" }
+P2656 = { part = "rocker_system", fault = "performance_or_stuck_off", bank = 2, letter = "A" }
+P2657 = { part = "rocker_system", fault = "stuck_on", bank = 2, letter = "A" }
+P2658 = { part = "rocker_actuator", fault = "control_low", bank = 2, letter = "A" }
+P2659 = { part = "rocker_actuator", fault = "control_high", bank = 2, letter = "A" }
+P2660 = { part = "rocker_actuator", fault = "control_open", bank = 2, letter = "B" }
+P2661 = { part = "rocker_system", fault = "performance_or_stuck_off", bank = 2, letter = "B" }
+P2662 = { part = "rocker_system", fault = "stuck_on", bank = 2, letter = "B" }
+P2663 = { part = "rocker_actuator", fault = "control_low", bank = 2, letter = "B" }
+P2664 = { part = "rocker_actuator", fault = "control_high", bank = 2, letter = "B" }
+P2665 = { part = "fuel_shutoff", fault = "control_open", letter = "B" }
+P2666 = { part = "fuel_shutoff", fault = "control_low", letter = "B" }
+P2667 = { part = "fuel_shutoff", fault = "control_high", letter = "B" }
+P2668 = { part = "fuel_mode_lamp", fault = "control_circuit" }
+P2669 = { part = "actuator_supply", fault = "open", letter = "B" }
+P2670 = { part = "actuator_supply", fault = "low", letter = "B" }
+P2671 = { part = "actuator_supply", fault = "high", letter = "B" }
+P2700 = { part = "transmission_friction", fault = "range", letter = "A" }
+P2701 = { part = "transmission_friction", fault = "range", letter = "B" }
+P2702 = { part = "transmission_friction", fault = "range", letter = "C" }
+P2703 = { part = "transmission_friction", fault = "range", letter = "D" }
+P2704 = { part = "transmission_friction", fault = "range", letter = "E" }
+P2705 = { part = "transmission_friction", fault = "range", letter = "F" }
+P2706 = { part = "shift_solenoid", fault = "fault", letter = "F" }
+P2707 = { part = "shift_solenoid", fault = "performance_or_stuck_off", letter = "F" }
+P2708 = { part = "shift_solenoid", fault = "stuck_on", letter = "F" }
+P2709 = { part = "shift_solenoid", fault = "electrical", letter = "F" }
+P2710 = { part = "shift_solenoid", fault = "intermittent", letter = "F" }
+P2711 = { part = "gearbox_disengage", fault = "dropped_out" }
+P2712 = { part = "hydraulic_leak", fault = "leaking" }
+P2713 = { part = "pressure_solenoid", fault = "fault", letter = "D" }
+P2714 = { part = "pressure_solenoid", fault = "performance_or_stuck_off", letter = "D" }
+P2715 = { part = "pressure_solenoid", fault = "stuck_on", letter = "D" }
+P2716 = { part = "pressure_solenoid", fault = "electrical", letter = "D" }
+P2717 = { part = "pressure_solenoid", fault = "intermittent", letter = "D" }
+P2718 = { part = "pressure_solenoid", fault = "control_open", letter = "D" }
+P2719 = { part = "pressure_solenoid", fault = "control_range", letter = "D" }
+P2720 = { part = "pressure_solenoid", fault = "control_low", letter = "D" }
+P2721 = { part = "pressure_solenoid", fault = "control_high", letter = "D" }
+P2722 = { part = "pressure_solenoid", fault = "fault", letter = "E" }
+P2723 = { part = "pressure_solenoid", fault = "performance_or_stuck_off", letter = "E" }
+P2724 = { part = "pressure_solenoid", fault = "stuck_on", letter = "E" }
+P2725 = { part = "pressure_solenoid", fault = "electrical", letter = "E" }
+P2726 = { part = "pressure_solenoid", fault = "intermittent", letter = "E" }
+P2727 = { part = "pressure_solenoid", fault = "control_open", letter = "E" }
+P2728 = { part = "pressure_solenoid", fault = "control_range", letter = "E" }
+P2729 = { part = "pressure_solenoid", fault = "control_low", letter = "E" }
+P2730 = { part = "pressure_solenoid", fault = "control_high", letter = "E" }
+P2731 = { part = "pressure_solenoid", fault = "fault", letter = "F" }
+P2732 = { part = "pressure_solenoid", fault = "performance_or_stuck_off", letter = "F" }
+P2733 = { part = "pressure_solenoid", fault = "stuck_on", letter = "F" }
+P2734 = { part = "pressure_solenoid", fault = "electrical", letter = "F" }
+P2735 = { part = "pressure_solenoid", fault = "intermittent", letter = "F" }
+P2736 = { part = "pressure_solenoid", fault = "control_open", letter = "F" }
+P2737 = { part = "pressure_solenoid", fault = "control_range", letter = "F" }
+P2738 = { part = "pressure_solenoid", fault = "control_low", letter = "F" }
+P2739 = { part = "pressure_solenoid", fault = "control_high", letter = "F" }
+P2740 = { part = "transmission_temp", fault = "circuit", letter = "B" }
+P2741 = { part = "transmission_temp", fault = "range", letter = "B" }
+P2742 = { part = "transmission_temp", fault = "low", letter = "B" }
+P2743 = { part = "transmission_temp", fault = "high", letter = "B" }
+P2744 = { part = "transmission_temp", fault = "intermittent", letter = "B" }
+P2745 = { part = "intermediate_shaft", fault = "circuit", letter = "B" }
+P2746 = { part = "intermediate_shaft", fault = "range", letter = "B" }
+P2747 = { part = "intermediate_shaft", fault = "no_signal", letter = "B" }
+P2748 = { part = "intermediate_shaft", fault = "intermittent", letter = "B" }
+P2749 = { part = "intermediate_shaft", fault = "circuit", letter = "C" }
+P2750 = { part = "intermediate_shaft", fault = "range", letter = "C" }
+P2751 = { part = "intermediate_shaft", fault = "no_signal", letter = "C" }
+P2752 = { part = "intermediate_shaft", fault = "intermittent", letter = "C" }
+P2753 = { part = "transmission_cooler", fault = "control_open" }
+P2754 = { part = "transmission_cooler", fault = "control_low" }
+P2755 = { part = "transmission_cooler", fault = "control_high" }
+P2756 = { part = "torque_converter_solenoid", fault = "fault" }
+P2757 = { part = "torque_converter_solenoid", fault = "control_performance_or_stuck_off" }
+P2758 = { part = "torque_converter_solenoid", fault = "control_stuck_on" }
+P2759 = { part = "torque_converter_solenoid", fault = "control_electrical" }
+P2760 = { part = "torque_converter_solenoid", fault = "control_intermittent" }
+P2761 = { part = "torque_converter_solenoid", fault = "control_open" }
+P2762 = { part = "torque_converter_solenoid", fault = "control_range" }
+P2763 = { part = "torque_converter_solenoid", fault = "control_high" }
+P2764 = { part = "torque_converter_solenoid", fault = "control_low" }
+P2765 = { part = "turbine_shaft", fault = "circuit", letter = "B" }
+P2766 = { part = "turbine_shaft", fault = "range", letter = "B" }
+P2767 = { part = "turbine_shaft", fault = "no_signal", letter = "B" }
+P2768 = { part = "turbine_shaft", fault = "intermittent", letter = "B" }
+P2769 = { part = "torque_converter", fault = "low" }
+P2770 = { part = "torque_converter", fault = "high" }
+P2771 = { part = "four_wd_low_switch", fault = "circuit" }
+P2772 = { part = "four_wd_low_switch", fault = "range" }
+P2773 = { part = "four_wd_low_switch", fault = "low" }
+P2774 = { part = "four_wd_low_switch", fault = "high" }
+P2775 = { part = "upshift_switch", fault = "range" }
+P2776 = { part = "upshift_switch", fault = "low" }
+P2777 = { part = "upshift_switch", fault = "high" }
+P2778 = { part = "upshift_switch", fault = "intermittent" }
+P2779 = { part = "downshift_switch", fault = "range" }
+P2780 = { part = "downshift_switch", fault = "low" }
+P2781 = { part = "downshift_switch", fault = "high" }
+P2782 = { part = "downshift_switch", fault = "intermittent" }
+P2783 = { part = "torque_converter_temp", fault = "above_limit" }
+P2784 = { part = "turbine_shaft", fault = "correlation", letter = "A/B" }
+P2785 = { part = "clutch_actuator_temp", fault = "above_limit" }
+P2786 = { part = "gear_shift_actuator_temp", fault = "above_limit" }
+P2787 = { part = "clutch_temp", fault = "above_limit", letter = "A" }
+P2788 = { part = "auto_shift_learning", fault = "at_limit" }
+P2789 = { part = "clutch_learning", fault = "at_limit", letter = "A" }
+P2790 = { part = "gate_select_direction", fault = "circuit" }
+P2791 = { part = "gate_select_direction", fault = "low" }
+P2792 = { part = "gate_select_direction", fault = "high" }
+P2793 = { part = "gear_shift_direction", fault = "circuit" }
+P2794 = { part = "gear_shift_direction", fault = "low" }
+P2795 = { part = "gear_shift_direction", fault = "high" }
+P2A00 = { part = "oxygen_sensor", fault = "range", bank = 1, sensor = 1 }
+P2A01 = { part = "oxygen_sensor", fault = "range", bank = 1, sensor = 2 }
+P2A02 = { part = "oxygen_sensor", fault = "range", bank = 1, sensor = 3 }
+P2A03 = { part = "oxygen_sensor", fault = "range", bank = 2, sensor = 1 }
+P2A04 = { part = "oxygen_sensor", fault = "range", bank = 2, sensor = 2 }
+P2A05 = { part = "oxygen_sensor", fault = "range", bank = 2, sensor = 3 }
+P3401 = { part = "deactivation_valve", fault = "control_open", cylinder = 1 }
+P3402 = { part = "deactivation_valve", fault = "control_performance", cylinder = 1 }
+P3403 = { part = "deactivation_valve", fault = "control_low", cylinder = 1 }
+P3404 = { part = "deactivation_valve", fault = "control_high", cylinder = 1 }
+P3405 = { part = "exhaust_valve", fault = "control_open", cylinder = 1 }
+P3406 = { part = "exhaust_valve", fault = "control_performance", cylinder = 1 }
+P3407 = { part = "exhaust_valve", fault = "control_low", cylinder = 1 }
+P3408 = { part = "exhaust_valve", fault = "control_high", cylinder = 1 }
+P3409 = { part = "deactivation_valve", fault = "control_open", cylinder = 2 }
+P3410 = { part = "deactivation_valve", fault = "control_performance", cylinder = 2 }
+P3411 = { part = "deactivation_valve", fault = "control_low", cylinder = 2 }
+P3412 = { part = "deactivation_valve", fault = "control_high", cylinder = 2 }
+P3413 = { part = "exhaust_valve", fault = "control_open", cylinder = 2 }
+P3414 = { part = "exhaust_valve", fault = "control_performance", cylinder = 2 }
+P3415 = { part = "exhaust_valve", fault = "control_low", cylinder = 2 }
+P3416 = { part = "exhaust_valve", fault = "control_high", cylinder = 2 }
+P3417 = { part = "deactivation_valve", fault = "control_open", cylinder = 3 }
+P3418 = { part = "deactivation_valve", fault = "control_performance", cylinder = 3 }
+P3419 = { part = "deactivation_valve", fault = "control_low", cylinder = 3 }
+P3420 = { part = "deactivation_valve", fault = "control_high", cylinder = 3 }
+P3421 = { part = "exhaust_valve", fault = "control_open", cylinder = 3 }
+P3422 = { part = "exhaust_valve", fault = "control_performance", cylinder = 3 }
+P3423 = { part = "exhaust_valve", fault = "control_low", cylinder = 3 }
+P3424 = { part = "exhaust_valve", fault = "control_high", cylinder = 3 }
+P3425 = { part = "deactivation_valve", fault = "control_open", cylinder = 4 }
+P3426 = { part = "deactivation_valve", fault = "control_performance", cylinder = 4 }
+P3427 = { part = "deactivation_valve", fault = "control_low", cylinder = 4 }
+P3428 = { part = "deactivation_valve", fault = "control_high", cylinder = 4 }
+P3429 = { part = "exhaust_valve", fault = "control_open", cylinder = 4 }
+P3430 = { part = "exhaust_valve", fault = "control_performance", cylinder = 4 }
+P3431 = { part = "exhaust_valve", fault = "control_low", cylinder = 4 }
+P3432 = { part = "exhaust_valve", fault = "control_high", cylinder = 4 }
+P3433 = { part = "deactivation_valve", fault = "control_open", cylinder = 5 }
+P3434 = { part = "deactivation_valve", fault = "control_performance", cylinder = 5 }
+P3435 = { part = "deactivation_valve", fault = "control_low", cylinder = 5 }
+P3436 = { part = "deactivation_valve", fault = "control_high", cylinder = 5 }
+P3437 = { part = "exhaust_valve", fault = "control_open", cylinder = 5 }
+P3438 = { part = "exhaust_valve", fault = "control_performance", cylinder = 5 }
+P3439 = { part = "exhaust_valve", fault = "control_low", cylinder = 5 }
+P3440 = { part = "exhaust_valve", fault = "control_high", cylinder = 5 }
+P3441 = { part = "deactivation_valve", fault = "control_open", cylinder = 6 }
+P3442 = { part = "deactivation_valve", fault = "control_performance", cylinder = 6 }
+P3443 = { part = "deactivation_valve", fault = "control_low", cylinder = 6 }
+P3444 = { part = "deactivation_valve", fault = "control_high", cylinder = 6 }
+P3445 = { part = "exhaust_valve", fault = "control_open", cylinder = 6 }
+P3446 = { part = "exhaust_valve", fault = "control_performance", cylinder = 6 }
+P3447 = { part = "exhaust_valve", fault = "control_low", cylinder = 6 }
+P3448 = { part = "exhaust_valve", fault = "control_high", cylinder = 6 }
+P3449 = { part = "deactivation_valve", fault = "control_open", cylinder = 7 }
+P3450 = { part = "deactivation_valve", fault = "control_performance", cylinder = 7 }
+P3451 = { part = "deactivation_valve", fault = "control_low", cylinder = 7 }
+P3452 = { part = "deactivation_valve", fault = "control_high", cylinder = 7 }
+P3453 = { part = "exhaust_valve", fault = "control_open", cylinder = 7 }
+P3454 = { part = "exhaust_valve", fault = "control_performance", cylinder = 7 }
+P3455 = { part = "exhaust_valve", fault = "control_low", cylinder = 7 }
+P3456 = { part = "exhaust_valve", fault = "control_high", cylinder = 7 }
+P3457 = { part = "deactivation_valve", fault = "control_open", cylinder = 8 }
+P3458 = { part = "deactivation_valve", fault = "control_performance", cylinder = 8 }
+P3459 = { part = "deactivation_valve", fault = "control_low", cylinder = 8 }
+P3460 = { part = "deactivation_valve", fault = "control_high", cylinder = 8 }
+P3461 = { part = "exhaust_valve", fault = "control_open", cylinder = 8 }
+P3462 = { part = "exhaust_valve", fault = "control_performance", cylinder = 8 }
+P3463 = { part = "exhaust_valve", fault = "control_low", cylinder = 8 }
+P3464 = { part = "exhaust_valve", fault = "control_high", cylinder = 8 }
+P3465 = { part = "deactivation_valve", fault = "control_open", cylinder = 9 }
+P3466 = { part = "deactivation_valve", fault = "control_performance", cylinder = 9 }
+P3467 = { part = "deactivation_valve", fault = "control_low", cylinder = 9 }
+P3468 = { part = "deactivation_valve", fault = "control_high", cylinder = 9 }
+P3469 = { part = "exhaust_valve", fault = "control_open", cylinder = 9 }
+P3470 = { part = "exhaust_valve", fault = "control_performance", cylinder = 9 }
+P3471 = { part = "exhaust_valve", fault = "control_low", cylinder = 9 }
+P3472 = { part = "exhaust_valve", fault = "control_high", cylinder = 9 }
+P3473 = { part = "deactivation_valve", fault = "control_open", cylinder = 10 }
+P3474 = { part = "deactivation_valve", fault = "control_performance", cylinder = 10 }
+P3475 = { part = "deactivation_valve", fault = "control_low", cylinder = 10 }
+P3476 = { part = "deactivation_valve", fault = "control_high", cylinder = 10 }
+P3477 = { part = "exhaust_valve", fault = "control_open", cylinder = 10 }
+P3478 = { part = "exhaust_valve", fault = "control_performance", cylinder = 10 }
+P3479 = { part = "exhaust_valve", fault = "control_low", cylinder = 10 }
+P3480 = { part = "exhaust_valve", fault = "control_high", cylinder = 10 }
+P3483 = { part = "deactivation_valve", fault = "control_low", cylinder = 11 }
+P3485 = { part = "exhaust_valve", fault = "control_open", cylinder = 11 }
+P3488 = { part = "exhaust_valve", fault = "control_high", cylinder = 11 }
+P3489 = { part = "deactivation_valve", fault = "control_open", cylinder = 12 }
+P3490 = { part = "deactivation_valve", fault = "control_performance", cylinder = 12 }
+P3491 = { part = "deactivation_valve", fault = "control_low", cylinder = 12 }
+P3492 = { part = "deactivation_valve", fault = "control_high", cylinder = 12 }
+P3493 = { part = "exhaust_valve", fault = "control_open", cylinder = 12 }
+P3494 = { part = "exhaust_valve", fault = "control_performance", cylinder = 12 }
+P3495 = { part = "exhaust_valve", fault = "control_low", cylinder = 12 }
+P3496 = { part = "exhaust_valve", fault = "control_high", cylinder = 12 }
+P3497 = { part = "cylinder_deactivation", fault = "fault", bank = 2 }
+U0001 = { part = "can_high", fault = "fault" }
+U0002 = { part = "can_high", fault = "performance" }
+U0003 = { part = "can_high_high", fault = "open" }
+U0004 = { part = "can_high_high", fault = "reads_low" }
+U0005 = { part = "can_high_high", fault = "reads_high" }
+U0006 = { part = "can_high_low", fault = "open" }
+U0007 = { part = "can_high_low", fault = "reads_low" }
+U0008 = { part = "can_high_low", fault = "reads_high" }
+U0009 = { part = "can_high_wires", fault = "wires_shorted" }
+U0010 = { part = "can_medium", fault = "fault" }
+U0011 = { part = "can_medium", fault = "performance" }
+U0012 = { part = "can_medium_high", fault = "open" }
+U0013 = { part = "can_medium_high", fault = "reads_low" }
+U0014 = { part = "can_medium_high", fault = "reads_high" }
+U0015 = { part = "can_medium_low", fault = "open" }
+U0016 = { part = "can_medium_low", fault = "reads_low" }
+U0017 = { part = "can_medium_low", fault = "reads_high" }
+U0018 = { part = "can_medium_wires", fault = "wires_shorted" }
+U0019 = { part = "can_low", fault = "fault" }
+U0020 = { part = "can_low", fault = "performance" }
+U0021 = { part = "can_low_high", fault = "open" }
+U0022 = { part = "can_low_high", fault = "reads_low" }
+U0023 = { part = "can_low_high", fault = "reads_high" }
+U0024 = { part = "can_low_low", fault = "open" }
+U0025 = { part = "can_low_low", fault = "reads_low" }
+U0026 = { part = "can_low_low", fault = "reads_high" }
+U0027 = { part = "can_low_wires", fault = "wires_shorted" }
+U0028 = { part = "bus", fault = "fault", letter = "A" }
+U0029 = { part = "bus", fault = "fault", letter = "A" }
+U0030 = { part = "bus_high", fault = "open", letter = "A" }
+U0031 = { part = "bus_high", fault = "reads_low", letter = "A" }
+U0032 = { part = "bus_high", fault = "reads_high", letter = "A" }
+U0033 = { part = "bus_low", fault = "open", letter = "A" }
+U0034 = { part = "bus_low", fault = "reads_low", letter = "A" }
+U0035 = { part = "bus_low", fault = "reads_high", letter = "A" }
+U0036 = { part = "bus_low_to_high", fault = "wires_shorted", letter = "A" }
+U0037 = { part = "bus", fault = "fault", letter = "B" }
+U0038 = { part = "bus", fault = "fault", letter = "B" }
+U0039 = { part = "bus_high", fault = "open", letter = "B" }
+U0040 = { part = "bus_high", fault = "reads_low", letter = "B" }
+U0041 = { part = "bus_high", fault = "reads_high", letter = "B" }
+U0042 = { part = "bus_low", fault = "open", letter = "B" }
+U0043 = { part = "bus_low", fault = "reads_low", letter = "B" }
+U0044 = { part = "bus_low", fault = "reads_high", letter = "B" }
+U0045 = { part = "bus_low_to_high", fault = "wires_shorted", letter = "B" }
+U0046 = { part = "bus", fault = "fault", letter = "C" }
+U0047 = { part = "bus", fault = "fault", letter = "C" }
+U0048 = { part = "bus_high", fault = "open", letter = "C" }
+U0049 = { part = "bus_high", fault = "reads_low", letter = "C" }
+U0050 = { part = "bus_high", fault = "reads_high", letter = "C" }
+U0051 = { part = "bus_low", fault = "open", letter = "C" }
+U0052 = { part = "bus_low", fault = "reads_low", letter = "C" }
+U0053 = { part = "bus_low", fault = "reads_high", letter = "C" }
+U0054 = { part = "bus_low_to_high", fault = "wires_shorted", letter = "C" }
+U0055 = { part = "bus", fault = "fault", letter = "D" }
+U0057 = { part = "bus_high", fault = "open", letter = "D" }
+U0065 = { part = "bus", fault = "fault", letter = "E" }
+U0066 = { part = "bus_high", fault = "open", letter = "E" }
+U0067 = { part = "bus_high", fault = "reads_low", letter = "E" }
+U0068 = { part = "bus_high", fault = "reads_high", letter = "E" }
+U0070 = { part = "bus_low", fault = "reads_low", letter = "E" }
+U0071 = { part = "bus_low", fault = "reads_high", letter = "E" }
+U0100 = { part = "module", fault = "lost_communication", letter = "A", module = "engine_control_unit" }
+U0101 = { part = "module", fault = "lost_communication", module = "gearbox_control_unit" }
+U0102 = { part = "module", fault = "lost_communication", module = "transfer_case_unit" }
+U0103 = { part = "module", fault = "lost_communication", letter = "A", module = "gear_shift_control_unit" }
+U0104 = { part = "module", fault = "lost_communication", module = "cruise_control_unit" }
+U0105 = { part = "module", fault = "lost_communication", module = "injector_control_unit" }
+U0106 = { part = "module", fault = "lost_communication", number = "1", module = "glow_plug_control_unit" }
+U0108 = { part = "module", fault = "lost_communication", module = "alternative_fuel_control_unit" }
+U0109 = { part = "module", fault = "lost_communication", letter = "A", module = "fuel_pump_control_unit" }
+U0110 = { part = "module", fault = "lost_communication", letter = "A", module = "drive_motor_control_unit" }
+U0111 = { part = "module", fault = "lost_communication", letter = "A", module = "battery_energy_unit" }
+U0112 = { part = "module", fault = "lost_communication", letter = "B", module = "battery_energy_unit" }
+U0113 = { part = "module", fault = "lost_communication", module = "emissions_data" }
+U0114 = { part = "module", fault = "lost_communication", module = "four_wheel_drive_clutch_unit" }
+U0115 = { part = "module", fault = "lost_communication", letter = "B", module = "engine_control_unit" }
+U0121 = { part = "module", fault = "lost_communication", letter = "A", module = "abs_control_unit" }
+U0122 = { part = "module", fault = "lost_communication", module = "stability_control_unit" }
+U0123 = { part = "module", fault = "lost_communication", module = "yaw_rate_sensor" }
+U0124 = { part = "module", fault = "lost_communication", module = "side_acceleration_sensor" }
+U0125 = { part = "module", fault = "lost_communication", letter = "A", module = "acceleration_sensor_unit" }
+U0126 = { part = "module", fault = "lost_communication", module = "steering_angle_sensor" }
+U0127 = { part = "module", fault = "lost_communication", module = "tyre_pressure_unit" }
+U0128 = { part = "module", fault = "lost_communication", module = "parking_brake_unit" }
+U0129 = { part = "module", fault = "lost_communication", letter = "A", module = "brake_control_unit" }
+U0130 = { part = "module", fault = "lost_communication", module = "steering_effort_unit" }
+U0131 = { part = "module", fault = "lost_communication", letter = "A", module = "power_steering_unit" }
+U0132 = { part = "module", fault = "lost_communication", letter = "A", module = "suspension_control_unit" }
+U0140 = { part = "module", fault = "lost_communication", module = "body_control_unit" }
+U0141 = { part = "module", fault = "lost_communication", letter = "A", module = "body_control_unit" }
+U0142 = { part = "module", fault = "lost_communication", letter = "B", module = "body_control_unit" }
+U0143 = { part = "module", fault = "lost_communication", letter = "C", module = "body_control_unit" }
+U0144 = { part = "module", fault = "lost_communication", letter = "D", module = "body_control_unit" }
+U0145 = { part = "module", fault = "lost_communication", letter = "E", module = "body_control_unit" }
+U0146 = { part = "module", fault = "lost_communication", letter = "A", module = "network_gateway" }
+U0147 = { part = "module", fault = "lost_communication", letter = "B", module = "network_gateway" }
+U0148 = { part = "module", fault = "lost_communication", letter = "C", module = "network_gateway" }
+U0149 = { part = "module", fault = "lost_communication", letter = "D", module = "network_gateway" }
+U0150 = { part = "module", fault = "lost_communication", letter = "E", module = "network_gateway" }
+U0151 = { part = "module", fault = "lost_communication", module = "airbag_control_unit" }
+U0152 = { part = "module", fault = "lost_communication", module = "left_side_airbag_unit" }
+U0153 = { part = "module", fault = "lost_communication", module = "right_side_airbag_unit" }
+U0154 = { part = "module", fault = "lost_communication", module = "seat_occupant_sensing_unit" }
+U0155 = { part = "module", fault = "lost_communication", module = "instrument_cluster" }
+U0156 = { part = "module", fault = "lost_communication", letter = "A", module = "information_display" }
+U0157 = { part = "module", fault = "lost_communication", letter = "B", module = "information_display" }
+U0158 = { part = "module", fault = "lost_communication", module = "head_up_display" }
+U0159 = { part = "module", fault = "lost_communication", letter = "A", module = "parking_aid_unit" }
+U0160 = { part = "module", fault = "lost_communication", module = "warning_sound_unit" }
+U0161 = { part = "module", fault = "lost_communication", module = "compass_unit" }
+U0162 = { part = "module", fault = "lost_communication", module = "navigation_display" }
+U0163 = { part = "module", fault = "lost_communication", module = "navigation_unit" }
+U0164 = { part = "module", fault = "lost_communication", module = "heating_and_air_conditioning_unit" }
+U0165 = { part = "module", fault = "lost_communication", module = "rear_heating_and_air_conditioning_unit" }
+U0166 = { part = "module", fault = "lost_communication", module = "auxiliary_heater_unit" }
+U0167 = { part = "module", fault = "lost_communication", module = "immobiliser_unit" }
+U0168 = { part = "module", fault = "lost_communication", module = "alarm_unit" }
+U0169 = { part = "module", fault = "lost_communication", module = "sunroof_control_unit" }
+U0170 = { part = "module", fault = "lost_communication", letter = "A", module = "airbag_sensor" }
+U0171 = { part = "module", fault = "lost_communication", letter = "B", module = "airbag_sensor" }
+U0172 = { part = "module", fault = "lost_communication", letter = "C", module = "airbag_sensor" }
+U0173 = { part = "module", fault = "lost_communication", letter = "D", module = "airbag_sensor" }
+U0174 = { part = "module", fault = "lost_communication", letter = "E", module = "airbag_sensor" }
+U0175 = { part = "module", fault = "lost_communication", letter = "F", module = "airbag_sensor" }
+U0176 = { part = "module", fault = "lost_communication", letter = "G", module = "airbag_sensor" }
+U0177 = { part = "module", fault = "lost_communication", letter = "H", module = "airbag_sensor" }
+U0178 = { part = "module", fault = "lost_communication", letter = "I", module = "airbag_sensor" }
+U0179 = { part = "module", fault = "lost_communication", letter = "J", module = "airbag_sensor" }
+U0180 = { part = "module", fault = "lost_communication", module = "automatic_lights_unit" }
+U0181 = { part = "module", fault = "lost_communication", letter = "A", module = "headlamp_levelling_unit" }
+U0182 = { part = "module", fault = "lost_communication", module = "front_lighting_unit" }
+U0183 = { part = "module", fault = "lost_communication", letter = "A", module = "rear_lighting_unit" }
+U0184 = { part = "module", fault = "lost_communication", module = "radio" }
+U0185 = { part = "module", fault = "lost_communication", module = "aerial_control_unit" }
+U0186 = { part = "module", fault = "lost_communication", letter = "A", module = "audio_amplifier" }
+U0187 = { part = "module", fault = "lost_communication", letter = "A", module = "disc_player_or_changer" }
+U0188 = { part = "module", fault = "lost_communication", letter = "B", module = "disc_player_or_changer" }
+U0189 = { part = "module", fault = "lost_communication", letter = "C", module = "disc_player_or_changer" }
+U0190 = { part = "module", fault = "lost_communication", letter = "D", module = "disc_player_or_changer" }
+U0191 = { part = "module", fault = "lost_communication", module = "television_unit" }
+U0192 = { part = "module", fault = "lost_communication", module = "onboard_computer" }
+U0193 = { part = "module", fault = "lost_communication", letter = "A", module = "digital_audio_unit" }
+U0194 = { part = "module", fault = "lost_communication", letter = "B", module = "digital_audio_unit" }
+U0195 = { part = "module", fault = "lost_communication", module = "subscription_radio_receiver" }
+U0196 = { part = "module", fault = "lost_communication", letter = "A", module = "rear_entertainment_unit" }
+U0197 = { part = "module", fault = "lost_communication", module = "telephone_unit" }
+U0198 = { part = "module", fault = "lost_communication", module = "telematics_unit" }
+U0199 = { part = "module", fault = "lost_communication", letter = "A", module = "door_control_unit" }
+U0200 = { part = "module", fault = "lost_communication", letter = "B", module = "door_control_unit" }
+U0201 = { part = "module", fault = "lost_communication", letter = "C", module = "door_control_unit" }
+U0202 = { part = "module", fault = "lost_communication", letter = "D", module = "door_control_unit" }
+U0203 = { part = "module", fault = "lost_communication", letter = "E", module = "door_control_unit" }
+U0204 = { part = "module", fault = "lost_communication", letter = "F", module = "door_control_unit" }
+U0205 = { part = "module", fault = "lost_communication", letter = "G", module = "door_control_unit" }
+U0206 = { part = "module", fault = "lost_communication", module = "folding_roof_unit" }
+U0207 = { part = "module", fault = "lost_communication", letter = "A", module = "opening_roof_control_unit" }
+U0208 = { part = "module", fault = "lost_communication", letter = "A", module = "seat_control_unit" }
+U0209 = { part = "module", fault = "lost_communication", letter = "B", module = "seat_control_unit" }
+U0210 = { part = "module", fault = "lost_communication", letter = "C", module = "seat_control_unit" }
+U0211 = { part = "module", fault = "lost_communication", letter = "D", module = "seat_control_unit" }
+U0212 = { part = "module", fault = "lost_communication", module = "steering_column_unit" }
+U0213 = { part = "module", fault = "lost_communication", letter = "A", module = "mirror_control_unit" }
+U0214 = { part = "module", fault = "lost_communication", module = "remote_key_function_unit" }
+U0215 = { part = "module", fault = "lost_communication", letter = "A", module = "door_switch_unit" }
+U0216 = { part = "module", fault = "lost_communication", letter = "B", module = "door_switch_unit" }
+U0217 = { part = "module", fault = "lost_communication", letter = "C", module = "door_switch_unit" }
+U0218 = { part = "module", fault = "lost_communication", letter = "D", module = "door_switch_unit" }
+U0219 = { part = "module", fault = "lost_communication", letter = "E", module = "door_switch_unit" }
+U0220 = { part = "module", fault = "lost_communication", letter = "F", module = "door_switch_unit" }
+U0221 = { part = "module", fault = "lost_communication", letter = "G", module = "door_switch_unit" }
+U0222 = { part = "module", fault = "lost_communication", letter = "A", module = "door_window_motor_unit" }
+U0223 = { part = "module", fault = "lost_communication", letter = "B", module = "door_window_motor_unit" }
+U0224 = { part = "module", fault = "lost_communication", letter = "C", module = "door_window_motor_unit" }
+U0225 = { part = "module", fault = "lost_communication", letter = "D", module = "door_window_motor_unit" }
+U0226 = { part = "module", fault = "lost_communication", letter = "E", module = "door_window_motor_unit" }
+U0227 = { part = "module", fault = "lost_communication", letter = "F", module = "door_window_motor_unit" }
+U0228 = { part = "module", fault = "lost_communication", letter = "G", module = "door_window_motor_unit" }
+U0229 = { part = "module", fault = "lost_communication", module = "steering_wheel_heater_unit" }
+U0230 = { part = "module", fault = "lost_communication", module = "tailgate_unit" }
+U0231 = { part = "module", fault = "lost_communication", module = "rain_sensor" }
+U0232 = { part = "module", fault = "lost_communication", letter = "A", module = "blind_spot_unit" }
+U0233 = { part = "module", fault = "lost_communication", letter = "B", module = "blind_spot_unit" }
+U0234 = { part = "module", fault = "lost_communication", module = "memory_settings_unit" }
+U0235 = { part = "module", fault = "lost_communication", module = "front_distance_sensor_single_or_middle" }
+U0300 = { part = "control_module_software", fault = "software_mismatch_self" }
+U0301 = { part = "module", fault = "software_mismatch", module = "engine_control_unit" }
+U0302 = { part = "module", fault = "software_mismatch", module = "gearbox_control_unit" }
+U0303 = { part = "module", fault = "software_mismatch", module = "transfer_case_unit" }
+U0304 = { part = "module", fault = "software_mismatch", letter = "A", module = "gear_shift_control_unit" }
+U0305 = { part = "module", fault = "software_mismatch", module = "cruise_control_unit" }
+U0307 = { part = "module", fault = "software_mismatch", number = "1", module = "glow_plug_control_unit" }
+U0308 = { part = "module", fault = "software_mismatch", module = "throttle_control_unit" }
+U0309 = { part = "module", fault = "software_mismatch", module = "alternative_fuel_control_unit" }
+U0310 = { part = "module", fault = "software_mismatch", module = "fuel_pump_control_unit" }
+U0311 = { part = "module", fault = "software_mismatch", module = "drive_motor_control_unit" }
+U0312 = { part = "module", fault = "software_mismatch", letter = "A", module = "battery_energy_unit" }
+U0313 = { part = "module", fault = "software_mismatch", letter = "B", module = "battery_energy_unit" }
+U0314 = { part = "module", fault = "software_mismatch", module = "four_wheel_drive_clutch_unit" }
+U0315 = { part = "module", fault = "software_mismatch", module = "abs_control_unit" }
+U0316 = { part = "module", fault = "software_mismatch", module = "stability_control_unit" }
+U0317 = { part = "module", fault = "software_mismatch", module = "parking_brake_unit" }
+U0318 = { part = "module", fault = "software_mismatch", letter = "A", module = "brake_control_unit" }
+U0319 = { part = "module", fault = "software_mismatch", module = "steering_effort_unit" }
+U0321 = { part = "module", fault = "software_mismatch", letter = "A", module = "suspension_control_unit" }
+U0323 = { part = "module", fault = "software_mismatch", module = "instrument_panel_unit" }
+U0324 = { part = "module", fault = "software_mismatch", module = "heating_and_air_conditioning_unit" }
+U0325 = { part = "module", fault = "software_mismatch", module = "auxiliary_heater_unit" }
+U0326 = { part = "module", fault = "software_mismatch", module = "immobiliser_unit" }
+U0327 = { part = "module", fault = "software_mismatch", module = "alarm_unit" }
+U0328 = { part = "module", fault = "software_mismatch", module = "steering_angle_sensor" }
+U0329 = { part = "module", fault = "software_mismatch", module = "steering_column_unit" }
+U0330 = { part = "module", fault = "software_mismatch", module = "tyre_pressure_unit" }
+U0331 = { part = "module", fault = "software_mismatch", letter = "A", module = "body_control_unit" }
+U0400 = { part = "invalid_data_any", fault = "invalid_data_any" }
+U0401 = { part = "module", fault = "invalid_data", letter = "A", module = "engine_control_unit" }
+U0402 = { part = "module", fault = "invalid_data", module = "gearbox_control_unit" }
+U0403 = { part = "module", fault = "invalid_data", module = "transfer_case_unit" }
+U0404 = { part = "module", fault = "invalid_data", letter = "A", module = "gear_shift_control_unit" }
+U0405 = { part = "module", fault = "invalid_data", module = "cruise_control_unit" }
+U0406 = { part = "module", fault = "invalid_data", module = "injector_control_unit" }
+U0407 = { part = "module", fault = "invalid_data", number = "1", module = "glow_plug_control_unit" }
+U0408 = { part = "module", fault = "invalid_data", module = "throttle_control_unit" }
+U0409 = { part = "module", fault = "invalid_data", module = "alternative_fuel_control_unit" }
+U0410 = { part = "module", fault = "invalid_data", letter = "A", module = "fuel_pump_control_unit" }
+U0411 = { part = "module", fault = "invalid_data", letter = "A", module = "drive_motor_control_unit" }
+U0412 = { part = "module", fault = "invalid_data", letter = "A", module = "battery_energy_unit" }
+U0413 = { part = "module", fault = "invalid_data", letter = "B", module = "battery_energy_unit" }
+U0414 = { part = "module", fault = "invalid_data", module = "four_wheel_drive_clutch_unit" }
+U0415 = { part = "module", fault = "invalid_data", module = "abs_control_unit" }
+U0416 = { part = "module", fault = "invalid_data", module = "stability_control_unit" }
+U0417 = { part = "module", fault = "invalid_data", module = "parking_brake_unit" }
+U0418 = { part = "module", fault = "invalid_data", letter = "A", module = "brake_control_unit" }
+U0419 = { part = "module", fault = "invalid_data", module = "steering_effort_unit" }
+U0420 = { part = "module", fault = "invalid_data", letter = "A", module = "power_steering_unit" }
+U0421 = { part = "module", fault = "invalid_data", letter = "A", module = "suspension_control_unit" }
+U0422 = { part = "module", fault = "invalid_data", module = "body_control_unit" }
+U0423 = { part = "module", fault = "invalid_data", module = "instrument_cluster" }
+U0424 = { part = "module", fault = "invalid_data", module = "heating_and_air_conditioning_unit" }
+U0425 = { part = "module", fault = "invalid_data", module = "auxiliary_heater_unit" }
+U0426 = { part = "module", fault = "invalid_data", module = "immobiliser_unit" }
+U0427 = { part = "module", fault = "invalid_data", module = "alarm_unit" }
+U0428 = { part = "module", fault = "invalid_data", module = "steering_angle_sensor" }
+U0429 = { part = "module", fault = "invalid_data", module = "steering_column_unit" }
+U0430 = { part = "module", fault = "invalid_data", module = "tyre_pressure_unit" }
+U0431 = { part = "module", fault = "invalid_data", letter = "A", module = "body_control_unit" }

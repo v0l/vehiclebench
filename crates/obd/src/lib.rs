@@ -1,5 +1,6 @@
 mod dtc;
 mod freeze;
+mod generic;
 mod meaning;
 mod monitors;
 mod pids;
@@ -10,6 +11,9 @@ pub use dtc::{Dtc, decode_dtcs, decode_vin, encode_dtcs};
 pub use freeze::{
     PID_FREEZE_DTC, SERVICE_FREEZE_FRAME, decode_freeze_dtc, decode_freeze_pid, encode_pid_value,
     freeze_supported,
+};
+pub use generic::{
+    Description, Location, TableError, generic_codes, generic_description, parse_generic_table,
 };
 pub use meaning::{Meaning, Range, dtc_meaning};
 pub use monitors::{
