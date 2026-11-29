@@ -117,7 +117,7 @@ fn run_network(args: &Args, profile: Profile, spec: &str) -> std::process::ExitC
     std::process::ExitCode::SUCCESS
 }
 
-#[cfg(feature = "socketcan")]
+#[cfg(all(feature = "socketcan", target_os = "linux"))]
 fn bridge(
     runner: &can_net_sim::Runner,
     interface: Option<&str>,
@@ -130,7 +130,7 @@ fn bridge(
     }
 }
 
-#[cfg(not(feature = "socketcan"))]
+#[cfg(not(all(feature = "socketcan", target_os = "linux")))]
 fn bridge(_runner: &can_net_sim::Runner, interface: Option<&str>) -> Result<Option<()>, String> {
     match interface {
         None => Ok(None),

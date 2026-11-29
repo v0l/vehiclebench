@@ -8,12 +8,13 @@ rust-version.workspace = true
 
 [features]
 default = []
-kline = ["dep:serialport"]
+kline = ["dep:serialport", "dep:link"]
 
 [dependencies]
 obd.workspace = true
 thiserror.workspace = true
 serialport = { workspace = true, optional = true }
+link = { workspace = true, optional = true }
 
 [dev-dependencies]
 kline-sim.workspace = true

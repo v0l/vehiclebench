@@ -1,4 +1,4 @@
-#![cfg(feature = "kline")]
+#![cfg(all(feature = "kline", unix))]
 
 use std::io::{Read, Write};
 use std::time::Duration;

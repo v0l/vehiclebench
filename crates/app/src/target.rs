@@ -130,7 +130,7 @@ impl Target {
                 Some("pick a simulator bus".into())
             }
             Kind::Serial if self.serial_path.trim().is_empty() => {
-                Some("pick a port or type its path, such as /dev/ttyUSB0".into())
+                Some("pick a port or type its path, such as COM3 or /dev/ttyUSB0".into())
             }
             Kind::Wifi if self.wifi_host.trim().is_empty() => {
                 Some("type the adapter address, usually 192.168.0.10".into())
@@ -154,7 +154,7 @@ impl Target {
                 "J2534 pass-thru devices work in the desktop build only".into(),
             ),
             Kind::J2534 if self.j2534.trim().is_empty() => Some(
-                "pick a J2534 device, or type the path to its library (.so)".into(),
+                "pick a J2534 device, or type the path to its library (.dll or .so)".into(),
             ),
             Kind::Xtool if self.xtool.trim().is_empty() => Some(XTOOL_PICK_PORT.into()),
             _ => None,
@@ -165,8 +165,7 @@ impl Target {
 pub const J2534_SUPPORTED: bool = cfg!(not(target_os = "android"));
 pub const XTOOL_SIM_PREFIX: &str = "sim:";
 pub const XTOOL_BAUD: u32 = 115_200;
-pub const XTOOL_PICK_PORT: &str =
-    "pick the A30M's port, /dev/rfcomm0 once it is bound, or sim:ev for the simulator";
+pub const XTOOL_PICK_PORT: &str = "pick the A30M's port (a COM port on Windows, /dev/rfcomm0 once it is bound on Linux), or sim:ev for the simulator";
 pub const XTOOL_PICK_PAIRED: &str =
     "pick the paired A30M. Pair it in the phone's Bluetooth settings first, its name starts A30M-";
 
@@ -395,19 +394,25 @@ pub struct Port {
 }
 
 pub fn list_ports() -> Vec<Port> {
+    let friendly = link::friendly_port_names();
     let mut ports: Vec<Port> = serialport::available_ports()
         .unwrap_or_default()
         .into_iter()
         .filter(|p| !p.port_name.starts_with("/dev/ttyS"))
         .map(|p| {
-            let kind = match &p.port_type {
-                serialport::SerialPortType::UsbPort(u) => {
+            let named = friendly
+                .iter()
+                .find(|(port, _)| port.eq_ignore_ascii_case(&p.port_name))
+                .map(|(_, name)| name.clone());
+            let kind = match (&p.port_type, named) {
+                (_, Some(name)) => name,
+                (serialport::SerialPortType::UsbPort(u), _) => {
                     let name = u.product.clone().unwrap_or_else(|| "USB serial".into());
                     format!("{name} ({:04x}:{:04x})", u.vid, u.pid)
                 }
-                serialport::SerialPortType::BluetoothPort => "Bluetooth classic".into(),
-                serialport::SerialPortType::PciPort => "PCI serial".into(),
-                serialport::SerialPortType::Unknown => "serial".into(),
+                (serialport::SerialPortType::BluetoothPort, _) => "Bluetooth classic".into(),
+                (serialport::SerialPortType::PciPort, _) => "PCI serial".into(),
+                (serialport::SerialPortType::Unknown, _) => "serial".into(),
             };
             Port {
                 label: format!("{} {kind}", p.port_name),
@@ -415,7 +420,26 @@ pub fn list_ports() -> Vec<Port> {
             }
         })
         .collect();
-    ports.sort_by(|a, b| a.path.cmp(&b.path));
+    ports.sort_by_key(|a| com_order(&a.path));
     ports.dedup_by(|a, b| a.path == b.path);
     ports
+}
+
+fn com_order(path: &str) -> (String, u32) {
+    let digits: String = path
+        .chars()
+        .rev()
+        .take_while(|c| c.is_ascii_digit())
+        .collect();
+    let number = digits
+        .chars()
+        .rev()
+        .collect::<String>()
+        .parse()
+        .unwrap_or(0);
+    (
+        path.trim_end_matches(|c: char| c.is_ascii_digit())
+            .to_string(),
+        number,
+    )
 }

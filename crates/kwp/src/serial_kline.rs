@@ -22,7 +22,8 @@ fn line_err(e: impl std::fmt::Display) -> KwpError {
 
 impl SerialKLine {
     pub fn open(path: &str) -> Result<Self, KwpError> {
-        let port = serialport::new(path, KLINE_BAUD)
+        let device = link::serial_device_path(path);
+        let port = serialport::new(&device, KLINE_BAUD)
             .timeout(Duration::from_millis(10))
             .open()
             .map_err(|e| KwpError::Line(format!("could not open {path}: {e}")))?;

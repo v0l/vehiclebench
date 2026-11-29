@@ -20,8 +20,15 @@ fn link_hint(reason: &str) -> &'static str {
     let r = reason.to_ascii_lowercase();
     if r.contains("permission denied") {
         "Your user may not be allowed to use serial ports: add it to the dialout group, then log in again."
-    } else if r.contains("no such file") || r.contains("not found") {
-        "The port is not there: check the cable, or bind the Bluetooth adapter to /dev/rfcomm0 first."
+    } else if r.contains("no such file")
+        || r.contains("not found")
+        || r.contains("cannot find the file")
+    {
+        if cfg!(windows) {
+            "The port is not there: check the cable, or pair the Bluetooth adapter and use the COM port Windows gives it (Settings, Bluetooth and devices, More Bluetooth settings, COM Ports)."
+        } else {
+            "The port is not there: check the cable, or bind the Bluetooth adapter to /dev/rfcomm0 first."
+        }
     } else if r.contains("refused") {
         "Nothing listens at that address: join the adapter's own Wi-Fi network and check the address and port."
     } else if r.contains("timed out") || r.contains("unreachable") {

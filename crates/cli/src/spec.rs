@@ -52,7 +52,7 @@ pub enum LinkSpec {
 
 impl LinkSpec {
     pub fn parse(spec: &str) -> Result<Self, String> {
-        if spec.starts_with('/') {
+        if spec.starts_with('/') || link::is_com_name(spec) || spec.starts_with(r"\\.\") {
             return Self::serial(spec);
         }
         let (kind, rest) = spec.split_once(':').unwrap_or((spec, ""));
@@ -384,7 +384,7 @@ impl Opened {
     }
 }
 
-#[cfg(feature = "socketcan")]
+#[cfg(all(feature = "socketcan", target_os = "linux"))]
 fn open_socketcan(interface: &str) -> Result<Opened, LinkError> {
     let bus = isotp::SocketCanBus::open(interface).map_err(|e| LinkError::Open {
         target: format!("socketcan {interface}"),
@@ -393,13 +393,16 @@ fn open_socketcan(interface: &str) -> Result<Opened, LinkError> {
     Ok(can(Box::new(bus)))
 }
 
-#[cfg(not(feature = "socketcan"))]
+#[cfg(not(all(feature = "socketcan", target_os = "linux")))]
 fn open_socketcan(interface: &str) -> Result<Opened, LinkError> {
     Err(LinkError::Open {
         target: format!("socketcan {interface}"),
-        reason:
+        reason: if cfg!(target_os = "linux") {
             "this build has no SocketCAN support; rebuild with `cargo build --features socketcan`"
-                .into(),
+        } else {
+            "SocketCAN exists only on Linux. On Windows use a J2534 device (--link j2534:NAME) or an XTOOL adapter"
+        }
+        .into(),
     })
 }
 

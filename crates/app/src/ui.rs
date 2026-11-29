@@ -104,9 +104,7 @@ fn size_words(bytes: usize) -> String {
 }
 
 fn data_dir() -> PathBuf {
-    let home = std::env::var_os("HOME")
-        .map(PathBuf::from)
-        .unwrap_or_else(std::env::temp_dir);
+    let home = crate::legacy::data_base_here().unwrap_or_else(std::env::temp_dir);
     crate::legacy::data_dir_in(&home)
 }
 
@@ -252,6 +250,7 @@ fn network_dir() -> std::path::PathBuf {
         }
     }
     std::env::var_os("HOME")
+        .or_else(|| std::env::var_os("USERPROFILE"))
         .map(std::path::PathBuf::from)
         .unwrap_or_else(|| std::path::PathBuf::from("."))
 }
@@ -1253,7 +1252,11 @@ impl App {
             }
         });
         row(ui, "library", |ui| {
-            field(ui, &mut self.target.j2534, "name, or path to the .so");
+            field(
+                ui,
+                &mut self.target.j2534,
+                "name, or path to the .dll or .so",
+            );
         });
         let picked = self.target.j2534.trim();
         if let Some(d) = self.j2534_devices.iter().find(|d| d.name == picked) {
@@ -1351,7 +1354,11 @@ impl App {
                 field(
                     ui,
                     &mut self.target.xtool,
-                    "/dev/rfcomm0, ble:A30M- or sim:ev",
+                    if cfg!(windows) {
+                        "COM3, ble:A30M- or sim:ev"
+                    } else {
+                        "/dev/rfcomm0, ble:A30M- or sim:ev"
+                    },
                 );
             });
         }
@@ -1364,6 +1371,8 @@ impl App {
         }
         let how = if self.devices.lists_ble() {
             "Pair the A30M in the phone's Bluetooth settings first. Its name starts A30M-. Vehiclebench talks XTOOL's own frames to it, not ELM327 commands."
+        } else if cfg!(windows) {
+            "Pair the A30M in Windows Bluetooth settings (its name starts A30M-). Windows adds a COM port for it, shown under More Bluetooth settings, COM Ports (Outgoing). Pick that port. Vehiclebench talks XTOOL's own frames to it, not ELM327 commands."
         } else {
             "Pair the A30M (its name starts A30M-), then sudo rfcomm bind 0 ADDRESS 1 and pick /dev/rfcomm0. Vehiclebench talks XTOOL's own frames to it, not ELM327 commands."
         };
@@ -1405,7 +1414,11 @@ impl App {
             field(
                 ui,
                 &mut self.target.serial_path,
-                "/dev/ttyUSB0 or /dev/rfcomm0",
+                if cfg!(windows) {
+                    "COM3 or \\\\.\\COM10"
+                } else {
+                    "/dev/ttyUSB0 or /dev/rfcomm0"
+                },
             );
         });
         row(ui, "baud", |ui| {
@@ -1418,7 +1431,11 @@ impl App {
         });
         hint(
             ui,
-            "Bluetooth classic: pair the adapter (PIN 1234), then sudo rfcomm bind 0 ADDRESS 1 and pick /dev/rfcomm0. Cheap adapters run at 38400 baud.",
+            if cfg!(windows) {
+                "USB adapters and KKL cables show up as COM ports once their driver is installed. For Bluetooth classic, pair the adapter (PIN 1234) in Windows settings: it gets a COM port under More Bluetooth settings, COM Ports. Ports above COM9 work as COM10 too. Cheap adapters run at 38400 baud."
+            } else {
+                "Bluetooth classic: pair the adapter (PIN 1234), then sudo rfcomm bind 0 ADDRESS 1 and pick /dev/rfcomm0. Cheap adapters run at 38400 baud."
+            },
         );
     }
 

@@ -36,10 +36,47 @@ pub fn data_dir_in(home: &Path) -> PathBuf {
     new
 }
 
+pub fn data_base(
+    appdata: Option<OsString>,
+    home: Option<OsString>,
+    windows: bool,
+) -> Option<PathBuf> {
+    if windows {
+        appdata.map(PathBuf::from)
+    } else {
+        home.map(PathBuf::from)
+    }
+}
+
+pub fn data_base_here() -> Option<PathBuf> {
+    data_base(
+        std::env::var_os("APPDATA"),
+        std::env::var_os("HOME"),
+        cfg!(windows),
+    )
+    .or_else(|| std::env::var_os("USERPROFILE").map(PathBuf::from))
+}
+
+pub fn eframe_base(
+    appdata: Option<OsString>,
+    xdg: Option<OsString>,
+    home: Option<OsString>,
+    windows: bool,
+) -> Option<PathBuf> {
+    if windows {
+        return appdata.map(PathBuf::from);
+    }
+    xdg.map(PathBuf::from)
+        .or_else(|| home.map(|h| PathBuf::from(h).join(".local/share")))
+}
+
 pub fn migrate_eframe_storage() {
-    let base = std::env::var_os("XDG_DATA_HOME")
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share")));
+    let base = eframe_base(
+        std::env::var_os("APPDATA"),
+        std::env::var_os("XDG_DATA_HOME"),
+        std::env::var_os("HOME"),
+        cfg!(windows),
+    );
     if let Some(base) = base {
         let _ = move_old_dir(&base.join(OLD_NAME), &base.join(NAME));
     }
@@ -58,6 +95,49 @@ mod tests {
         let _ = fs::remove_dir_all(&d);
         fs::create_dir_all(&d).unwrap();
         d
+    }
+
+    #[test]
+    fn windows_keeps_data_under_appdata_and_linux_under_home() {
+        let appdata = Some(OsString::from(r"C:\Users\k\AppData\Roaming"));
+        let home = Some(OsString::from("/home/k"));
+        assert_eq!(
+            data_base(appdata.clone(), home.clone(), true),
+            Some(PathBuf::from(r"C:\Users\k\AppData\Roaming"))
+        );
+        assert_eq!(
+            data_base(appdata.clone(), home.clone(), false),
+            Some(PathBuf::from("/home/k"))
+        );
+        assert_eq!(
+            eframe_base(appdata.clone(), None, home.clone(), true),
+            Some(PathBuf::from(r"C:\Users\k\AppData\Roaming"))
+        );
+        assert_eq!(
+            eframe_base(appdata, None, home, false),
+            Some(PathBuf::from("/home/k/.local/share"))
+        );
+    }
+
+    #[test]
+    fn old_appdata_folder_moves_to_the_new_name() {
+        let roaming = temp("roaming");
+        let mut old = Store::in_dir(&roaming.join(OLD_NAME));
+        let saved = Saved {
+            target: Target {
+                kind: Kind::J2534,
+                j2534: "OpenPort 2.0".into(),
+                ..Target::default()
+            },
+            ..Saved::default()
+        };
+        old.keep(&saved).unwrap();
+        fs::create_dir_all(roaming.join(OLD_NAME).join("data")).unwrap();
+        fs::write(roaming.join(OLD_NAME).join("data").join("app.ron"), "x").unwrap();
+        let base = eframe_base(Some(roaming.clone().into()), None, None, true).unwrap();
+        assert!(move_old_dir(&base.join(OLD_NAME), &base.join(NAME)).unwrap());
+        assert!(roaming.join(NAME).join("data").join("app.ron").exists());
+        assert_eq!(Store::in_dir(&data_dir_in(&base)).load(), saved);
     }
 
     #[test]

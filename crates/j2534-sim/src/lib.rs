@@ -1,3 +1,5 @@
+#![cfg_attr(windows, allow(clippy::unnecessary_cast, clippy::useless_conversion))]
+
 use std::collections::{BTreeMap, VecDeque};
 use std::ffi::{CStr, c_char, c_ulong, c_void};
 use std::panic::{AssertUnwindSafe, catch_unwind};

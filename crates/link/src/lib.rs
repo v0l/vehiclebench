@@ -30,7 +30,10 @@ pub use packet::{
 pub use pipe::{PipeEnd, PipeLink, pipe, pipe_links};
 pub use record::{Recording, RecordingLink};
 pub use scrub::{log_text, scrub_lines};
-pub use serial::{DEFAULT_BAUD, SerialByteStream, SerialLink, open_serial, serial_from_port};
+pub use serial::{
+    DEFAULT_BAUD, SerialByteStream, SerialLink, friendly_port_names, is_com_name, open_serial,
+    parse_pnp_port_names, serial_device_path, serial_from_port, short_com_name,
+};
 pub use stream::{ByteStream, DEFAULT_TIMEOUT, Link, LinkError, Received, StreamLink};
 pub use tcp::{
     CONNECT_TIMEOUT, DEFAULT_WIFI_HOST, DEFAULT_WIFI_PORT, TcpByteStream, TcpLink, open_tcp,

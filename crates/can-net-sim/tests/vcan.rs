@@ -1,4 +1,4 @@
-#![cfg(feature = "socketcan")]
+#![cfg(all(feature = "socketcan", target_os = "linux"))]
 
 use std::time::{Duration, Instant};
 

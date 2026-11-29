@@ -2604,6 +2604,7 @@ name = "kwp"
 version = "0.1.0"
 dependencies = [
  "kline-sim",
+ "link",
  "obd",
  "serialport",
  "thiserror 2.0.21",

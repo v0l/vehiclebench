@@ -413,7 +413,7 @@ fn obd_command_on_a_can_link_is_a_usage_error() {
 
 #[test]
 fn socketcan_without_the_feature_says_how_to_build_it() {
-    if cfg!(feature = "socketcan") {
+    if cfg!(all(feature = "socketcan", target_os = "linux")) {
         return;
     }
     let o = vehiclebench(&["--link", "socketcan:vcan0", "uds", "read-did", "F190"]);

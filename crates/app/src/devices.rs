@@ -60,7 +60,12 @@ impl Devices for Desktop {
     }
     fn ble_missing(&self) -> Option<String> {
         (!link::BLE_SUPPORTED).then(|| {
-            "this build has no Bluetooth LE. Pair the adapter as Bluetooth classic and bind it to /dev/rfcomm0, or rebuild with the ble feature".into()
+            if cfg!(windows) {
+                "this build has no Bluetooth LE. Pair the adapter as Bluetooth classic and use its COM port, or rebuild with the ble feature"
+            } else {
+                "this build has no Bluetooth LE. Pair the adapter as Bluetooth classic and bind it to /dev/rfcomm0, or rebuild with the ble feature"
+            }
+            .into()
         })
     }
     fn ble_scan(&self, _scan: Duration) -> Result<Vec<BtDevice>, String> {
@@ -69,13 +74,21 @@ impl Devices for Desktop {
     fn open_bluetooth(&self, address: &str) -> Result<Box<dyn Link>, LinkError> {
         Err(unsupported(
             format!("Bluetooth classic {address}"),
-            "on a computer, bind the adapter to /dev/rfcomm0 and pick it as a serial port",
+            if cfg!(windows) {
+                "on a computer, pair the adapter in Windows settings and pick its COM port as a serial port"
+            } else {
+                "on a computer, bind the adapter to /dev/rfcomm0 and pick it as a serial port"
+            },
         ))
     }
     fn open_usb(&self, name: &str, _baud: u32) -> Result<Box<dyn Link>, LinkError> {
         Err(unsupported(
             format!("USB {name}"),
-            "on a computer, USB adapters are serial ports such as /dev/ttyUSB0",
+            if cfg!(windows) {
+                "on a computer, USB adapters are serial ports such as COM3"
+            } else {
+                "on a computer, USB adapters are serial ports such as /dev/ttyUSB0"
+            },
         ))
     }
     #[cfg(feature = "ble")]

@@ -1,3 +1,5 @@
+#![cfg_attr(windows, allow(clippy::unnecessary_cast, clippy::useless_conversion))]
+
 mod api;
 mod can;
 mod discover;

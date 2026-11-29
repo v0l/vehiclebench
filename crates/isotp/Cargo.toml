@@ -12,4 +12,6 @@ socketcan = ["dep:socketcan"]
 
 [dependencies]
 thiserror.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
 socketcan = { workspace = true, optional = true }

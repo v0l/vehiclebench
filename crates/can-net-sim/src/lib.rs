@@ -10,7 +10,7 @@ pub mod shipped;
 pub mod signal;
 pub mod tester;
 pub mod tp;
-#[cfg(feature = "socketcan")]
+#[cfg(all(feature = "socketcan", target_os = "linux"))]
 pub mod vcan;
 pub mod wire;
 
