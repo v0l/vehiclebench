@@ -126,6 +126,7 @@ impl Devices for Desktop {
             "this build has no Bluetooth LE",
         ))
     }
+    #[cfg(not(target_os = "android"))]
     fn open_gsusb(
         &self,
         serial: &str,
@@ -144,6 +145,7 @@ impl Devices for Desktop {
         })?;
         Ok(Box::new(bus))
     }
+    #[cfg(not(target_os = "android"))]
     fn gs_usb_boards(&self) -> Vec<GsBoard> {
         canif::list_gs_usb()
             .into_iter()
