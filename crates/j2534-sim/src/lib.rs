@@ -12,7 +12,7 @@ use kline_sim::{KlineEcu, SimKLine};
 use kwp::{KLine, checksum, expected_len};
 
 pub const DEVICE_ID: c_ulong = 1;
-pub const OPTIONS_ENV: &str = "DIAGBENCH_J2534_SIM_OPTIONS";
+pub const OPTIONS_ENV: &str = "VEHICLEBENCH_J2534_SIM_OPTIONS";
 pub const DEFAULT_NETWORK: &str = "petrol";
 pub const KLINE_BAUD: u32 = 10_400;
 pub const DEFAULT_VOLTS_MV: u32 = 12_600;
@@ -224,6 +224,7 @@ fn open(name: *const c_void, device: *mut c_ulong) -> Status {
     let text = given
         .filter(|t| !t.trim().is_empty())
         .or_else(|| std::env::var(OPTIONS_ENV).ok())
+        .or_else(|| std::env::var("DIAGBENCH_J2534_SIM_OPTIONS").ok())
         .unwrap_or_default();
     let options = Options::parse(&text).map_err(|e| fail(ffi::ERR_FAILED, e))?;
     let mut sim = lock(&SIM);
@@ -1096,7 +1097,7 @@ pub extern "system" fn PassThruReadVersion(
     api: *mut c_char,
 ) -> i32 {
     guarded(|| {
-        write_text(firmware, "diagbench simulator");
+        write_text(firmware, "vehiclebench simulator");
         write_text(dll, env!("CARGO_PKG_VERSION"));
         write_text(api, "04.04");
         Ok(())

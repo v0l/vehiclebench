@@ -114,7 +114,7 @@ pub fn scrub_lines(lines: &[String]) -> Vec<String> {
 }
 
 pub fn log_text(lines: &[String], scrub: bool) -> String {
-    let mut text = String::from("# recorded by diagbench app\n");
+    let mut text = String::from("# recorded by vehiclebench app\n");
     let lines = if scrub {
         text.push_str("# VIN and serial numbers scrubbed\n");
         scrub_lines(lines)

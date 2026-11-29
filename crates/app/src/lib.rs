@@ -1,6 +1,7 @@
 pub mod devices;
 pub mod explain;
 pub mod export;
+pub mod legacy;
 pub mod store;
 pub mod target;
 pub mod ui;

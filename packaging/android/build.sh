@@ -27,15 +27,15 @@ fi
 
 JNI=$ROOT/target/android-jni
 rm -rf "$JNI"
-cargo ndk --platform 26 -t "$ABI" -o "$JNI" build -p diagbench-app --lib $FLAG
-LIB=$JNI/$ABI/libdiagbench_app.so
+cargo ndk --platform 26 -t "$ABI" -o "$JNI" build -p vehiclebench-app --lib $FLAG
+LIB=$JNI/$ABI/libvehiclebench_app.so
 [ -f "$LIB" ] || { echo "cargo ndk did not produce $LIB" >&2; exit 1; }
 
 rm -rf "$OUT"; mkdir -p "$OUT/dex" "$OUT/stage/lib/$ABI"
-"$KOTLIN_HOME/bin/kotlinc" -nowarn -jvm-target 17 -cp "$JAR" -d "$OUT/classes.jar" "$SRC"/io/v0l/diagbench/*.kt
+"$KOTLIN_HOME/bin/kotlinc" -nowarn -jvm-target 17 -cp "$JAR" -d "$OUT/classes.jar" "$SRC"/io/v0l/vehiclebench/*.kt
 "$BT/d8" --min-api 26 --lib "$JAR" --output "$OUT/dex" "$OUT/classes.jar" "$KOTLIN_HOME/lib/kotlin-stdlib.jar"
 
-VERSION=$(cargo pkgid -p diagbench-app | sed 's/.*[#@]//')
+VERSION=$(cargo pkgid -p vehiclebench-app | sed 's/.*[#@]//')
 IFS=. read -r MAJOR MINOR PATCH <<<"${VERSION%%[-+]*}"
 CODE=$((MAJOR * 10000 + MINOR * 100 + PATCH))
 sed "s/@DEBUGGABLE@/$DEBUGGABLE/" packaging/android/AndroidManifest.xml > "$OUT/AndroidManifest.xml"
@@ -44,33 +44,33 @@ sed "s/@DEBUGGABLE@/$DEBUGGABLE/" packaging/android/AndroidManifest.xml > "$OUT/
     --version-code "$CODE" --version-name "$VERSION"
 cp "$LIB" "$OUT/stage/lib/$ABI/"
 cp "$OUT/dex/classes.dex" "$OUT/stage/classes.dex"
-(cd "$OUT/stage" && zip -q -9 "$OUT/base.apk" classes.dex && zip -q -0 "$OUT/base.apk" "lib/$ABI/libdiagbench_app.so")
+(cd "$OUT/stage" && zip -q -9 "$OUT/base.apk" classes.dex && zip -q -0 "$OUT/base.apk" "lib/$ABI/libvehiclebench_app.so")
 "$BT/zipalign" -f -p 4 "$OUT/base.apk" "$OUT/aligned.apk"
 
 if [ -n "${KEYSTORE:-}" ]; then
     "$BT/apksigner" sign --ks "$KEYSTORE" --ks-pass "pass:${KEYSTORE_PASS:?}" \
         --key-pass "pass:${KEY_PASS:-$KEYSTORE_PASS}" \
-        ${KEY_ALIAS:+--ks-key-alias "$KEY_ALIAS"} --out "$OUT/diagbench.apk" "$OUT/aligned.apk"
-    APK=$OUT/diagbench.apk
+        ${KEY_ALIAS:+--ks-key-alias "$KEY_ALIAS"} --out "$OUT/vehiclebench.apk" "$OUT/aligned.apk"
+    APK=$OUT/vehiclebench.apk
 elif [ -n "${RELEASE:-}" ] && [ -n "${ALLOW_UNSIGNED:-}" ]; then
-    APK=$OUT/diagbench-unsigned.apk
+    APK=$OUT/vehiclebench-unsigned.apk
     cp "$OUT/aligned.apk" "$APK"
     echo "no KEYSTORE given: $APK is NOT signed and will not install until it is signed with apksigner"
 elif [ -n "${RELEASE:-}" ]; then
     echo "a release build needs KEYSTORE (or ALLOW_UNSIGNED=1 for an unsigned APK)" >&2; exit 1
 else
     "$BT/apksigner" sign --ks "$HOME/.android/debug.keystore" --ks-pass pass:android \
-        --key-pass pass:android --out "$OUT/diagbench.apk" "$OUT/aligned.apk"
-    APK=$OUT/diagbench.apk
+        --key-pass pass:android --out "$OUT/vehiclebench.apk" "$OUT/aligned.apk"
+    APK=$OUT/vehiclebench.apk
 fi
-rm -f "$OUT/diagbench.apk.idsig"
+rm -f "$OUT/vehiclebench.apk.idsig"
 
 LISTING=$(unzip -l "$APK")
-grep -q "lib/$ABI/libdiagbench_app.so" <<<"$LISTING" || { echo "APK has no native library" >&2; exit 1; }
+grep -q "lib/$ABI/libvehiclebench_app.so" <<<"$LISTING" || { echo "APK has no native library" >&2; exit 1; }
 [ "$(grep -c ' lib/' <<<"$LISTING")" = 1 ] || { echo "APK has libraries for other ABIs" >&2; exit 1; }
 unzip -p "$APK" classes.dex > "$OUT/check.dex"
 for cls in MainActivity Gatt Usb StreamPort FakeUsb; do
-    grep -aq "Lio/v0l/diagbench/$cls;" "$OUT/check.dex" || { echo "APK has no $cls in classes.dex" >&2; exit 1; }
+    grep -aq "Lio/v0l/vehiclebench/$cls;" "$OUT/check.dex" || { echo "APK has no $cls in classes.dex" >&2; exit 1; }
 done
 rm -f "$OUT/check.dex"
 if [ -n "${RELEASE:-}" ]; then

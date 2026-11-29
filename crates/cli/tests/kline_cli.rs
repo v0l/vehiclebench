@@ -9,7 +9,7 @@ fn pulse_test_on_a_pty_reports_each_level() {
     let (_master, slave) = serialport::TTYPort::pair().expect("pty pair");
     let path = slave.name().expect("pty name");
     let spec = format!("kline:{path}");
-    let o = Command::new(env!("CARGO_BIN_EXE_diagbench"))
+    let o = Command::new(env!("CARGO_BIN_EXE_vehiclebench"))
         .args(["--link", &spec, "kwp", "pulse-test", "--rounds", "1"])
         .output()
         .unwrap();
@@ -29,7 +29,7 @@ fn a_pty_that_never_echoes_is_named_after_the_init_pulse() {
     let (_master, slave) = serialport::TTYPort::pair().expect("pty pair");
     let path = slave.name().expect("pty name");
     let spec = format!("kline:{path}");
-    let o = Command::new(env!("CARGO_BIN_EXE_diagbench"))
+    let o = Command::new(env!("CARGO_BIN_EXE_vehiclebench"))
         .args(["--link", &spec, "kwp", "ecu-id"])
         .output()
         .unwrap();

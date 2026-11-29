@@ -123,7 +123,7 @@ impl AdapterReport {
                 "no clone sign found (these checks cannot prove a chip genuine)".into()
             }
             Verdict::LikelyClone { reasons } => format!(
-                "this adapter is likely a clone ({}). diagbench keeps going with longer timeouts; \
+                "this adapter is likely a clone ({}). vehiclebench keeps going with longer timeouts; \
                  long multi-frame answers may be incomplete",
                 reasons.join("; ")
             ),

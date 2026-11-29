@@ -12,8 +12,11 @@ fn serial() -> MutexGuard<'static, ()> {
 }
 
 fn device(options: &str) -> Device {
-    let lib =
-        Library::load(simulator_library().expect("built"), "diagbench simulator").expect("loads");
+    let lib = Library::load(
+        simulator_library().expect("built"),
+        "vehiclebench simulator",
+    )
+    .expect("loads");
     lib.open(Some(options)).expect("opens")
 }
 

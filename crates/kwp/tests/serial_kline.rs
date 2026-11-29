@@ -36,11 +36,11 @@ fn a_cable_that_echoes_nothing_says_so() {
 
 #[test]
 fn missing_cable_names_the_path() {
-    let err = match SerialKLine::open("/dev/diagbench-no-kline") {
+    let err = match SerialKLine::open("/dev/vehiclebench-no-kline") {
         Err(e) => e,
         Ok(_) => panic!("opened a path that does not exist"),
     };
-    assert!(matches!(err, KwpError::Line(ref m) if m.contains("/dev/diagbench-no-kline")));
+    assert!(matches!(err, KwpError::Line(ref m) if m.contains("/dev/vehiclebench-no-kline")));
 }
 
 #[test]

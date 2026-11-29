@@ -315,7 +315,7 @@ fn open_network(target: &Target) -> Result<Opened, LinkError> {
     }
     let profile = Profile::by_name(&target.sim_profile).expect("checked by problem");
     let runner = Runner::start(Network::new(file));
-    let (link, sim) = spawn_network(profile, runner.port("diagbench app"));
+    let (link, sim) = spawn_network(profile, runner.port("vehiclebench app"));
     Ok(Opened {
         carrier: Carrier::Elm(Box::new(link)),
         sim: Some(sim),

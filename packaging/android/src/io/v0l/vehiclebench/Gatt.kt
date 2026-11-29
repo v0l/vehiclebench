@@ -1,4 +1,4 @@
-package io.v0l.diagbench
+package io.v0l.vehiclebench
 
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothDevice

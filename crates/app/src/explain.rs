@@ -137,7 +137,7 @@ pub fn clone_warning(report: &AdapterReport) -> Option<String> {
         .map(check_words)
         .collect();
     Some(format!(
-        "This adapter is probably a clone. It says it is {}, but {}. Reading still works: diagbench waits longer for answers, and long answers such as the VIN may come back cut short.",
+        "This adapter is probably a clone. It says it is {}, but {}. Reading still works: vehiclebench waits longer for answers, and long answers such as the VIN may come back cut short.",
         report.title(),
         reasons.join(", and ")
     ))

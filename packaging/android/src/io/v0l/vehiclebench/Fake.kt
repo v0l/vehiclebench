@@ -1,4 +1,4 @@
-package io.v0l.diagbench
+package io.v0l.vehiclebench
 
 import java.io.IOException
 import java.net.InetSocketAddress
@@ -66,7 +66,7 @@ class FakeUsb private constructor(private val chip: Chip, target: String) : UsbP
             } catch (e: IOException) {
             }
             inbox.end()
-        }, "diagbench-fake-usb").start()
+        }, "vehiclebench-fake-usb").start()
     }
 
     override fun iface(): Int = 0

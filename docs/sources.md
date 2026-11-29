@@ -4,7 +4,7 @@ What we can get data from for fault codes, protocols and special functions.
 
 Status values: `read` means someone read the repo or document and the licence for this note; `listed` means seen in a search result only; `unchecked` means nobody has looked. Licence is the repository licence. It does not cover data the repository only points at.
 
-Use values: `ship` we may include the data in diagbench; `import` the user supplies the file and we parse it; `study` ideas and schema only, nothing copied; `no` do not use.
+Use values: `ship` we may include the data in vehiclebench; `import` the user supplies the file and we parse it; `study` ideas and schema only, nothing copied; `no` do not use.
 
 ## Fault codes (read side)
 

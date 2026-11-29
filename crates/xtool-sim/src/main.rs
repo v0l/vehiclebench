@@ -46,7 +46,7 @@ fn main() -> ExitCode {
     };
     println!("{path}");
     eprintln!(
-        "xtool-sim: network {} on {path}; use diagbench --link xtool:{path}",
+        "xtool-sim: network {} on {path}; use vehiclebench --link xtool:{path}",
         args.network
     );
     loop {

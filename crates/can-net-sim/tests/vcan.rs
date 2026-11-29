@@ -8,7 +8,7 @@ use can_net_sim::{Network, Runner, parse};
 use isotp::{CanBus, CanChannel, CanId, IsoTpConfig, SocketCanBus, Transport};
 
 fn interface() -> Option<String> {
-    std::env::var("DIAGBENCH_VCAN")
+    std::env::var("VEHICLEBENCH_VCAN")
         .ok()
         .filter(|s| !s.is_empty())
 }
@@ -16,7 +16,7 @@ fn interface() -> Option<String> {
 #[test]
 fn the_network_runs_on_vcan_in_realtime_within_tolerance() {
     let Some(ifname) = interface() else {
-        eprintln!("skipped: set DIAGBENCH_VCAN, see scripts/vcan-test.sh");
+        eprintln!("skipped: set VEHICLEBENCH_VCAN, see scripts/vcan-test.sh");
         return;
     };
     let runner = Runner::start(Network::new(

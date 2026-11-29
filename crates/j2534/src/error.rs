@@ -39,10 +39,10 @@ fn last_error_text(text: &str) -> String {
 
 fn known_text(known: &[String]) -> String {
     if known.is_empty() {
-        "No J2534 device is installed: diagbench looks in ~/.passthru/*.json, /usr/share/passthru/*.json and /usr/share/passthru/0404/devices/*.toml. Give the path to the library's .so file instead".into()
+        "No J2534 device is installed: vehiclebench looks in ~/.passthru/*.json, /usr/share/passthru/*.json and /usr/share/passthru/0404/devices/*.toml. Give the path to the library's .so file instead".into()
     } else {
         format!(
-            "Installed: {}. Run `diagbench j2534 list`, or give the path to the library's .so file",
+            "Installed: {}. Run `vehiclebench j2534 list`, or give the path to the library's .so file",
             known.join(", ")
         )
     }

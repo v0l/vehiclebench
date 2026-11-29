@@ -6,11 +6,11 @@ use std::thread;
 use elm_sim::{Car, Profile, serve, serve_listener};
 use link::{Link, serial_from_port};
 
-fn diagbench(args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_diagbench"))
+fn vehiclebench(args: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_vehiclebench"))
         .args(args)
         .output()
-        .expect("run diagbench")
+        .expect("run vehiclebench")
 }
 
 fn stdout(o: &Output) -> String {
@@ -23,7 +23,7 @@ fn stderr(o: &Output) -> String {
 
 #[test]
 fn scan_against_the_genuine_simulator() {
-    let o = diagbench(&["--link", "sim", "scan"]);
+    let o = vehiclebench(&["--link", "sim", "scan"]);
     let out = stdout(&o);
     assert!(o.status.success(), "{out}\n{}", stderr(&o));
     for needle in [
@@ -44,7 +44,7 @@ fn scan_against_the_genuine_simulator() {
 
 #[test]
 fn scan_flags_the_clone_profile() {
-    let o = diagbench(&["--link", "sim:clone", "scan"]);
+    let o = vehiclebench(&["--link", "sim:clone", "scan"]);
     let out = stdout(&o);
     assert!(o.status.success(), "{out}\n{}", stderr(&o));
     assert!(out.contains("likely a clone"), "{out}");
@@ -60,7 +60,7 @@ fn scan_flags_the_clone_profile() {
 
 #[test]
 fn scan_names_an_stn_chip() {
-    let o = diagbench(&["--link", "sim:stn", "scan"]);
+    let o = vehiclebench(&["--link", "sim:stn", "scan"]);
     let out = stdout(&o);
     assert!(
         out.contains("adapter: OBDLink MX+ r3.2.1 (STN2232 v5.10.3)"),
@@ -71,7 +71,7 @@ fn scan_names_an_stn_chip() {
 
 #[test]
 fn read_dtc_lists_stored_and_pending() {
-    let o = diagbench(&["--link", "sim", "read-dtc"]);
+    let o = vehiclebench(&["--link", "sim", "read-dtc"]);
     let out = stdout(&o);
     assert!(o.status.success(), "{out}\n{}", stderr(&o));
     assert!(
@@ -86,7 +86,7 @@ fn read_dtc_lists_stored_and_pending() {
 
 #[test]
 fn read_dtc_on_a_kline_car() {
-    let o = diagbench(&["--link", "sim:genuine:iso9141", "read-dtc"]);
+    let o = vehiclebench(&["--link", "sim:genuine:iso9141", "read-dtc"]);
     let out = stdout(&o);
     assert!(o.status.success(), "{out}\n{}", stderr(&o));
     assert!(out.contains("ISO 9141-2 (protocol 3"), "{out}");
@@ -95,7 +95,7 @@ fn read_dtc_on_a_kline_car() {
 
 #[test]
 fn live_reads_rpm_speed_and_coolant() {
-    let o = diagbench(&[
+    let o = vehiclebench(&[
         "--link",
         "sim",
         "live",
@@ -116,7 +116,7 @@ fn live_reads_rpm_speed_and_coolant() {
 
 #[test]
 fn live_unsupported_pid_fails_with_no_data() {
-    let o = diagbench(&["--link", "sim", "live", "5C"]);
+    let o = vehiclebench(&["--link", "sim", "live", "5C"]);
     assert!(!o.status.success());
     assert!(
         stdout(&o).contains("5C error: 015C: NO DATA"),
@@ -127,14 +127,14 @@ fn live_unsupported_pid_fails_with_no_data() {
 
 #[test]
 fn vin_from_the_simulator() {
-    let o = diagbench(&["--link", "sim", "vin"]);
+    let o = vehiclebench(&["--link", "sim", "vin"]);
     assert!(o.status.success(), "{}", stderr(&o));
     assert!(stdout(&o).contains("VIN: 1D4GP00R55B123456"));
 }
 
 #[test]
 fn vin_on_the_clone_reports_an_incomplete_answer() {
-    let o = diagbench(&["--link", "sim:clone", "vin"]);
+    let o = vehiclebench(&["--link", "sim:clone", "vin"]);
     assert!(!o.status.success());
     let err = stderr(&o);
     assert!(err.contains("error: 0902: could not read"), "{err}");
@@ -143,7 +143,7 @@ fn vin_on_the_clone_reports_an_incomplete_answer() {
 
 #[test]
 fn no_car_says_check_the_ignition() {
-    let o = diagbench(&["--link", "sim:genuine:none", "scan"]);
+    let o = vehiclebench(&["--link", "sim:genuine:none", "scan"]);
     assert!(!o.status.success());
     assert!(stderr(&o).contains("UNABLE TO CONNECT"), "{}", stderr(&o));
     assert!(stderr(&o).contains("ignition"));
@@ -151,7 +151,7 @@ fn no_car_says_check_the_ignition() {
 
 #[test]
 fn unknown_dongle_error_lists_what_was_tried() {
-    let o = diagbench(&["--link", "sim:unknown", "scan"]);
+    let o = vehiclebench(&["--link", "sim:unknown", "scan"]);
     assert!(!o.status.success());
     let err = stderr(&o);
     assert!(err.contains("does not answer like an ELM327"), "{err}");
@@ -161,7 +161,7 @@ fn unknown_dongle_error_lists_what_was_tried() {
 
 #[test]
 fn slow_profile_with_a_short_timeout_fails_cleanly() {
-    let o = diagbench(&[
+    let o = vehiclebench(&[
         "--link",
         "sim:slow",
         "--timeout-ms",
@@ -182,14 +182,14 @@ fn slow_profile_with_a_short_timeout_fails_cleanly() {
 
 #[test]
 fn slow_profile_with_the_default_timeout_works() {
-    let o = diagbench(&["--link", "sim:slow", "live", "0D"]);
+    let o = vehiclebench(&["--link", "sim:slow", "live", "0D"]);
     assert!(o.status.success(), "{}", stderr(&o));
     assert!(stdout(&o).contains("0D Vehicle speed: 50 km/h"));
 }
 
 #[test]
 fn verbose_prints_the_transcript() {
-    let o = diagbench(&["--link", "sim", "--verbose", "vin"]);
+    let o = vehiclebench(&["--link", "sim", "--verbose", "vin"]);
     let err = stderr(&o);
     assert!(err.contains("> ATZ\n< \"ELM327 v2.1\""), "{err}");
     assert!(err.contains("> 0902"), "{err}");
@@ -198,7 +198,7 @@ fn verbose_prints_the_transcript() {
 #[test]
 fn bad_link_specs_are_usage_errors() {
     for spec in ["nfc:x", "sim:fake", "tcp:host:notaport", "serial:", "ble:"] {
-        let o = diagbench(&["--link", spec, "scan"]);
+        let o = vehiclebench(&["--link", spec, "scan"]);
         assert_eq!(o.status.code(), Some(2), "{spec}: {}", stderr(&o));
         assert!(stderr(&o).starts_with("error: "), "{spec}");
     }
@@ -209,17 +209,17 @@ fn ble_without_the_feature_says_how_to_build_it() {
     if cfg!(feature = "ble") {
         return;
     }
-    let o = diagbench(&["--link", "ble:vLinker", "scan"]);
+    let o = vehiclebench(&["--link", "ble:vLinker", "scan"]);
     assert!(!o.status.success());
     assert!(stderr(&o).contains("--features ble"), "{}", stderr(&o));
 }
 
 #[test]
 fn serial_path_that_does_not_exist() {
-    let o = diagbench(&["--link", "/dev/diagbench-missing", "scan"]);
+    let o = vehiclebench(&["--link", "/dev/vehiclebench-missing", "scan"]);
     assert!(!o.status.success());
     assert!(
-        stderr(&o).contains("/dev/diagbench-missing"),
+        stderr(&o).contains("/dev/vehiclebench-missing"),
         "{}",
         stderr(&o)
     );
@@ -232,7 +232,7 @@ fn tcp_link_against_the_simulator_server() {
     let car = Arc::new(Mutex::new(Car::default()));
     thread::spawn(move || serve_listener(listener, Profile::genuine(), car, true));
     let spec = format!("tcp:127.0.0.1:{port}");
-    let o = diagbench(&["--link", &spec, "vin"]);
+    let o = vehiclebench(&["--link", &spec, "vin"]);
     assert!(o.status.success(), "{}\n{}", stdout(&o), stderr(&o));
     assert!(stdout(&o).contains(&format!("link: Wi-Fi TCP 127.0.0.1:{port}")));
     assert!(stdout(&o).contains("VIN: 1D4GP00R55B123456"));
@@ -244,7 +244,7 @@ fn tcp_link_refused_names_the_address() {
     let port = listener.local_addr().unwrap().port();
     drop(listener);
     let spec = format!("tcp:127.0.0.1:{port}");
-    let o = diagbench(&["--link", &spec, "scan"]);
+    let o = vehiclebench(&["--link", &spec, "scan"]);
     assert!(!o.status.success());
     assert!(
         stderr(&o).contains(&format!("127.0.0.1:{port}")),
@@ -262,7 +262,7 @@ fn serial_link_against_the_simulator_on_a_pty() {
     let car = Arc::new(Mutex::new(Car::default()));
     thread::spawn(move || serve(device, Profile::genuine(), car));
     let spec = format!("serial:{path}@115200");
-    let o = diagbench(&["--link", &spec, "live", "0C"]);
+    let o = vehiclebench(&["--link", &spec, "live", "0C"]);
     drop(slave);
     assert!(o.status.success(), "{}\n{}", stdout(&o), stderr(&o));
     assert!(stdout(&o).contains(&format!("link: serial {path} at 115200 baud")));

@@ -30,7 +30,7 @@ use uds_cmd::{UdsArgs, UdsCarrier, run_uds};
 
 #[derive(Parser)]
 #[command(
-    name = "diagbench",
+    name = "vehiclebench",
     version,
     about = "Read generic OBD-II, UDS and KWP2000 data through an ELM327 or STN adapter, an XTOOL A30M, a J2534 device, a K-line cable, or SocketCAN"
 )]
@@ -395,7 +395,7 @@ fn gated_write(
 
 fn save_recording(path: &std::path::Path, lines: &link::Recording) {
     let lines = lines.lock().unwrap_or_else(|e| e.into_inner());
-    let mut text = String::from("# recorded by diagbench --record\n");
+    let mut text = String::from("# recorded by vehiclebench --record\n");
     for l in lines.iter() {
         text.push_str(l);
         text.push('\n');

@@ -30,7 +30,7 @@ serial:PATH[@BAUD] or a bare /dev path (USB, or Bluetooth classic bound to /dev/
 kline:PATH (a dumb KKL cable on a USB serial port, kwp commands only, needs a build with --features kline), \
 ble:ADDRESS_OR_NAME (Bluetooth LE, needs a build with --features ble), \
 socketcan:IFACE (Linux SocketCAN such as can0 or vcan0, uds commands only, needs a build with --features socketcan), \
-j2534:NAME_OR_LIBRARY[@BITRATE] (a J2534 pass-thru device by its name in `diagbench j2534 list`, or the path to its .so; j2534:sim is the built in simulator library; every command works, kwp uses the device's ISO 14230 or ISO 9141 channel), \
+j2534:NAME_OR_LIBRARY[@BITRATE] (a J2534 pass-thru device by its name in `vehiclebench j2534 list`, or the path to its .so; j2534:sim is the built in simulator library; every command works, kwp uses the device's ISO 14230 or ISO 9141 channel), \
 xtool:PATH[@BAUD][?can=250000] (an XTOOL A30M: Bluetooth classic bound to /dev/rfcommN, xtool:ble:NAME_OR_ADDRESS for its LE variant, or xtool:sim[:NETWORK] for the built in xtool-sim; every command works)";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -255,7 +255,7 @@ pub fn open(spec: &LinkSpec, ble_scan: Duration, sim: &SimOptions) -> Result<Ope
             );
             Ok(Opened {
                 can_ecu: Some(ecu),
-                ..can(Box::new(bus.port("diagbench")))
+                ..can(Box::new(bus.port("vehiclebench")))
             })
         }
         LinkSpec::Replay { path } => {
@@ -284,7 +284,7 @@ pub fn open(spec: &LinkSpec, ble_scan: Duration, sim: &SimOptions) -> Result<Ope
             if let Some(v) = sim.volts {
                 profile.voltage = format!("{v:.1}V");
             }
-            let (link, handle) = spawn_network(profile, runner.port("diagbench"));
+            let (link, handle) = spawn_network(profile, runner.port("vehiclebench"));
             Ok(Opened {
                 sim: Some(handle),
                 network: Some(runner),
@@ -293,7 +293,7 @@ pub fn open(spec: &LinkSpec, ble_scan: Duration, sim: &SimOptions) -> Result<Ope
         }
         LinkSpec::SimNetCan { file } => {
             let runner = start_network(file, sim)?;
-            let port = runner.port("diagbench");
+            let port = runner.port("vehiclebench");
             Ok(Opened {
                 network: Some(runner),
                 ..can(Box::new(port))

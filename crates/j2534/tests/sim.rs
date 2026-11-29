@@ -21,7 +21,7 @@ fn sim_path() -> PathBuf {
 }
 
 fn sim() -> Library {
-    Library::load(sim_path(), "diagbench simulator").expect("loads")
+    Library::load(sim_path(), "vehiclebench simulator").expect("loads")
 }
 
 fn petrol_channel(dev: &j2534::Device) -> IsoTpChannel {
@@ -42,7 +42,7 @@ fn the_simulator_library_loads_and_reports_its_version() {
     let dev = lib.open(None).expect("opens");
     let v = dev.version().expect("version");
     assert_eq!(v.api, "04.04");
-    assert_eq!(v.firmware, "diagbench simulator");
+    assert_eq!(v.firmware, "vehiclebench simulator");
     assert_eq!(dev.battery_millivolts().expect("battery"), 12_600);
 }
 
@@ -228,7 +228,7 @@ fn a_passthru_error_code_is_named_with_the_device() {
     assert_eq!(e.code_name(), Some("ERR_INVALID_BAUDRATE"));
     assert_eq!(
         e.to_string(),
-        "PassThruConnect on diagbench simulator failed with ERR_INVALID_BAUDRATE (0x19): the simulated bus runs at 500000 bit/s, not 250000"
+        "PassThruConnect on vehiclebench simulator failed with ERR_INVALID_BAUDRATE (0x19): the simulated bus runs at 500000 bit/s, not 250000"
     );
 }
 

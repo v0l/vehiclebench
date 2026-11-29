@@ -1,10 +1,10 @@
 use std::process::{Command, Output};
 
-fn diagbench(args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_diagbench"))
+fn vehiclebench(args: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_vehiclebench"))
         .args(args)
         .output()
-        .expect("run diagbench")
+        .expect("run vehiclebench")
 }
 
 fn stdout(o: &Output) -> String {
@@ -23,7 +23,7 @@ fn has_all(out: &str, needles: &[&str]) {
 
 #[test]
 fn kwp_ecu_id_on_the_simulated_kline() {
-    let o = diagbench(&["--link", "sim-kline", "kwp", "ecu-id", "90", "91", "94"]);
+    let o = vehiclebench(&["--link", "sim-kline", "kwp", "ecu-id", "90", "91", "94"]);
     let out = stdout(&o);
     assert!(o.status.success(), "{out}\n{}", stderr(&o));
     has_all(
@@ -40,7 +40,7 @@ fn kwp_ecu_id_on_the_simulated_kline() {
 
 #[test]
 fn kwp_local_id_after_a_5_baud_init_with_response_pending() {
-    let o = diagbench(&[
+    let o = vehiclebench(&[
         "--link",
         "sim-kline",
         "--verbose",
@@ -67,7 +67,7 @@ fn kwp_local_id_after_a_5_baud_init_with_response_pending() {
 
 #[test]
 fn kwp_dtc_on_the_simulated_kline() {
-    let o = diagbench(&["--link", "sim-kline", "kwp", "dtc", "--status", "40"]);
+    let o = vehiclebench(&["--link", "sim-kline", "kwp", "dtc", "--status", "40"]);
     let out = stdout(&o);
     assert!(o.status.success(), "{out}\n{}", stderr(&o));
     has_all(
@@ -80,7 +80,7 @@ fn kwp_dtc_on_the_simulated_kline() {
 
 #[test]
 fn kwp_refused_option_names_the_nrc_and_fails() {
-    let o = diagbench(&["--link", "sim-kline", "kwp", "ecu-id", "99"]);
+    let o = vehiclebench(&["--link", "sim-kline", "kwp", "ecu-id", "99"]);
     assert!(!o.status.success());
     has_all(
         &stdout(&o),
@@ -90,7 +90,7 @@ fn kwp_refused_option_names_the_nrc_and_fails() {
 
 #[test]
 fn kwp_through_the_elm_simulator_on_protocol_5() {
-    let o = diagbench(&[
+    let o = vehiclebench(&[
         "--link",
         "sim:genuine:kwp-fast",
         "--verbose",
@@ -125,7 +125,7 @@ fn kwp_through_the_elm_simulator_on_protocol_5() {
 
 #[test]
 fn kwp_through_the_elm_simulator_on_protocol_4() {
-    let o = diagbench(&[
+    let o = vehiclebench(&[
         "--link",
         "sim:genuine:kwp-5baud",
         "--verbose",
@@ -164,7 +164,7 @@ fn kwp_through_an_elm_simulator_over_tcp_on_protocol_5() {
         elm_sim::serve_listener(listener, elm_sim::Profile::clone_v21(), sim, true)
     });
     let spec = format!("tcp:127.0.0.1:{port}");
-    let o = diagbench(&["--link", &spec, "kwp", "local-id", "01", "02"]);
+    let o = vehiclebench(&["--link", &spec, "kwp", "local-id", "01", "02"]);
     let out = stdout(&o);
     assert!(o.status.success(), "{out}\n{}", stderr(&o));
     has_all(&out, &["21 01: 1A F8 32", "21 02: 82", "response pending"]);
@@ -178,7 +178,7 @@ fn kwp_through_an_elm_simulator_over_tcp_on_protocol_5() {
 
 #[test]
 fn kwp_wrong_init_through_the_elm_says_what_to_try() {
-    let o = diagbench(&["--link", "sim:genuine:kwp-5baud", "kwp", "ecu-id"]);
+    let o = vehiclebench(&["--link", "sim:genuine:kwp-5baud", "kwp", "ecu-id"]);
     assert!(!o.status.success());
     has_all(
         &stderr(&o),
@@ -188,17 +188,17 @@ fn kwp_wrong_init_through_the_elm_says_what_to_try() {
 
 #[test]
 fn kwp_on_a_can_car_through_the_elm_points_at_scan() {
-    let o = diagbench(&["--sim", "kwp", "ecu-id"]);
+    let o = vehiclebench(&["--sim", "kwp", "ecu-id"]);
     assert!(!o.status.success());
     has_all(
         &stderr(&o),
-        &["diagbench scan", "in case the car is on CAN"],
+        &["vehiclebench scan", "in case the car is on CAN"],
     );
 }
 
 #[test]
 fn kwp_on_a_kline_ecu_that_wants_the_other_init() {
-    let o = diagbench(&["--link", "sim-kline", "kwp", "--ecu", "11", "ecu-id"]);
+    let o = vehiclebench(&["--link", "sim-kline", "kwp", "--ecu", "11", "ecu-id"]);
     assert!(!o.status.success());
     has_all(
         &stderr(&o),
@@ -208,20 +208,20 @@ fn kwp_on_a_kline_ecu_that_wants_the_other_init() {
 
 #[test]
 fn pulse_test_needs_a_cable() {
-    let o = diagbench(&["--link", "sim-kline", "kwp", "pulse-test"]);
+    let o = vehiclebench(&["--link", "sim-kline", "kwp", "pulse-test"]);
     assert!(!o.status.success());
     has_all(&stderr(&o), &["does not time its break line"]);
-    let o = diagbench(&["--sim", "kwp", "pulse-test"]);
+    let o = vehiclebench(&["--sim", "kwp", "pulse-test"]);
     assert!(!o.status.success());
     has_all(&stderr(&o), &["an ELM327 makes the init pulses itself"]);
 }
 
 #[test]
 fn kline_cable_commands_and_links_that_do_not_mix() {
-    let o = diagbench(&["--link", "sim-kline", "scan"]);
+    let o = vehiclebench(&["--link", "sim-kline", "scan"]);
     assert_eq!(o.status.code(), Some(2));
     has_all(&stderr(&o), &["carries only the kwp commands"]);
-    let o = diagbench(&[
+    let o = vehiclebench(&[
         "--link",
         "sim-kline",
         "clear",
@@ -232,7 +232,7 @@ fn kline_cable_commands_and_links_that_do_not_mix() {
     ]);
     assert_eq!(o.status.code(), Some(2));
     has_all(&stderr(&o), &["carries only the kwp commands"]);
-    let o = diagbench(&["--link", "sim-can", "kwp", "ecu-id"]);
+    let o = vehiclebench(&["--link", "sim-can", "kwp", "ecu-id"]);
     assert_eq!(o.status.code(), Some(2));
     has_all(&stderr(&o), &["kwp needs an ELM327 or a K-line cable"]);
 }
@@ -242,7 +242,7 @@ fn kline_without_the_feature_says_how_to_build_it() {
     if cfg!(feature = "kline") {
         return;
     }
-    let o = diagbench(&["--link", "kline:/dev/ttyUSB0", "kwp", "ecu-id"]);
+    let o = vehiclebench(&["--link", "kline:/dev/ttyUSB0", "kwp", "ecu-id"]);
     assert!(!o.status.success());
     has_all(&stderr(&o), &["--features kline"]);
 }
@@ -257,7 +257,7 @@ fn kwp_argument_errors() {
         &["--link", "kline:", "kwp", "dtc"][..],
         &["--link", "sim:genuine:kwp", "kwp", "dtc"][..],
     ] {
-        let o = diagbench(args);
+        let o = vehiclebench(args);
         assert_eq!(o.status.code(), Some(2), "{args:?}: {}", stderr(&o));
     }
 }

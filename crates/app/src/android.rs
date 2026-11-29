@@ -64,7 +64,7 @@ fn android_main(app: android_activity::AndroidApp) {
         ..Default::default()
     };
     let _ = eframe::run_native(
-        "diagbench",
+        "vehiclebench",
         opts,
         Box::new(move |_cc| {
             let mut store = Store::in_dir(&dir);

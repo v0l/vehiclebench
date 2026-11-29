@@ -770,7 +770,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "diagbench"
+name = "vehiclebench"
 version = "0.1.0"
 dependencies = [
  "can-net-sim",
@@ -792,7 +792,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "diagbench-app"
+name = "vehiclebench-app"
 version = "0.1.0"
 dependencies = [
  "android-activity",

@@ -1,6 +1,8 @@
-# diagbench
+# vehiclebench
 
-A bench-suite app for car diagnostics over Bluetooth, Wi-Fi and USB dongles (ELM327 and clones, K-line, CAN, J2534), with read and bi-directional functions.
+A bench-suite app for working with a vehicle. It talks to Bluetooth, Wi-Fi and USB adapters (ELM327 and clones, K-line, CAN, J2534, XTOOL), reads fault codes and live data, records sessions, and runs read and bi-directional functions with writes off by default.
+
+Formerly called diagbench. Settings in `~/diagbench` move to `~/vehiclebench` on first start, and the `DIAGBENCH_*` environment variables are still read when the `VEHICLEBENCH_*` one is unset (to be removed after the next release).
 
 Sources for fault codes, protocols and special functions are in `docs/sources.md`.
 
@@ -23,7 +25,7 @@ Licence: GPL-3.0-or-later.
 | `crates/j2534-sim` | A J2534 library (`libj2534_sim.so`, a cdylib) that answers from `can-net-sim` on CAN and ISO 15765 and from `kline-sim` on ISO 9141 and ISO 14230, so the whole J2534 path runs with no cable |
 | `crates/xtool` | The XTOOL A30M vehicle interface, from our own notes in `docs/sources/xtool-a30m.md`: the `55 AA` host and `AA 55` answer frames (16 bit sequence, length and its complement, XOR check byte), the `CF 33` header with no acknowledge, the batch of sub-commands, typed sub-commands (`60 C9`, `60 20`, `60 C0`, `60 05`, `60 02`, `60 12`, `60 03`, `60 0E`, `61 17`, `61 18`, `61 05`, `61 04` with the packed 11 and 29 bit CAN layout), the acknowledge then data answer, the sequence echo check, resync on `AA 55`, the 6144 byte answer limit, and carriers for ISO 15765 (a `CanBus` under the ISO-TP channel) and KWP2000 on K-line. `60 C8`, `60 CA` and `60 FE` (boot loader, firmware block, work mode) are refused by the codec on every path |
 | `crates/xtool-sim` | An A30M simulator (`xtool-sim`) on an in-memory pipe or a pseudo terminal, with `can-net-sim` on CAN and `kline-sim` on K-line behind it, an acknowledge for each frame and the sequence echo. `--lose-ack`, `--bad-check` and `--wrong-seq` (a frame number or `all`) put faults in |
-| `crates/cli` | The `diagbench` command line tool |
+| `crates/cli` | The `vehiclebench` command line tool |
 | `crates/writes` | The one write gate every write goes through: OBD mode 04, UDS 0x14, and UDS 0x31 and 0x2E as framework only (no maker routines or identifiers shipped). A per ECU confirmation token with a fresh nonce that expires after 60 s, battery and session checks before sending, and "done" only from the ECU's positive reply. Also the verified-on records in `data/verified/*.toml` |
 | `crates/app` | The desktop and Android app on the egui_bench look: connect, codes, live data, vehicle, settings |
 
@@ -33,27 +35,27 @@ Licence: GPL-3.0-or-later.
 
 ## What works
 
-- `diagbench scan`: identifies the adapter (`ATZ`, `ATI`, `STI`, `STDI`, `STMFR`, `AT@1`, `ATRV`), runs the clone checks, finds the protocol with `ATSP0` and `ATDPN`, tests a multi-frame read (`0902`) and lists the supported service 01 PIDs from the 00, 20 and 40 bitmaps.
-- `diagbench read-dtc`: stored (mode 03) and pending (mode 07) codes per ECU, on CAN and on K-line style replies, each with its description (see Code descriptions below). `freeze`, `uds dtc` and `kwp dtc` show the same line under each code.
-- `diagbench live 0C 0D 05`: service 01 values with their formulas. `--count 0` keeps reading.
-- `diagbench vin`: mode 09 PID 02, single and multi-frame.
-- `diagbench freeze`: each stored code with the freeze frame it stored (mode 02 PID 02 names the code, the frame's own PID bitmaps say what was kept), frame by frame from 0. A frame whose code is no longer stored is listed after them.
-- `diagbench readiness`: per control unit, the MIL, the stored code count, spark or compression ignition, and each monitor complete, not complete or not on this car, since the codes were cleared (mode 01 PID 01) and this drive cycle (PID 41, when supported).
-- `diagbench tests`: mode 06 results. On CAN each result is a monitor id (MID), test id, unit and scaling id, value, min and max, scaled from the unit and scaling table and marked pass or FAIL. Test ids from 80 up are maker defined and shown by number. On older protocols the answer is a test id, a component id and one limit whose kind is in the top bit of the component id; the values stay raw with a note, as their scaling is set by the maker.
+- `vehiclebench scan`: identifies the adapter (`ATZ`, `ATI`, `STI`, `STDI`, `STMFR`, `AT@1`, `ATRV`), runs the clone checks, finds the protocol with `ATSP0` and `ATDPN`, tests a multi-frame read (`0902`) and lists the supported service 01 PIDs from the 00, 20 and 40 bitmaps.
+- `vehiclebench read-dtc`: stored (mode 03) and pending (mode 07) codes per ECU, on CAN and on K-line style replies, each with its description (see Code descriptions below). `freeze`, `uds dtc` and `kwp dtc` show the same line under each code.
+- `vehiclebench live 0C 0D 05`: service 01 values with their formulas. `--count 0` keeps reading.
+- `vehiclebench vin`: mode 09 PID 02, single and multi-frame.
+- `vehiclebench freeze`: each stored code with the freeze frame it stored (mode 02 PID 02 names the code, the frame's own PID bitmaps say what was kept), frame by frame from 0. A frame whose code is no longer stored is listed after them.
+- `vehiclebench readiness`: per control unit, the MIL, the stored code count, spark or compression ignition, and each monitor complete, not complete or not on this car, since the codes were cleared (mode 01 PID 01) and this drive cycle (PID 41, when supported).
+- `vehiclebench tests`: mode 06 results. On CAN each result is a monitor id (MID), test id, unit and scaling id, value, min and max, scaled from the unit and scaling table and marked pass or FAIL. Test ids from 80 up are maker defined and shown by number. On older protocols the answer is a test id, a component id and one limit whose kind is in the top bit of the component id; the values stay raw with a note, as their scaling is set by the maker.
 - Clone detection, from `docs/sources/elm327_adapters.md`: a version string Elm Electronics never shipped (v1.5, v2.2 and so on), `AT@1` refused, `ATCTM1` refused by a chip that claims v2.1, a multi-frame answer that comes back short. STN chips are found by `STI`. A suspect adapter is reported, not refused: the command timeout is doubled and the failing checks are printed.
 - An unknown device gives an error that lists each command sent and what came back.
-- `diagbench clear --ecu 7E0 --confirm 7E0`: OBD mode 04 to one control unit on CAN (the header is set to that ECU, not the broadcast address). It lists what is lost, says whether the function has a verified-on record, reads the battery with `ATRV` and refuses below 11.5 V or above 15.5 V, and reports "done" only on the positive reply 0x44. A negative or missing reply is "not done" with the NRC name. Without `--confirm`, or with another address, nothing is sent. K-line and J1850 clears are refused, as there a clear reaches every control unit.
-- `diagbench uds read-did F190 F187 F18C F195`: standard data identifiers with their names, as text and hex. Several identifiers go in one request when asked together through the library.
-- `diagbench uds dtc`: count and list by status mask with every status bit named, `--supported` (19 0A), `--snapshot P0300` (19 04) and `--extended P0300-00` (19 06).
-- `diagbench uds session 3`: session control with the P2 and P2* the ECU reports, then F186 to show the active session.
-- `diagbench uds clear --confirm 7E0`: service 14 through the same write gate. It also reads F186 and refuses outside the default and extended sessions. The battery comes from `ATRV`, or from F442 on SocketCAN. `--allow-ecu` still works as another name for `--confirm`. A plain UDS or OBD request for a write service (0x14, 0x2E, 0x2F, 0x31, 0x34 to 0x37, 0x3D, mode 04 and 08) is refused in the library before it is sent.
+- `vehiclebench clear --ecu 7E0 --confirm 7E0`: OBD mode 04 to one control unit on CAN (the header is set to that ECU, not the broadcast address). It lists what is lost, says whether the function has a verified-on record, reads the battery with `ATRV` and refuses below 11.5 V or above 15.5 V, and reports "done" only on the positive reply 0x44. A negative or missing reply is "not done" with the NRC name. Without `--confirm`, or with another address, nothing is sent. K-line and J1850 clears are refused, as there a clear reaches every control unit.
+- `vehiclebench uds read-did F190 F187 F18C F195`: standard data identifiers with their names, as text and hex. Several identifiers go in one request when asked together through the library.
+- `vehiclebench uds dtc`: count and list by status mask with every status bit named, `--supported` (19 0A), `--snapshot P0300` (19 04) and `--extended P0300-00` (19 06).
+- `vehiclebench uds session 3`: session control with the P2 and P2* the ECU reports, then F186 to show the active session.
+- `vehiclebench uds clear --confirm 7E0`: service 14 through the same write gate. It also reads F186 and refuses outside the default and extended sessions. The battery comes from `ATRV`, or from F442 on SocketCAN. `--allow-ecu` still works as another name for `--confirm`. A plain UDS or OBD request for a write service (0x14, 0x2E, 0x2F, 0x31, 0x34 to 0x37, 0x3D, mode 04 and 08) is refused in the library before it is sent.
 - Verified-on records: `data/verified/<function>.toml` holds, per function, the cars it was run on (ECU address or make and model, adapter, date, who). They ship empty, so the app and CLI say "never verified on a real car".
 - `uds` takes `--tx` and `--rx` for another ECU (default 7E0 and 7E8, or 18DA10F1 and 18DAF110 on 29 bit CAN) and `--p2-ms`.
 - An NRC 0x78 answer extends the wait by P2* (taken from the session answer, at least 5 s) up to 30 s in all, and the CLI says how many came. When an ELM327 has already printed its prompt after a 0x78, the error says the adapter stopped listening, not that the ECU kept the request pending.
 - `--record FILE` writes every line sent and read; `--link replay:FILE` and `elm-sim --replay FILE` play it back.
 - The app has a Record switch in the header that writes the same log, with VINs and serial numbers scrubbed unless Settings turns that off. Connect with the recording link replays one. The export tab saves the picked live values as CSV (timestamp column, units in the header) and runs a trip log at a chosen interval.
-- `diagbench kwp ecu-id 90 91 94`: KWP2000 service 1A with the option names. `kwp local-id 01 02`: service 21, bytes as sent (local identifiers are maker specific). `kwp dtc --status 00 --group FF00`: service 18 with each status byte. `--init fast` (default) or `--init 5baud`, `--ecu 10`, `--init-address 33`. Through an ELM327 the adapter does the init on protocol 5 (`ATFI`) or 4 (`ATSI`) and the requests go physical with `ATSH 81 10 F1`; with `--link kline:/dev/ttyUSB0` (feature `kline`) diagbench drives the KKL cable itself. NRC 21 is asked again, NRC 78 is counted, a wrong init says which to try.
-- `diagbench --link kline:/dev/ttyUSB0 kwp pulse-test`: drives the 25 ms fast init pulse and the 5 baud address on the break line with no ECU, and prints how long each level was held as this computer saw it.
+- `vehiclebench kwp ecu-id 90 91 94`: KWP2000 service 1A with the option names. `kwp local-id 01 02`: service 21, bytes as sent (local identifiers are maker specific). `kwp dtc --status 00 --group FF00`: service 18 with each status byte. `--init fast` (default) or `--init 5baud`, `--ecu 10`, `--init-address 33`. Through an ELM327 the adapter does the init on protocol 5 (`ATFI`) or 4 (`ATSI`) and the requests go physical with `ATSH 81 10 F1`; with `--link kline:/dev/ttyUSB0` (feature `kline`) vehiclebench drives the KKL cable itself. NRC 21 is asked again, NRC 78 is counted, a wrong init says which to try.
+- `vehiclebench --link kline:/dev/ttyUSB0 kwp pulse-test`: drives the 25 ms fast init pulse and the 5 baud address on the break line with no ECU, and prints how long each level was held as this computer saw it.
 
 Coverage is generic OBD-II and standard UDS only. No maker data is used, no seed to key algorithm is shipped.
 
@@ -77,7 +79,7 @@ Everything above runs in the tests against `elm-sim`, over the in-memory pipe, a
 - The XTOOL A30M: everything runs only against `xtool-sim`, which was written from the same notes as the client, so it cannot catch a reading of the notes that is wrong. Each of these is one named constant or option in `crates/xtool`, so a live probe can fix it in one place:
   - the battery voltage scale of `60 20`, `VOLTAGE_VOLTS_PER_BIT` (1/256 V per bit, a guess: the notes' example `0C 1C` reads 12.1 V with it);
   - the unit of the four `60 03` times, `TIMING_UNIT_MS` (taken as milliseconds);
-  - who splits ISO 15765 messages longer than 7 bytes, `FLOW_CONTROL_BY_VCI` (off: diagbench sends `60 0E 00` and does the first frame, flow control and consecutive frames itself, one `61 04` per CAN frame);
+  - who splits ISO 15765 messages longer than 7 bytes, `FLOW_CONTROL_BY_VCI` (off: vehiclebench sends `60 0E 00` and does the first frame, flow control and consecutive frames itself, one `61 04` per CAN frame);
   - that protocol `07` with `60 12` at 500 or 250 kbit/s is plain ISO 15765, `PROTOCOL_CAN`, and that `01` (fast init flag `01`) and `02` are KWP2000 and ISO 9141, `PROTOCOL_KWP2000` and `PROTOCOL_ISO9141`;
   - that a setup sub-command answers one status byte, `00` for done (`SETUP_DONE`), that the control byte of `61 04` is `00` (`SEND_CONTROL`), that the 5 baud init answers `55 KB1 KB2`, and that the VCI sends CAN frames it hears after a send as frames of their own with the last sequence;
   - that the A30M speaks classic SPP at all (the notes point there; the BLE layout `FEE7` with `36F5` and `36F6` is known as well), and at what baud rate an rfcomm tty should be opened (115200, which does not matter for rfcomm);
@@ -90,64 +92,64 @@ The parser fixtures in `crates/elm/tests/fixtures/elm327_datasheet.txt` are the 
 Build it with `cargo build --release`, `cargo build --release --features ble` for Bluetooth LE (that needs `libdbus-1-dev`, `pkg-config` and a running BlueZ), `--features socketcan` for SocketCAN, or `--features kline` for a dumb KKL cable.
 
 ```
-diagbench --link sim scan
-diagbench --link sim:clone scan
-diagbench --link sim:genuine:iso9141 read-dtc
+vehiclebench --link sim scan
+vehiclebench --link sim:clone scan
+vehiclebench --link sim:genuine:iso9141 read-dtc
 
-diagbench --link /dev/ttyUSB0 scan
-diagbench --link serial:/dev/ttyUSB0@115200 live 0C 0D 05
-
-sudo rfcomm bind 0 AA:BB:CC:DD:EE:FF 1
-diagbench --link /dev/rfcomm0 read-dtc
-
-diagbench --link tcp scan
-diagbench --link tcp:192.168.0.10:35000 vin
-
-diagbench --link ble:vLinker scan
-diagbench --link ble:AA:BB:CC:DD:EE:FF --ble-scan-s 10 scan
-
-diagbench --sim uds read-did F190 F187 F18C F195
-diagbench --sim uds dtc --supported --extended P0300-00
-diagbench --link /dev/ttyUSB0 uds --tx 7E1 session 3
-diagbench --link socketcan:can0 uds read-did F190
-diagbench --link sim --record session.log uds read-did F190
-diagbench --link replay:session.log uds read-did F190
-
-diagbench --link sim:genuine:kwp-fast kwp ecu-id 90 91 94
-diagbench --link sim:genuine:kwp-5baud kwp --init 5baud dtc
-diagbench --link sim-kline kwp local-id 01 02
-diagbench --link /dev/ttyUSB0 kwp --ecu 10 ecu-id
-diagbench --link kline:/dev/ttyUSB0 kwp --init 5baud dtc
-diagbench j2534 list
-diagbench --link j2534:sim scan
-diagbench --link j2534:sim uds read-did F190
-diagbench --link j2534:sim kwp ecu-id 90 91 94
-diagbench --link j2534:sim kwp --init 5baud dtc
-diagbench --link j2534:sim?network=car29 vin
-diagbench --link j2534:OpenPort read-dtc
-diagbench --link j2534:/usr/lib/j2534/libop20pt32.so@250000 uds read-did F190
+vehiclebench --link /dev/ttyUSB0 scan
+vehiclebench --link serial:/dev/ttyUSB0@115200 live 0C 0D 05
 
 sudo rfcomm bind 0 AA:BB:CC:DD:EE:FF 1
-diagbench --link xtool:/dev/rfcomm0 scan
-diagbench --link xtool:/dev/rfcomm0 read-dtc
-diagbench --link xtool:/dev/rfcomm0 uds read-did F190
-diagbench --link xtool:/dev/rfcomm0 kwp --init 5baud ecu-id
-diagbench --link 'xtool:/dev/rfcomm0?can=250000' vin
-diagbench --link xtool:ble:A30M- scan
-diagbench --link xtool:sim:ev scan
+vehiclebench --link /dev/rfcomm0 read-dtc
+
+vehiclebench --link tcp scan
+vehiclebench --link tcp:192.168.0.10:35000 vin
+
+vehiclebench --link ble:vLinker scan
+vehiclebench --link ble:AA:BB:CC:DD:EE:FF --ble-scan-s 10 scan
+
+vehiclebench --sim uds read-did F190 F187 F18C F195
+vehiclebench --sim uds dtc --supported --extended P0300-00
+vehiclebench --link /dev/ttyUSB0 uds --tx 7E1 session 3
+vehiclebench --link socketcan:can0 uds read-did F190
+vehiclebench --link sim --record session.log uds read-did F190
+vehiclebench --link replay:session.log uds read-did F190
+
+vehiclebench --link sim:genuine:kwp-fast kwp ecu-id 90 91 94
+vehiclebench --link sim:genuine:kwp-5baud kwp --init 5baud dtc
+vehiclebench --link sim-kline kwp local-id 01 02
+vehiclebench --link /dev/ttyUSB0 kwp --ecu 10 ecu-id
+vehiclebench --link kline:/dev/ttyUSB0 kwp --init 5baud dtc
+vehiclebench j2534 list
+vehiclebench --link j2534:sim scan
+vehiclebench --link j2534:sim uds read-did F190
+vehiclebench --link j2534:sim kwp ecu-id 90 91 94
+vehiclebench --link j2534:sim kwp --init 5baud dtc
+vehiclebench --link j2534:sim?network=car29 vin
+vehiclebench --link j2534:OpenPort read-dtc
+vehiclebench --link j2534:/usr/lib/j2534/libop20pt32.so@250000 uds read-did F190
+
+sudo rfcomm bind 0 AA:BB:CC:DD:EE:FF 1
+vehiclebench --link xtool:/dev/rfcomm0 scan
+vehiclebench --link xtool:/dev/rfcomm0 read-dtc
+vehiclebench --link xtool:/dev/rfcomm0 uds read-did F190
+vehiclebench --link xtool:/dev/rfcomm0 kwp --init 5baud ecu-id
+vehiclebench --link 'xtool:/dev/rfcomm0?can=250000' vin
+vehiclebench --link xtool:ble:A30M- scan
+vehiclebench --link xtool:sim:ev scan
 ```
 
 - XTOOL A30M: `xtool:PATH` is the A30M bound to an rfcomm tty (its Bluetooth name starts `A30M-`), `xtool:ble:NAME` its LE variant in a `ble` build (service `FEE7`, 20 byte writes), and `xtool:sim[:NETWORK]` the built in `xtool-sim`. Every command works: the OBD commands and `uds` on ISO 15765 (11 bit then 29 bit, 500 then 250 kbit/s, or `?can=250000`), `kwp` on K-line with `--init fast` (protocol `01`) or `--init 5baud` (protocol `02`, the VCI does the init). `--verbose` prints every frame sent and read. To try it with no dongle, run `cargo run -p xtool-sim -- --network ev`, which prints a pseudo terminal path to use as `xtool:/dev/pts/N`. Nothing has been sent to a real A30M yet; see what is unverified above.
 
 ```
 
-- J2534: `j2534:NAME` picks a device from `diagbench j2534 list` by name or vendor, `j2534:PATH` loads that `.so`, `@BITRATE` sets the CAN bit rate (default 500000) or the K-line baud rate (default 10400). Every command runs on it: the OBD commands and `uds` on the ISO 15765 channel (11 bit first, then 29 bit), `kwp` on ISO 14230 with `--init fast` or ISO 9141 with `--init 5baud`. `j2534:sim` is `libj2534_sim.so`, found beside the program (or set `DIAGBENCH_J2534_SIM_LIBRARY`); `?network=ev`, `allow_clear=1`, `refuse_clear=1` and `volts=11.0` set it up, joined with `;`. `DIAGBENCH_J2534_DIRS` adds folders to search for device files. Notes on the API, the Linux file conventions and the OpenPort 2.0 USB protocol are in `docs/sources/j2534.md`. No real J2534 device has been tried.
+- J2534: `j2534:NAME` picks a device from `vehiclebench j2534 list` by name or vendor, `j2534:PATH` loads that `.so`, `@BITRATE` sets the CAN bit rate (default 500000) or the K-line baud rate (default 10400). Every command runs on it: the OBD commands and `uds` on the ISO 15765 channel (11 bit first, then 29 bit), `kwp` on ISO 14230 with `--init fast` or ISO 9141 with `--init 5baud`. `j2534:sim` is `libj2534_sim.so`, found beside the program (or set `VEHICLEBENCH_J2534_SIM_LIBRARY`); `?network=ev`, `allow_clear=1`, `refuse_clear=1` and `volts=11.0` set it up, joined with `;`. `VEHICLEBENCH_J2534_DIRS` adds folders to search for device files. Notes on the API, the Linux file conventions and the OpenPort 2.0 USB protocol are in `docs/sources/j2534.md`. No real J2534 device has been tried.
 
 - USB: the adapter is a tty, usually `/dev/ttyUSB0` or `/dev/ttyACM0`. Your user needs to be in the `dialout` (or `uucp`) group. Cheap adapters run at 38400 baud, others at 115200.
 - Bluetooth classic: pair the adapter (the PIN is usually 1234), then bind it to an rfcomm tty as above and use that path.
 - Wi-Fi: join the adapter's own network, then `tcp` uses 192.168.0.10:35000. Give the address if yours differs.
 - BLE: give the address or part of the advertised name. The service layout is found on its own.
-- KKL cable: `kline:PATH` is a USB serial K-line cable with no chip of its own, such as the FTDI, CH340 or CP210x based "VAG KKL" cables. diagbench makes the init pulses with the serial break line and checks the echo of every byte it sends. An ELM327 on a serial port is `serial:PATH` or a bare path, and does the init itself.
+- KKL cable: `kline:PATH` is a USB serial K-line cable with no chip of its own, such as the FTDI, CH340 or CP210x based "VAG KKL" cables. vehiclebench makes the init pulses with the serial break line and checks the echo of every byte it sends. An ELM327 on a serial port is `serial:PATH` or a bare path, and does the init itself.
 
 `--verbose` prints every command and answer, `--timeout-ms` and `--search-timeout-ms` change how long to wait.
 
@@ -155,7 +157,7 @@ diagbench --link xtool:sim:ev scan
 
 ```
 cargo run -p elm-sim -- --listen 127.0.0.1:35000 --profile clone --bus can11
-diagbench --link tcp:127.0.0.1:35000 scan
+vehiclebench --link tcp:127.0.0.1:35000 scan
 ```
 
 Profiles: `genuine` (v2.1), `clone` (fake v2.1), `clone-v15`, `stn` (OBDLink MX+ style), `slow` (300 ms per answer, a new byte interrupts with `STOPPED`), `unknown` (answers everything with `ERROR`). Buses: `can11`, `can29`, `iso9141`, `kwp-5baud`, `kwp-fast`, `none`. The car answers mode 01 (PIDs 00, 20, 40, 01, 04, 05, 0C, 0D, 0F, 11, 1C, 1F, 2F, 42), modes 03, 07 and 0A, mode 09 PIDs 00, 02, 04 and 06, and refuses mode 04 unless started with `--allow-clear`. `--moving` makes engine speed, speed, load and throttle change on every read.
@@ -163,8 +165,8 @@ Profiles: `genuine` (v2.1), `clone` (fake v2.1), `clone-v15`, `stn` (OBDLink MX+
 ## The app
 
 ```
-cargo run --release -p diagbench-app
-cargo run --release -p diagbench-app --features ble
+cargo run --release -p vehiclebench-app
+cargo run --release -p vehiclebench-app --features ble
 ```
 
 - Connect: the built in simulator (pick its profile and bus, or a CAN network: a shipped one or a file), an XTOOL A30M (found in the paired list by its `A30M-` name on Android, as an rfcomm tty or `ble:NAME` on the desktop, or `sim:ev` for the simulator; the card shows its firmware version), a USB or Bluetooth classic serial port (listed, or typed as a path, with the baud rate), a Wi-Fi address, a J2534 pass-thru device on the desktop build (listed from the installed device files, or typed as a library path; `sim` is the J2534 simulator library), or Bluetooth LE in a `ble` build. It shows the chip, what it says about itself, the battery voltage, the protocol and each clone check, and a clone warning in plain words.
@@ -177,7 +179,7 @@ cargo run --release -p diagbench-app --features ble
 
 The link runs on its own thread. The window never waits on the adapter, and every error is a sentence saying what to do, with the raw exchange behind the details switch.
 
-`DIAGBENCH_SIM=clone`, `DIAGBENCH_WIFI=127.0.0.1:35000`, `DIAGBENCH_J2534=sim`, `DIAGBENCH_XTOOL=sim:ev`, `DIAGBENCH_CONNECT=1`, `DIAGBENCH_LIVE=1` and `DIAGBENCH_TAB=codes` start it already set up. `scripts/headless-shots.sh` runs the release build against `elm-sim` over TCP in a private headless sway and saves screenshots under `target/sway-shots` (`PROFILE`, `TAB`, `SIZE` and `NETWORK` pick what).
+`VEHICLEBENCH_SIM=clone`, `VEHICLEBENCH_WIFI=127.0.0.1:35000`, `VEHICLEBENCH_J2534=sim`, `VEHICLEBENCH_XTOOL=sim:ev`, `VEHICLEBENCH_CONNECT=1`, `VEHICLEBENCH_LIVE=1` and `VEHICLEBENCH_TAB=codes` start it already set up. `scripts/headless-shots.sh` runs the release build against `elm-sim` over TCP in a private headless sway and saves screenshots under `target/sway-shots` (`PROFILE`, `TAB`, `SIZE` and `NETWORK` pick what).
 
 Android: `packaging/android/build.sh` builds the APK: the Rust library through cargo-ndk, the Kotlin helper in `packaging/android/src` through kotlinc and d8, then aapt2, zipalign and apksigner. `ABI=x86_64` builds for the emulator. `RELEASE=1` makes a release build and needs `KEYSTORE`, `KEYSTORE_PASS`, `KEY_ALIAS` (and `KEY_PASS` if it differs), or `ALLOW_UNSIGNED=1` for an unsigned APK. On Android the Connect page offers:
 
@@ -186,13 +188,13 @@ Android: `packaging/android/build.sh` builds the APK: the Rust library through c
 - Bluetooth LE: a scan lists what answers, and the same service layouts as the desktop `ble` build are tried (`crates/link/src/ble_layout.rs`), through the platform GATT API.
 - Wi-Fi and the simulator, as on the desktop.
 
-Settings are kept in `settings.toml` in the app's files dir (`/data/user/0/io.v0l.diagbench/files`). A debug build started with `--es fake HOST:PORT` adds a fake Bluetooth classic adapter, a fake LE adapter and one fake USB adapter per chip, each a TCP connection to `elm-sim`, so the whole JNI path runs on the emulator, which has no adapters:
+Settings are kept in `settings.toml` in the app's files dir (`/data/user/0/io.v0l.vehiclebench/files`). A debug build started with `--es fake HOST:PORT` adds a fake Bluetooth classic adapter, a fake LE adapter and one fake USB adapter per chip, each a TCP connection to `elm-sim`, so the whole JNI path runs on the emulator, which has no adapters:
 
 ```
 cargo run -p elm-sim --release -- --listen 127.0.0.1:35111
 ABI=x86_64 packaging/android/build.sh
-adb -s emulator-5554 install -r target/android/diagbench.apk
-adb -s emulator-5554 shell am start -n io.v0l.diagbench/.MainActivity --es fake 10.0.2.2:35111 --es link usb --es usb fake-usb-CH340 --es connect 1
+adb -s emulator-5554 install -r target/android/vehiclebench.apk
+adb -s emulator-5554 shell am start -n io.v0l.vehiclebench/.MainActivity --es fake 10.0.2.2:35111 --es link usb --es usb fake-usb-CH340 --es connect 1
 ```
 
 Other launch extras: `link` (sim, wifi, bluetooth, ble, usb), `bluetooth`, `ble`, `usb`, `sim`, `wifi` (HOST:PORT), `tab` and `connect=1`. A release build ignores `fake`.
@@ -201,7 +203,7 @@ A `v*` tag runs `.github/workflows/release.yml`, which builds the arm64 release 
 
 Bluetooth classic, LE and USB on Android have run only against the fakes above and the carrier tests in `crates/link/tests/carriers.rs`, not against a real adapter on a phone.
 
-On CAN the same car has a UDS ECU at 7E0 and 7E8 (18DA10F1 and 18DAF110 on `can29`): default and extended sessions (programming is refused with NRC 22), a 5 s S3 timeout back to the default session, tester present, F190, F187, F18C (answered after one NRC 78), F195, F18B and F186, four DTCs with status bytes, a snapshot and extended data for P0300 (extended data after two NRC 78), seed and key on level 01 in the extended session with a test only key (each seed byte inverted), and clear refused with NRC 22 unless `elm-sim --allow-clear` (or `diagbench --sim-allow-clear`, or the app's simulator switch "the car accepts a clear"). F442 answers 12.6 V; `diagbench --sim-volts 11.0` changes it and the adapter's `ATRV`. `--link sim-can` puts that ECU on an in-process CAN bus with no ELM327 between.
+On CAN the same car has a UDS ECU at 7E0 and 7E8 (18DA10F1 and 18DAF110 on `can29`): default and extended sessions (programming is refused with NRC 22), a 5 s S3 timeout back to the default session, tester present, F190, F187, F18C (answered after one NRC 78), F195, F18B and F186, four DTCs with status bytes, a snapshot and extended data for P0300 (extended data after two NRC 78), seed and key on level 01 in the extended session with a test only key (each seed byte inverted), and clear refused with NRC 22 unless `elm-sim --allow-clear` (or `vehiclebench --sim-allow-clear`, or the app's simulator switch "the car accepts a clear"). F442 answers 12.6 V; `vehiclebench --sim-volts 11.0` changes it and the adapter's `ATRV`. `--link sim-can` puts that ECU on an in-process CAN bus with no ELM327 between.
 
 On `kwp-5baud` (protocol 4, answers only the 5 baud init) and `kwp-fast` (protocol 5, answers only the fast init) the car has a KWP2000 ECU at address 10 (the `kline-sim` ECU behind the simulated adapter): key bytes 6B 8F, ECU id 90 (VIN `SIMKLINE000000001`), 91 and 94, local ids 01 and 02 (02 after one NRC 78), three codes with status bytes for service 18, and NRC 11 or 22 for writes. The adapter takes `ATFI`, `ATSI`, `ATIIA`, `ATKW`, `ATPC` and a three byte `ATSH`, puts the length in the format byte, and re-inits after 3 s without a request. `--link sim-kline` puts the same ECU on an in-process K-line with no ELM327 between, for the KKL cable path.
 
@@ -216,15 +218,15 @@ plays a recorded log instead: each `>` line is a command, the `<` lines after it
 `crates/can-net-sim` puts several control units on one or more CAN buses, from a TOML file. Three invented networks ship in `data/sim/`: `petrol` (engine and gearbox), `ev` (a gateway in front of five modules on a powertrain bus) and `car29` (three modules on 29 bit ids). None of it is maker data.
 
 ```
-diagbench sim list
-diagbench sim check data/sim/ev.toml
-diagbench sim run petrol --ms 500
-diagbench sim run ev --realtime --ms 60000 --control 127.0.0.1:35001
+vehiclebench sim list
+vehiclebench sim check data/sim/ev.toml
+vehiclebench sim run petrol --ms 500
+vehiclebench sim run ev --realtime --ms 60000 --control 127.0.0.1:35001
 
-diagbench --sim-net ev scan
-diagbench --sim-net data/sim/petrol.toml read-dtc
-diagbench --sim-net car29 uds --tx 18DA40F1 read-did F187
-diagbench --link sim-net-can:ev uds --tx 7E4 dtc
+vehiclebench --sim-net ev scan
+vehiclebench --sim-net data/sim/petrol.toml read-dtc
+vehiclebench --sim-net car29 uds --tx 18DA40F1 read-did F187
+vehiclebench --link sim-net-can:ev uds --tx 7E4 dtc
 
 cargo run -p elm-sim -- --network data/sim/ev.toml --control 127.0.0.1:35001
 cargo run -p elm-sim --features socketcan -- --network petrol --socketcan vcan0
@@ -370,7 +372,7 @@ The network runs on a virtual clock in nanoseconds. Each frame takes its real le
 
 ISO-TP honours STmin and block size on both sides with the N_As, N_Bs and N_Cr timeouts and a limit on WAIT frames. UDS answers after `answer_delay_ms`, sends NRC 78 every `pending_interval_ms`, and the session falls back to default `s3_ms` after the last request with no tester present. Broadcasts are scheduled against the bus clock with jitter, slip when the bus is busy, and are replaced (an overrun) when the next period comes while the frame is still waiting. A corrupted frame ends in an error frame and is sent again; the transmit and receive error counters move the node to error passive (with the 8 bit suspend) and bus off above 255, and bus off recovers after 128 times 11 recessive bits. Drops, delays, corruption and ISO-TP sequence faults come from the seed, so a run repeats. Every frame is logged in candump format, `(seconds.micros) bus ID#DATA`.
 
-The tests in `crates/can-net-sim/tests` check these numbers exactly on the virtual clock. `elm-sim`, the app, `diagbench --sim-net` and `sim run --realtime` pace the same clock to the wall clock; `scripts/vcan-test.sh` checks that on `vcan0` within 5 ms per period.
+The tests in `crates/can-net-sim/tests` check these numbers exactly on the virtual clock. `elm-sim`, the app, `vehiclebench --sim-net` and `sim run --realtime` pace the same clock to the wall clock; `scripts/vcan-test.sh` checks that on `vcan0` within 5 ms per period.
 
 ## Development
 

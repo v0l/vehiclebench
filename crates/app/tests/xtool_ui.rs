@@ -3,11 +3,11 @@ mod common;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use diagbench_app::target::{Kind, Target};
-use diagbench_app::ui::{App, Link, Saved, Tab};
-use diagbench_app::worker::Timing;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
+use vehiclebench_app::target::{Kind, Target};
+use vehiclebench_app::ui::{App, Link, Saved, Tab};
+use vehiclebench_app::worker::Timing;
 
 const DESKTOP: egui::Vec2 = egui::vec2(1280.0, 800.0);
 const PHONE: egui::Vec2 = egui::vec2(390.0, 844.0);
@@ -174,11 +174,11 @@ fn the_xtool_a30m_connects_from_the_connect_page_on_a_phone() {
 
 #[test]
 fn a_lost_acknowledge_fails_the_connect_with_a_sentence() {
-    let mut rig = Rig::new("/dev/diagbench-no-such-port", DESKTOP);
+    let mut rig = Rig::new("/dev/vehiclebench-no-such-port", DESKTOP);
     rig.click("connect");
     rig.until("the connect to fail", |a| matches!(a.link, Link::Failed(_)));
     assert!(
-        rig.text().contains("diagbench-no-such-port"),
+        rig.text().contains("vehiclebench-no-such-port"),
         "{}",
         rig.text()
     );

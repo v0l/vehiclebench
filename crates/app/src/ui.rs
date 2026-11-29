@@ -107,7 +107,7 @@ fn data_dir() -> PathBuf {
     let home = std::env::var_os("HOME")
         .map(PathBuf::from)
         .unwrap_or_else(std::env::temp_dir);
-    home.join("diagbench")
+    crate::legacy::data_dir_in(&home)
 }
 
 #[cfg(target_os = "android")]
@@ -534,7 +534,7 @@ impl App {
         let scan = Duration::from_secs(self.timing.ble_scan_s);
         let wake = self.wake.clone();
         std::thread::Builder::new()
-            .name("diagbench-ble-scan".into())
+            .name("vehiclebench-ble-scan".into())
             .spawn(move || {
                 let _ = tx.send(devices.ble_scan(scan));
                 if let Some(ctx) = wake.get() {
@@ -881,7 +881,7 @@ impl App {
     fn header(&mut self, ui: &mut Ui) {
         ui.horizontal(|ui| {
             ui.label(
-                egui::RichText::new("DIAGBENCH")
+                egui::RichText::new("VEHICLEBENCH")
                     .font(legend_font(16.0))
                     .color(VALUE)
                     .extra_letter_spacing(2.0),
@@ -1363,9 +1363,9 @@ impl App {
             );
         }
         let how = if self.devices.lists_ble() {
-            "Pair the A30M in the phone's Bluetooth settings first. Its name starts A30M-. Diagbench talks XTOOL's own frames to it, not ELM327 commands."
+            "Pair the A30M in the phone's Bluetooth settings first. Its name starts A30M-. Vehiclebench talks XTOOL's own frames to it, not ELM327 commands."
         } else {
-            "Pair the A30M (its name starts A30M-), then sudo rfcomm bind 0 ADDRESS 1 and pick /dev/rfcomm0. Diagbench talks XTOOL's own frames to it, not ELM327 commands."
+            "Pair the A30M (its name starts A30M-), then sudo rfcomm bind 0 ADDRESS 1 and pick /dev/rfcomm0. Vehiclebench talks XTOOL's own frames to it, not ELM327 commands."
         };
         hint(ui, how);
         hint(
@@ -1427,7 +1427,7 @@ impl App {
             BluetoothState::Ready => return true,
             BluetoothState::NoAdapter => ("this phone has no Bluetooth", None),
             BluetoothState::Denied => (
-                "Diagbench may not use Bluetooth yet. Allow Nearby devices to list and connect adapters.",
+                "Vehiclebench may not use Bluetooth yet. Allow Nearby devices to list and connect adapters.",
                 Some("allow Bluetooth"),
             ),
             BluetoothState::Off => ("Bluetooth is off", Some("turn Bluetooth on")),
@@ -1487,7 +1487,7 @@ impl App {
         }
         hint(
             ui,
-            "Pair the adapter in the phone's Bluetooth settings first (the PIN is usually 1234 or 0000), then pick it here. Diagbench talks to it over the serial port profile.",
+            "Pair the adapter in the phone's Bluetooth settings first (the PIN is usually 1234 or 0000), then pick it here. Vehiclebench talks to it over the serial port profile.",
         );
     }
 
@@ -1533,7 +1533,7 @@ impl App {
             if link::chip_for(d.vid, d.pid, d.cdc).is_none() {
                 note(ui, link::unknown_chip_reason(d.vid, d.pid), LEGEND);
             } else if !d.allowed {
-                status(ui, false, "Diagbench may not use this USB device yet");
+                status(ui, false, "Vehiclebench may not use this USB device yet");
                 let name = d.name.clone();
                 if ui
                     .add(Key::new("allow USB").outline(VALUE).min_width(160.0))

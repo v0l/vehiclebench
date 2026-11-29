@@ -54,7 +54,8 @@ mod tests {
     use crate::target::{Kind, Target};
 
     fn dir(name: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("diagbench-store-{name}-{}", std::process::id()));
+        let d =
+            std::env::temp_dir().join(format!("vehiclebench-store-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&d);
         d
     }

@@ -1,4 +1,4 @@
-package io.v0l.diagbench
+package io.v0l.vehiclebench
 
 import android.Manifest
 import android.annotation.SuppressLint
@@ -74,8 +74,8 @@ class MainActivity : NativeActivity() {
     private fun fakeList(kind: String): String {
         if (fake.isEmpty()) return ""
         return when (kind) {
-            "rfcomm" -> "$FAKE_RFCOMM\tdiagbench simulator (debug, TCP $fake)\n"
-            "ble" -> "$FAKE_BLE\tdiagbench simulator LE (debug, TCP $fake)\n"
+            "rfcomm" -> "$FAKE_RFCOMM\tvehiclebench simulator (debug, TCP $fake)\n"
+            "ble" -> "$FAKE_BLE\tvehiclebench simulator LE (debug, TCP $fake)\n"
             else -> FakeUsb.CHIPS.joinToString("") { "fake-usb-${it.name}\t${it.vid}\t${it.pid}\t${it.cdc}\t1\t${it.name} simulator (debug, TCP $fake)\n" }
         }
     }
@@ -122,7 +122,7 @@ class MainActivity : NativeActivity() {
     fun openRfcomm(address: String): Port {
         if (fake.isNotEmpty() && address == FAKE_RFCOMM) return FakePorts.tcp(fake)
         val a = adapter() ?: throw IOException("this phone has no Bluetooth")
-        if (!mayConnect()) throw IOException("Diagbench may not use Bluetooth yet. Tap allow Bluetooth and accept Nearby devices")
+        if (!mayConnect()) throw IOException("Vehiclebench may not use Bluetooth yet. Tap allow Bluetooth and accept Nearby devices")
         if (!a.isEnabled) throw IOException("Bluetooth is off. Turn it on and connect again")
         val device = a.getRemoteDevice(address)
         if (mayScan()) a.cancelDiscovery()
@@ -141,7 +141,7 @@ class MainActivity : NativeActivity() {
     fun openGatt(address: String, waitMs: Int): GattPort {
         if (fake.isNotEmpty() && address == FAKE_BLE) return FakePorts.gatt(fake)
         val a = adapter() ?: throw IOException("this phone has no Bluetooth")
-        if (!mayConnect()) throw IOException("Diagbench may not use Bluetooth yet. Tap allow Bluetooth and accept Nearby devices")
+        if (!mayConnect()) throw IOException("Vehiclebench may not use Bluetooth yet. Tap allow Bluetooth and accept Nearby devices")
         if (!a.isEnabled) throw IOException("Bluetooth is off. Turn it on and connect again")
         return Gatt.open(this, a.getRemoteDevice(address), waitMs)
     }
@@ -162,9 +162,9 @@ class MainActivity : NativeActivity() {
     }
 
     companion object {
-        const val TAG = "diagbench"
+        const val TAG = "vehiclebench"
         const val ASK_BLUETOOTH = 4712
-        const val USB_PERMISSION = "io.v0l.diagbench.USB_PERMISSION"
+        const val USB_PERMISSION = "io.v0l.vehiclebench.USB_PERMISSION"
         const val FAKE_RFCOMM = "DB:00:00:00:00:01"
         const val FAKE_BLE = "DB:00:00:00:00:02"
         val SPP: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")

@@ -111,7 +111,7 @@ impl<L: Link> ElmKwp<L> {
         match &reply.fault {
             Some(Fault::BusInitError) | Some(Fault::NoData) | Some(Fault::UnableToConnect) => {
                 return Err(KwpError::Adapter(format!(
-                    "{} answered {}: no ECU answered the {init}. Check the ignition is on, try --init {}, or run `diagbench scan` in case the car is on CAN",
+                    "{} answered {}: no ECU answered the {init}. Check the ignition is on, try --init {}, or run `vehiclebench scan` in case the car is on CAN",
                     init.command(),
                     reply_text(&reply),
                     match init {

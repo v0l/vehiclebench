@@ -143,7 +143,7 @@ impl Worker {
         let (tx, commands) = mpsc::channel();
         let (events, rx) = mpsc::channel();
         thread::Builder::new()
-            .name("diagbench-session".into())
+            .name("vehiclebench-session".into())
             .spawn(move || Session::new(commands, events, wake, devices).run())
             .expect("spawn session thread");
         Worker { tx, rx }

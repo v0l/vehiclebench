@@ -6,8 +6,8 @@ use crate::error::J2534Error;
 
 pub const SIM_NAME: &str = "sim";
 pub const SIM_FILE: &str = "libj2534_sim.so";
-pub const DIRS_ENV: &str = "DIAGBENCH_J2534_DIRS";
-pub const SIM_ENV: &str = "DIAGBENCH_J2534_SIM_LIBRARY";
+pub const DIRS_ENV: &str = "VEHICLEBENCH_J2534_DIRS";
+pub const SIM_ENV: &str = "VEHICLEBENCH_J2534_SIM_LIBRARY";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DeviceEntry {
@@ -169,9 +169,16 @@ fn broken(path: &Path, reason: String) -> DeviceEntry {
     }
 }
 
+fn env_with_fallback(name: &str) -> Option<std::ffi::OsString> {
+    std::env::var_os(name).or_else(|| {
+        name.strip_prefix("VEHICLEBENCH_")
+            .and_then(|rest| std::env::var_os(format!("DIAGBENCH_{rest}")))
+    })
+}
+
 pub fn search_dirs() -> Vec<PathBuf> {
     let mut dirs = Vec::new();
-    if let Some(p) = std::env::var_os(DIRS_ENV) {
+    if let Some(p) = env_with_fallback(DIRS_ENV) {
         dirs.extend(std::env::split_paths(&p));
     }
     if let Some(h) = home() {
@@ -211,7 +218,7 @@ pub fn discover_in(json_dirs: &[PathBuf], toml_root: Option<&Path>) -> Vec<Devic
 }
 
 pub fn simulator_library() -> Option<PathBuf> {
-    if let Some(p) = std::env::var_os(SIM_ENV) {
+    if let Some(p) = env_with_fallback(SIM_ENV) {
         return Some(PathBuf::from(p));
     }
     let exe = std::env::current_exe().ok()?;
@@ -227,14 +234,14 @@ pub fn simulator_entry() -> Option<DeviceEntry> {
     let library = simulator_library()?;
     Some(DeviceEntry {
         name: SIM_NAME.into(),
-        vendor: "diagbench simulator".into(),
+        vendor: "vehiclebench simulator".into(),
         problem: (!library.exists()).then(|| format!("{} does not exist", library.display())),
         library,
         protocols: ["CAN", "ISO15765", "ISO9141", "ISO14230"]
             .iter()
             .map(|s| s.to_string())
             .collect(),
-        source: "built with diagbench".into(),
+        source: "built with vehiclebench".into(),
     })
 }
 
@@ -296,4 +303,30 @@ pub fn resolve_in(spec: &str, known: &[DeviceEntry]) -> Result<DeviceEntry, J253
 
 pub fn resolve(spec: &str) -> Result<DeviceEntry, J2534Error> {
     resolve_in(spec, &discover())
+}
+
+#[cfg(test)]
+mod legacy_env_tests {
+    use super::*;
+
+    #[test]
+    fn old_dirs_variable_is_read_when_new_is_unset() {
+        unsafe {
+            std::env::remove_var(DIRS_ENV);
+            std::env::set_var("DIAGBENCH_J2534_DIRS", "/tmp/old-dirs");
+        }
+        assert_eq!(
+            env_with_fallback(DIRS_ENV),
+            Some(std::ffi::OsString::from("/tmp/old-dirs"))
+        );
+        unsafe { std::env::set_var(DIRS_ENV, "/tmp/new-dirs") };
+        assert_eq!(
+            env_with_fallback(DIRS_ENV),
+            Some(std::ffi::OsString::from("/tmp/new-dirs"))
+        );
+        unsafe {
+            std::env::remove_var(DIRS_ENV);
+            std::env::remove_var("DIAGBENCH_J2534_DIRS");
+        }
+    }
 }

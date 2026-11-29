@@ -44,7 +44,7 @@ pub fn chip_for(vid: u16, pid: u16, has_cdc_data: bool) -> Option<UsbChip> {
 
 pub fn unknown_chip_reason(vid: u16, pid: u16) -> String {
     format!(
-        "USB device {vid:04x}:{pid:04x} is not a serial chip diagbench knows; it drives CDC ACM, FTDI ({}), CH340 ({}) and CP210x ({})",
+        "USB device {vid:04x}:{pid:04x} is not a serial chip vehiclebench knows; it drives CDC ACM, FTDI ({}), CH340 ({}) and CP210x ({})",
         list(0x0403, FTDI),
         list(0x1A86, CH340),
         list(0x10C4, CP210X)

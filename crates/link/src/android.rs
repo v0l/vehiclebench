@@ -445,7 +445,7 @@ fn open_err(target: String, reason: String) -> LinkError {
 fn permission_reason(state: BluetoothState) -> Option<&'static str> {
     match state {
         BluetoothState::Denied => Some(
-            "Diagbench may not use Bluetooth yet. Tap allow Bluetooth and accept Nearby devices",
+            "Vehiclebench may not use Bluetooth yet. Tap allow Bluetooth and accept Nearby devices",
         ),
         _ => None,
     }
@@ -459,7 +459,7 @@ pub fn open_rfcomm(address: &str) -> Result<AndroidRfcommLink, LinkError> {
     }
     let port = open_port(
         "openRfcomm",
-        "(Ljava/lang/String;)Lio/v0l/diagbench/Port;",
+        "(Ljava/lang/String;)Lio/v0l/vehiclebench/Port;",
         address,
         None,
     )
@@ -484,7 +484,7 @@ pub fn open_ble(wanted: &str, scan: Duration) -> Result<AndroidBleLink, LinkErro
     }
     let port = open_port(
         "openGatt",
-        "(Ljava/lang/String;I)Lio/v0l/diagbench/GattPort;",
+        "(Ljava/lang/String;I)Lio/v0l/vehiclebench/GattPort;",
         &address,
         Some(10_000),
     )
@@ -508,13 +508,13 @@ pub fn open_usb(name: &str, baud: u32) -> Result<AndroidUsbLink, LinkError> {
         ask_usb(name).ok();
         return Err(open_err(
             target,
-            "Diagbench may not use this USB device yet. Accept the prompt, then connect again"
+            "Vehiclebench may not use this USB device yet. Accept the prompt, then connect again"
                 .into(),
         ));
     }
     let obj = open_port(
         "openUsb",
-        "(Ljava/lang/String;)Lio/v0l/diagbench/UsbPort;",
+        "(Ljava/lang/String;)Lio/v0l/vehiclebench/UsbPort;",
         name,
         None,
     )

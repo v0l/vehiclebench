@@ -1,15 +1,15 @@
 use std::process::{Command, Output};
 
-fn diagbench(args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_diagbench"))
+fn vehiclebench(args: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_vehiclebench"))
         .current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."))
         .args(args)
         .output()
-        .expect("run diagbench")
+        .expect("run vehiclebench")
 }
 
 fn ok(args: &[&str]) -> String {
-    let o = diagbench(args);
+    let o = vehiclebench(args);
     let out = String::from_utf8_lossy(&o.stdout).into_owned();
     assert!(
         o.status.success(),

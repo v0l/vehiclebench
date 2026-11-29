@@ -231,8 +231,8 @@ The 16 byte answer to `60 C1` is run through a routine named `_SeqEncDec` twice,
 What this means for a carrier:
 
 - Nothing we saw makes the VCI demand a challenge, a key or a licence before it accepts the bus commands above. No unlock step sits between the link test and `60 05`.
-- Without the decode, diagbench cannot show the A30M serial number or read the hardware type. Plain CAN (`07`) and K-line need neither.
-- The firmware update path also has a key step (`CVCXPlusDevc::WriteFWKey`). Not studied, and diagbench should never update firmware.
+- Without the decode, vehiclebench cannot show the A30M serial number or read the hardware type. Plain CAN (`07`) and K-line need neither.
+- The firmware update path also has a key step (`CVCXPlusDevc::WriteFWKey`). Not studied, and vehiclebench should never update firmware.
 
 Whether to read `_SeqEncDec` is the user's decision.
 

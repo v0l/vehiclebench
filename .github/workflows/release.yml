@@ -72,10 +72,10 @@ jobs:
         run: |
           mkdir -p dist
           if [ "$SIGNED" = true ]; then
-            "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs target/android/diagbench.apk
-            cp target/android/diagbench.apk "dist/diagbench-$TAG-android-arm64.apk"
+            "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs target/android/vehiclebench.apk
+            cp target/android/vehiclebench.apk "dist/vehiclebench-$TAG-android-arm64.apk"
           else
-            cp target/android/diagbench-unsigned.apk "dist/diagbench-$TAG-android-arm64-unsigned.apk"
+            cp target/android/vehiclebench-unsigned.apk "dist/vehiclebench-$TAG-android-arm64-unsigned.apk"
           fi
           rm -f "$RUNNER_TEMP/release.keystore"
       - uses: actions/upload-artifact@v4

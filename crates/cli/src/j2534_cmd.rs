@@ -38,7 +38,7 @@ impl J2534Spec {
     pub fn parse(rest: &str) -> Result<Self, String> {
         if rest.trim().is_empty() {
             return Err(
-                "j2534 needs a device name or a library path, for example j2534:sim or j2534:/usr/lib/libop20pt32.so. `diagbench j2534 list` shows the installed devices".into(),
+                "j2534 needs a device name or a library path, for example j2534:sim or j2534:/usr/lib/libop20pt32.so. `vehiclebench j2534 list` shows the installed devices".into(),
             );
         }
         let (rest, options) = match rest.split_once('?') {
@@ -89,7 +89,7 @@ pub fn list() -> ExitCode {
     let devices = discover();
     if devices.is_empty() {
         println!(
-            "no J2534 device installed. diagbench looks in {}, and /usr/share/passthru/0404/devices/*.toml",
+            "no J2534 device installed. vehiclebench looks in {}, and /usr/share/passthru/0404/devices/*.toml",
             j2534::search_dirs()
                 .iter()
                 .map(|d| format!("{}/*.json", d.display()))

@@ -1,5 +1,5 @@
 [package]
-name = "diagbench"
+name = "vehiclebench"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -7,7 +7,7 @@ publish.workspace = true
 rust-version.workspace = true
 
 [[bin]]
-name = "diagbench"
+name = "vehiclebench"
 path = "src/main.rs"
 
 [features]

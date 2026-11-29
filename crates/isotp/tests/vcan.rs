@@ -6,7 +6,7 @@ use std::time::Duration;
 use isotp::{CanChannel, IsoTpConfig, SocketCanBus, Transport};
 
 fn interface() -> Option<String> {
-    let name = std::env::var("DIAGBENCH_VCAN").ok()?;
+    let name = std::env::var("VEHICLEBENCH_VCAN").ok()?;
     if name.is_empty() {
         return None;
     }
@@ -17,7 +17,7 @@ fn interface() -> Option<String> {
 fn round_trip_over_vcan() {
     let Some(ifname) = interface() else {
         eprintln!(
-            "skipped: set DIAGBENCH_VCAN to an up vcan interface, for example with scripts/vcan-test.sh"
+            "skipped: set VEHICLEBENCH_VCAN to an up vcan interface, for example with scripts/vcan-test.sh"
         );
         return;
     };
@@ -61,9 +61,9 @@ fn round_trip_over_vcan_29_bit() {
 
 #[test]
 fn missing_interface_says_how_to_check() {
-    let err = match SocketCanBus::open("diagbenchnope0") {
+    let err = match SocketCanBus::open("vehiclebenchnope0") {
         Err(e) => e.to_string(),
         Ok(_) => panic!("opened an interface that should not exist"),
     };
-    assert!(err.contains("ip link show diagbenchnope0"), "{err}");
+    assert!(err.contains("ip link show vehiclebenchnope0"), "{err}");
 }

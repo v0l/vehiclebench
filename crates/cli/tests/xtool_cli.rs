@@ -12,16 +12,16 @@ fn sim(network: &str, faults: Faults) -> (String, SimHandle) {
     .expect("xtool-sim on a pty")
 }
 
-fn diagbench(args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_diagbench"))
+fn vehiclebench(args: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_vehiclebench"))
         .current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."))
         .args(args)
         .output()
-        .expect("run diagbench")
+        .expect("run vehiclebench")
 }
 
 fn ok(args: &[&str]) -> String {
-    let o = diagbench(args);
+    let o = vehiclebench(args);
     let out = String::from_utf8_lossy(&o.stdout).into_owned();
     assert!(
         o.status.success(),
@@ -112,7 +112,7 @@ fn a_lost_acknowledge_ends_in_a_timeout_not_a_hang() {
         },
     );
     let started = Instant::now();
-    let o = diagbench(&["--link", &link(&path), "scan"]);
+    let o = vehiclebench(&["--link", &link(&path), "scan"]);
     let err = String::from_utf8_lossy(&o.stderr);
     assert!(!o.status.success());
     assert!(started.elapsed() < Duration::from_secs(10), "{err}");
@@ -130,7 +130,7 @@ fn a_bad_check_byte_on_the_data_answer_is_named() {
             ..Faults::default()
         },
     );
-    let o = diagbench(&["--link", &link(&path), "scan"]);
+    let o = vehiclebench(&["--link", &link(&path), "scan"]);
     let err = String::from_utf8_lossy(&o.stderr);
     assert!(!o.status.success());
     assert!(err.contains("check byte"), "{err}");
@@ -138,14 +138,14 @@ fn a_bad_check_byte_on_the_data_answer_is_named() {
 
 #[test]
 fn the_xtool_link_spec_is_checked() {
-    let o = diagbench(&["--link", "xtool:", "scan"]);
+    let o = vehiclebench(&["--link", "xtool:", "scan"]);
     assert_eq!(o.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&o.stderr).contains("xtool:/dev/rfcomm0"));
-    let o = diagbench(&["--link", "xtool:/dev/x?can=fast", "scan"]);
+    let o = vehiclebench(&["--link", "xtool:/dev/x?can=fast", "scan"]);
     assert!(String::from_utf8_lossy(&o.stderr).contains("bad CAN bit rate"));
-    let o = diagbench(&["--link", "xtool:/dev/diagbench-none", "scan"]);
+    let o = vehiclebench(&["--link", "xtool:/dev/vehiclebench-none", "scan"]);
     assert!(!o.status.success());
-    assert!(String::from_utf8_lossy(&o.stderr).contains("/dev/diagbench-none"));
+    assert!(String::from_utf8_lossy(&o.stderr).contains("/dev/vehiclebench-none"));
 }
 
 #[test]

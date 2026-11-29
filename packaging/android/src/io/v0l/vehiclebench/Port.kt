@@ -1,4 +1,4 @@
-package io.v0l.diagbench
+package io.v0l.vehiclebench
 
 import java.io.IOException
 import java.io.InputStream
@@ -78,7 +78,7 @@ open class StreamPort(
             } catch (e: IOException) {
             }
             inbox.end()
-        }, "diagbench-port").start()
+        }, "vehiclebench-port").start()
     }
 
     override fun write(bytes: ByteArray) {

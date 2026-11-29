@@ -1,15 +1,15 @@
 use std::process::{Command, Output};
 
-fn diagbench(args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_diagbench"))
+fn vehiclebench(args: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_vehiclebench"))
         .current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."))
         .args(args)
         .output()
-        .expect("run diagbench")
+        .expect("run vehiclebench")
 }
 
 fn ok(args: &[&str]) -> String {
-    let o = diagbench(args);
+    let o = vehiclebench(args);
     let out = String::from_utf8_lossy(&o.stdout).into_owned();
     assert!(
         o.status.success(),
@@ -49,7 +49,7 @@ fn sim_check_accepts_each_shipped_file() {
 
 #[test]
 fn sim_check_reports_problems_with_their_lines() {
-    let dir = std::env::temp_dir().join(format!("diagbench-check-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("vehiclebench-check-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("bad.toml");
     std::fs::write(
@@ -58,7 +58,7 @@ fn sim_check_reports_problems_with_their_lines() {
     )
     .unwrap();
     let p = path.to_string_lossy().into_owned();
-    let o = diagbench(&["sim", "check", &p]);
+    let o = vehiclebench(&["sim", "check", &p]);
     assert_eq!(o.status.code(), Some(2));
     let err = String::from_utf8_lossy(&o.stderr);
     assert!(
@@ -70,7 +70,7 @@ fn sim_check_reports_problems_with_their_lines() {
         "{err}"
     );
     assert!(err.contains("2 problem(s)"), "{err}");
-    let o = diagbench(&["sim", "check", "data/sim/none.toml"]);
+    let o = vehiclebench(&["sim", "check", "data/sim/none.toml"]);
     assert_eq!(o.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&o.stderr).contains("could not read"));
 }
@@ -135,7 +135,7 @@ fn scan_on_the_29_bit_car() {
 
 #[test]
 fn a_module_that_is_offline_is_reported_missing() {
-    let dir = std::env::temp_dir().join(format!("diagbench-offline-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("vehiclebench-offline-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let text = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
@@ -219,7 +219,7 @@ fn uds_reaches_each_module_by_its_ids() {
 
 #[test]
 fn a_gated_clear_reaches_one_module_and_leaves_the_others() {
-    let o = diagbench(&["--sim-net", "petrol", "clear", "--ecu", "7E1"]);
+    let o = vehiclebench(&["--sim-net", "petrol", "clear", "--ecu", "7E1"]);
     assert!(!o.status.success());
     assert!(String::from_utf8_lossy(&o.stderr).contains("not sent"));
     let out = ok(&[
@@ -236,7 +236,7 @@ fn a_gated_clear_reaches_one_module_and_leaves_the_others() {
         out.contains("done: control unit 7E0 confirmed clear trouble codes"),
         "{out}"
     );
-    let o = diagbench(&[
+    let o = vehiclebench(&[
         "--sim-net",
         "ev",
         "uds",

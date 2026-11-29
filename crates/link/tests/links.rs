@@ -96,9 +96,9 @@ fn serial_round_trip_on_a_pty_pair() {
 
 #[test]
 fn serial_open_failure_names_the_path() {
-    let err = link::open_serial("/dev/diagbench-does-not-exist", 38400)
+    let err = link::open_serial("/dev/vehiclebench-does-not-exist", 38400)
         .err()
         .unwrap()
         .to_string();
-    assert!(err.contains("/dev/diagbench-does-not-exist"), "{err}");
+    assert!(err.contains("/dev/vehiclebench-does-not-exist"), "{err}");
 }

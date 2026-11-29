@@ -8,8 +8,10 @@ use isotp::{IsoTpConfig, SocketCanBus};
 
 #[test]
 fn uds_over_vcan_end_to_end() {
-    let Ok(ifname) = std::env::var("DIAGBENCH_VCAN") else {
-        eprintln!("skipped: set DIAGBENCH_VCAN to an up vcan interface, see scripts/vcan-test.sh");
+    let Ok(ifname) = std::env::var("VEHICLEBENCH_VCAN") else {
+        eprintln!(
+            "skipped: set VEHICLEBENCH_VCAN to an up vcan interface, see scripts/vcan-test.sh"
+        );
         return;
     };
     let bus = SocketCanBus::open(&ifname).unwrap();
@@ -20,7 +22,7 @@ fn uds_over_vcan_end_to_end() {
     );
     let spec = format!("socketcan:{ifname}");
     let run = |args: &[&str]| {
-        Command::new(env!("CARGO_BIN_EXE_diagbench"))
+        Command::new(env!("CARGO_BIN_EXE_vehiclebench"))
             .args(["--link", &spec])
             .args(args)
             .output()

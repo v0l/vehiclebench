@@ -3,11 +3,11 @@ mod common;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use diagbench_app::target::{Kind, Target};
-use diagbench_app::ui::{App, Link, Saved, Tab};
-use diagbench_app::worker::Timing;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
+use vehiclebench_app::target::{Kind, Target};
+use vehiclebench_app::ui::{App, Link, Saved, Tab};
+use vehiclebench_app::worker::Timing;
 
 const DESKTOP: egui::Vec2 = egui::vec2(1280.0, 800.0);
 const PHONE: egui::Vec2 = egui::vec2(390.0, 844.0);
@@ -649,7 +649,7 @@ fn a_scan_of_the_ev_network_lists_every_module_on_a_phone() {
 
 #[test]
 fn a_module_that_does_not_answer_is_shown_missing() {
-    let dir = std::env::temp_dir().join(format!("diagbench-app-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("vehiclebench-app-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let text = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
@@ -736,7 +736,7 @@ fn the_record_switch_says_it_does_not_cover_a_j2534_session() {
     rig.h.state_mut().set_record(true);
     rig.frames(3);
     assert!(
-        rig.sees(diagbench_app::ui::J2534_NOT_RECORDED),
+        rig.sees(vehiclebench_app::ui::J2534_NOT_RECORDED),
         "{}",
         rig.text()
     );
@@ -782,7 +782,7 @@ fn j2534_journey(size: egui::Vec2, name: &str) {
     let mut rig = on_j2534(size);
     let t = rig.text();
     assert!(t.contains("J2534 pass-thru"), "{t}");
-    assert!(t.contains("sim (diagbench simulator)"), "{t}");
+    assert!(t.contains("sim (vehiclebench simulator)"), "{t}");
     assert!(
         t.contains("protocols: CAN, ISO15765, ISO9141, ISO14230"),
         "{t}"
@@ -796,7 +796,7 @@ fn j2534_journey(size: egui::Vec2, name: &str) {
     rig.connect();
     assert!(rig.h.state().connected().is_some(), "{}", rig.text());
     let t = rig.text();
-    assert!(t.contains("J2534 sim (diagbench simulator)"), "{t}");
+    assert!(t.contains("J2534 sim (vehiclebench simulator)"), "{t}");
     assert!(t.contains("ISO 15765-4 (CAN 11/500) through J2534"), "{t}");
     assert!(t.contains("no ELM327 clone checks"), "{t}");
     assert!(t.contains("12.6V"), "{t}");
@@ -966,7 +966,7 @@ fn every_view_fits_a_phone() {
 }
 
 fn scratch(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("diagbench-{name}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("vehiclebench-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
@@ -1037,7 +1037,7 @@ fn a_recording_made_in_the_app_replays_to_the_same_codes_and_values() {
     let mut replay = Rig::new("genuine", fast(), DESKTOP);
     {
         let t = &mut replay.h.state_mut().target;
-        t.kind = diagbench_app::target::Kind::Replay;
+        t.kind = vehiclebench_app::target::Kind::Replay;
         t.replay_path = path.display().to_string();
     }
     replay.h.state_mut().connect();
@@ -1099,7 +1099,7 @@ fn the_recording_view_in_settings_fits_both_sizes() {
 #[test]
 fn the_connect_page_opens_a_recording_with_the_picker() {
     let mut rig = Rig::new("genuine", fast(), PHONE);
-    rig.h.state_mut().target.kind = diagbench_app::target::Kind::Replay;
+    rig.h.state_mut().target.kind = vehiclebench_app::target::Kind::Replay;
     rig.frames(3);
     rig.click("open a recording");
     rig.frames(3);

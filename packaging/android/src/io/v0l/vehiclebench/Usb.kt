@@ -1,4 +1,4 @@
-package io.v0l.diagbench
+package io.v0l.vehiclebench
 
 import android.annotation.SuppressLint
 import android.content.Context
@@ -117,7 +117,7 @@ class Usb private constructor(
             val manager = context.getSystemService(Context.USB_SERVICE) as UsbManager
             val device = manager.deviceList.values.firstOrNull { it.deviceName == name }
                 ?: throw IOException("the USB adapter is not plugged in any more")
-            if (!manager.hasPermission(device)) throw IOException("Diagbench may not use this USB device yet")
+            if (!manager.hasPermission(device)) throw IOException("Vehiclebench may not use this USB device yet")
             return Usb(manager, device)
         }
     }

@@ -4,10 +4,6 @@ use std::io;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use diagbench_app::devices::Devices;
-use diagbench_app::target::{Kind, Target};
-use diagbench_app::ui::{App, Link, Saved, Tab};
-use diagbench_app::worker::Timing;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use elm_sim::{Car, Profile};
@@ -16,6 +12,10 @@ use link::{
     Packet, PacketIo, PipeEnd, Received, UsbChip, UsbDeviceInfo, UsbIo, gatt_link, parse_services,
     pipe, rfcomm_link, usb_serial_link,
 };
+use vehiclebench_app::devices::Devices;
+use vehiclebench_app::target::{Kind, Target};
+use vehiclebench_app::ui::{App, Link, Saved, Tab};
+use vehiclebench_app::worker::Timing;
 
 const PHONE: egui::Vec2 = egui::vec2(390.0, 844.0);
 const WIDE_PHONE: egui::Vec2 = egui::vec2(412.0, 900.0);
@@ -504,7 +504,7 @@ fn a_usb_device_without_permission_shows_the_prompt_key() {
     rig.h.state_mut().target.usb = "/dev/bus/usb/001/003".into();
     rig.frames(2);
     assert!(
-        rig.sees("not a serial chip diagbench knows"),
+        rig.sees("not a serial chip vehiclebench knows"),
         "{}",
         rig.text()
     );
@@ -588,7 +588,7 @@ fn a_saved_usb_adapter_that_is_unplugged_is_named_and_connect_waits() {
 
 #[test]
 fn the_desktop_build_keeps_its_links_adds_j2534_and_new_settings_round_trip() {
-    let desktop = diagbench_app::devices::Desktop;
+    let desktop = vehiclebench_app::devices::Desktop;
     assert_eq!(
         desktop.kinds(),
         vec![
