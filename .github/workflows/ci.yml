@@ -18,16 +18,36 @@ jobs:
         with:
           components: clippy, rustfmt
       - uses: Swatinem/rust-cache@v2
+      - name: Disk before Format
+        run: df -h
       - name: Format
         run: cargo fmt --all --check
+      - name: Disk after Format
+        run: df -h
+      - name: Disk before Clippy
+        run: df -h
       - name: Clippy
         run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Disk after Clippy
+        run: df -h
+      - name: Disk before Clippy with all features
+        run: df -h
       - name: Clippy with all features
         run: cargo clippy --workspace --all-targets --all-features -- -D warnings
+      - name: Disk after Clippy with all features
+        run: df -h
+      - name: Disk before Test
+        run: df -h
       - name: Test
         run: cargo test --locked --workspace
+      - name: Disk after Test
+        run: df -h
+      - name: Disk before Test with all features
+        run: df -h
       - name: Test with all features
         run: cargo test --locked --workspace --all-features
+      - name: Disk after Test with all features
+        run: df -h
       - name: Kernel module for vcan
         id: vcan
         run: |
@@ -42,6 +62,9 @@ jobs:
       - name: ISO-TP and UDS over vcan0
         if: steps.vcan.outputs.ok == 'true'
         run: scripts/vcan-test.sh --sudo
+      - name: Disk after vcan tests
+        if: steps.vcan.outputs.ok == 'true'
+        run: df -h
 
   windows:
     runs-on: windows-latest
