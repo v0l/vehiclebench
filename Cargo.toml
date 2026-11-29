@@ -19,6 +19,7 @@ members = [
     "crates/xtool-sim",
     "crates/canif",
     "crates/canif-sim",
+    "crates/calib",
     "crates/app",
 ]
 

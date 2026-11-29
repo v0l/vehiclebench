@@ -1,0 +1,95 @@
+title = "Synthetic test ECU"
+description = "Made by the calib tests, not taken from any car"
+
+[ident]
+address = 0x00
+text = "TESTECU1"
+
+[[axes]]
+name = "rpm"
+units = "1/min"
+count = 4
+scaling = { factor = 0.25, offset = 0.0 }
+min = 0.0
+max = 16000.0
+layout = { address = 0x10, data_type = "u16", endian = "big" }
+
+[[axes]]
+name = "load"
+units = "%"
+count = 3
+scaling = { to_real = "x*100/255", to_raw = "x*255/100" }
+layout = { address = 0x18, data_type = "u8", endian = "big" }
+
+[[parameters]]
+name = "Rev limit"
+description = "Fuel cut speed"
+categories = ["Limits"]
+units = "1/min"
+scaling = { factor = 0.25 }
+min = 1000.0
+max = 8000.0
+layout = { address = 0x08, data_type = "u16", endian = "little" }
+
+[[parameters]]
+name = "Coolant offset"
+categories = ["Temperatures"]
+units = "C"
+scaling = { to_real = "x-40" }
+layout = { address = 0x0A, data_type = "u8", endian = "big" }
+
+[[parameters]]
+name = "Idle flag"
+categories = ["Idle"]
+layout = { address = 0x0B, data_type = "u8", endian = "big", mask = 0x30 }
+
+[[parameters]]
+name = "Warm up"
+categories = ["Fuel", "Temperatures"]
+units = "%"
+scaling = { factor = 0.5, offset = -20.0 }
+min = -20.0
+max = 100.0
+layout = { address = 0x20, data_type = "i8", endian = "big" }
+axes = [{ name = "temp", units = "C", values = [-20.0, 0.0, 40.0, 90.0] }]
+
+[[parameters]]
+name = "Fuel map"
+categories = ["Fuel"]
+units = "ms"
+scaling = { factor = 0.01 }
+min = 0.0
+max = 50.0
+layout = { address = 0x30, data_type = "u16", endian = "big" }
+axes = ["rpm", "load"]
+
+[[parameters]]
+name = "Spark map"
+categories = ["Ignition"]
+units = "deg"
+scaling = { to_real = "(x/2)-10" }
+layout = { address = 0x50, data_type = "u8", endian = "big", order = "column" }
+axes = ["rpm", "load"]
+
+[[parameters]]
+name = "Boost cube"
+categories = ["Boost"]
+units = "kPa"
+layout = { address = 0x60, data_type = "f32", endian = "little" }
+axes = [
+    { name = "gear", values = [1.0, 2.0] },
+    { name = "mode", labels = ["eco", "sport"] },
+    { name = "baro", count = 2, layout = { address = 0x5E, data_type = "u8", endian = "big" } },
+]
+
+[[parameters]]
+name = "Strided curve"
+layout = { address = 0x80, data_type = "u8", endian = "big", stride = 2 }
+axes = [{ name = "i", values = [0.0, 1.0, 2.0] }]
+
+[[switches]]
+name = "Speed limiter"
+categories = ["Limits"]
+address = 0x0C
+on = [0x28]
+off = [0x29]
