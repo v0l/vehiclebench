@@ -33,6 +33,27 @@ jobs:
       - name: ISO-TP and UDS over vcan0
         run: scripts/vcan-test.sh --sudo
 
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: windows
+      - name: Clippy with all features
+        run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+      - name: Build the simulator DLL
+        run: cargo build --locked -p j2534-sim
+      - name: Test
+        run: cargo test --locked --workspace --exclude vehiclebench-app
+      - name: Test with the Bluetooth LE feature
+        run: cargo test --locked -p link -p vehiclebench --features ble
+      - name: Test the app library
+        run: cargo test --locked -p vehiclebench-app --lib
+
   android:
     runs-on: ubuntu-latest
     steps:

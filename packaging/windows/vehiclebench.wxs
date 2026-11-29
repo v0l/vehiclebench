@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package
+      Name="Vehiclebench"
+      Manufacturer="v0l"
+      Version="$(var.Version)"
+      UpgradeCode="6b0f3d2e-4c71-4a58-9d0e-2f8a51c7b3d4"
+      Scope="perMachine"
+      Compressed="yes">
+
+    <MajorUpgrade DowngradeErrorMessage="A newer version of Vehiclebench is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/v0l/vehiclebench" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="Vehiclebench">
+        <Component Id="VehiclebenchCli" Guid="a1d8c7b2-5e34-4f6a-8b19-0c3d7e92f4a1">
+          <File Id="VehiclebenchExe" Source="$(var.BinDir)\vehiclebench.exe" KeyPath="yes" />
+          <Environment Id="VehiclebenchPath" Name="PATH" Value="[INSTALLFOLDER]" Action="set" Part="last" System="yes" Permanent="no" />
+        </Component>
+        <Component Id="VehiclebenchApp" Guid="3e9b4a60-7d12-4c85-a6f3-91b2c8d05e77">
+          <File Id="VehiclebenchAppExe" Source="$(var.BinDir)\vehiclebench-app.exe" KeyPath="yes" />
+        </Component>
+        <Component Id="VehiclebenchSimulators" Guid="c52f1e8a-0b96-4d73-8e24-6a7d3f1b9c08">
+          <File Id="ElmSimExe" Source="$(var.BinDir)\elm-sim.exe" KeyPath="yes" />
+          <File Id="J2534SimDll" Source="$(var.BinDir)\j2534_sim.dll" />
+        </Component>
+        <Component Id="VehiclebenchDocs" Guid="7b4d0c93-e1a5-4f28-b6d7-35c9a2e80f14">
+          <File Id="ReadmeMd" Source="README.md" KeyPath="yes" />
+        </Component>
+      </Directory>
+    </StandardDirectory>
+
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Component Id="VehiclebenchShortcut" Guid="d80a6f35-92c4-4b1e-a7e8-1f5b3c4d6a29">
+        <Shortcut Id="VehiclebenchShortcutLink" Name="Vehiclebench" Target="[#VehiclebenchAppExe]" WorkingDirectory="INSTALLFOLDER" />
+        <RegistryValue Root="HKLM" Key="Software\v0l\Vehiclebench" Name="shortcut" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </StandardDirectory>
+
+    <Feature Id="Main" Title="Vehiclebench" Level="1">
+      <ComponentRef Id="VehiclebenchCli" />
+      <ComponentRef Id="VehiclebenchApp" />
+      <ComponentRef Id="VehiclebenchSimulators" />
+      <ComponentRef Id="VehiclebenchDocs" />
+      <ComponentRef Id="VehiclebenchShortcut" />
+    </Feature>
+  </Package>
+</Wix>

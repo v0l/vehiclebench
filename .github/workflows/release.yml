@@ -84,8 +84,43 @@ jobs:
           path: dist/*.apk
           if-no-files-found: error
 
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: windows-release
+      - name: Build
+        run: cargo build --release --locked --target x86_64-pc-windows-msvc -p vehiclebench -p vehiclebench-app -p elm-sim -p j2534-sim --features vehiclebench/ble,vehiclebench-app/ble
+      - name: Install WiX
+        run: dotnet tool install --global wix --version 5.0.2
+      - name: Package
+        shell: bash
+        env:
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          name="vehiclebench-${TAG}-x86_64-pc-windows-msvc"
+          bin=target/x86_64-pc-windows-msvc/release
+          mkdir -p "dist/${name}"
+          cp "$bin/vehiclebench.exe" "$bin/vehiclebench-app.exe" "$bin/elm-sim.exe" "$bin/j2534_sim.dll" README.md "dist/${name}/"
+          (cd dist && 7z a "${name}.zip" "${name}" && rm -rf "${name}")
+          msi_version="$(printf '%s' "${TAG#v}" | sed -E 's/[-+].*$//')"
+          wix build -arch x64 -pdbtype none -d "Version=${msi_version}" -d "BinDir=$bin" -o "dist/${name}.msi" packaging/windows/vehiclebench.wxs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: dist/*
+          if-no-files-found: error
+
   release:
-    needs: [android]
+    needs: [android, windows]
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
@@ -93,9 +128,9 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: android
           path: dist
-      - run: cd dist && sha256sum -- *.apk > SHA256SUMS
+          merge-multiple: true
+      - run: cd dist && sha256sum -- *.apk *.zip *.msi > SHA256SUMS
       - uses: softprops/action-gh-release@v2
         with:
           files: dist/*

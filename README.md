@@ -2,7 +2,26 @@
 
 A bench-suite app for working with a vehicle. It talks to Bluetooth, Wi-Fi and USB adapters (ELM327 and clones, K-line, CAN, J2534, XTOOL), reads fault codes and live data, records sessions, and runs read and bi-directional functions with writes off by default.
 
-Formerly called diagbench. Settings in `~/diagbench` move to `~/vehiclebench` on first start, and the `DIAGBENCH_*` environment variables are still read when the `VEHICLEBENCH_*` one is unset (to be removed after the next release).
+Formerly called diagbench. Settings in `~/diagbench` (`%APPDATA%\diagbench` on Windows) move to `~/vehiclebench` (`%APPDATA%\vehiclebench`) on first start, and the `DIAGBENCH_*` environment variables are still read when the `VEHICLEBENCH_*` one is unset (to be removed after the next release).
+
+## Install
+
+Windows is the first platform. Each release has `vehiclebench-TAG-x86_64-pc-windows-msvc.zip` and an `.msi` (unsigned, so SmartScreen warns on first run). Both hold `vehiclebench.exe` (the command line tool), `vehiclebench-app.exe` (the app), `elm-sim.exe` and `j2534_sim.dll`. Then Android, then Linux and macOS from source.
+
+From source on Windows you need Rust with the MSVC toolchain and the Visual Studio Build Tools:
+
+```
+cargo build --release --features ble
+```
+
+On Windows:
+
+- Serial adapters are COM ports: USB ELM327 and KKL cables once their driver is installed, and Bluetooth classic adapters after pairing, since Windows gives each paired SPP device a COM port (Settings, Bluetooth and devices, More Bluetooth settings, COM Ports, Outgoing). Use `COM3` or `\\.\COM10`; vehiclebench adds the `\\.\` prefix itself for ports above COM9. The port list in the app shows the device's friendly name from Windows.
+- J2534 devices are read from `HKLM\SOFTWARE\PassThruSupport.04.04` in both the 64 and the 32 bit registry views (name, vendor, `FunctionLibrary`, protocols). `vehiclebench j2534 list` and the app's Connect list them. Most vendor DLLs are 32 bit and cannot be loaded into the 64 bit vehiclebench: the listing marks them and says so, and loading one gives an error that names the way out (a 32 bit build, `i686-pc-windows-msvc`, or a 32 bit helper process, which is not built yet, see issue 1612).
+- Bluetooth LE uses btleplug's WinRT backend (feature `ble`, on in the release build).
+- SocketCAN does not exist on Windows. `--link socketcan:...` says so and points at J2534 or XTOOL.
+- Settings and recordings live in `%APPDATA%\vehiclebench`. J2534 JSON descriptions can also go in `%APPDATA%\vehiclebench\passthru` or `%USERPROFILE%\.passthru`.
+- Pseudo terminals do not exist, so the tests and tools that use a pty (`xtool-sim` on a pty, the K-line pulse test on a pty) run on Unix only. Everything else, including the J2534 tests against `j2534_sim.dll`, runs on Windows.
 
 Sources for fault codes, protocols and special functions are in `docs/sources.md`.
 
@@ -12,7 +31,7 @@ Licence: GPL-3.0-or-later.
 
 | Crate | What it does |
 |---|---|
-| `crates/link` | The `Link` trait (send bytes, read until a prompt or a timeout, set the timeout, close) and its transports: serial tty (USB and Bluetooth classic through `/dev/rfcommN`), Wi-Fi TCP, Bluetooth LE (feature `ble`), an in-memory pipe for tests, a recording wrapper that writes a session log, and for Android the RFCOMM and GATT packet carriers and the CDC ACM, FTDI, CH340 and CP210x USB serial drivers, reached through JNI |
+| `crates/link` | The `Link` trait (send bytes, read until a prompt or a timeout, set the timeout, close) and its transports: serial tty (USB and Bluetooth classic through `/dev/rfcommN` on Linux, `COMn` and `\\.\COMn` on Windows), Wi-Fi TCP, Bluetooth LE (feature `ble`), an in-memory pipe for tests, a recording wrapper that writes a session log, and for Android the RFCOMM and GATT packet carriers and the CDC ACM, FTDI, CH340 and CP210x USB serial drivers, reached through JNI |
 | `crates/elm` | ELM327 and STN command layer: init sequence, reply parsing, ISO-TP reassembly of multi-frame lines, adapter identification, clone checks, protocol detection, OBD-II reads, `ElmTransport`, ISO-TP carried through the adapter (`ATSH`, `ATCP`, `ATCRA`, `ATCAF0`, `ATFCSH`, `ATFCSD`, `ATFCSM1`, `ATR0`), and `ElmKwp`, KWP2000 through the adapter on protocols 4 and 5 (`ATSP4`/`ATSP5`, `ATIIA`, `ATSI`/`ATFI`, `ATKW`, `ATSH 81 10 F1`, `ATPC`) |
 | `crates/isotp` | ISO 15765-2: single, first, consecutive and flow control frames, block size, STmin, padding, 11 and 29 bit ids, physical and functional addressing, N_Bs and N_Cr timeouts. Runs on any `CanBus`: an in-process bus for tests, or Linux SocketCAN (feature `socketcan`) |
 | `crates/uds` | ISO 14229 client: 0x10 session control, 0x3E tester present, 0x22 read data by identifier with the standard F1xx names, 0x19 read DTC information (0x01, 0x02, 0x04, 0x06, 0x0A), 0x14 clear framing (sent only through `crates/writes`), 0x27 seed and key with a pluggable key algorithm (none shipped), named negative response codes, 0x78 response pending |
@@ -21,8 +40,8 @@ Licence: GPL-3.0-or-later.
 | `crates/elm-sim` | An ELM327 simulator with a scripted OBD-II car, a UDS ECU on CAN and a KWP2000 ECU on K-line (buses `kwp-5baud` and `kwp-fast`, through `kline-sim`), in process or as a TCP server (`elm-sim`), a CAN bus ECU server, and a replay mode for recorded session logs |
 | `crates/can-net-sim` | A CAN network simulator: several control units from a TOML file on buses with real frame timing, arbitration, error states, ISO-TP and UDS timing, broadcasts, a gateway, a control protocol and a SocketCAN bridge |
 | `crates/kline-sim` | A simulated K-line ECU for the `kwp` tests: both inits, key bytes, P3 checks, NRC 21 and 78 |
-| `crates/j2534` | J2534 pass-thru devices: loads a J2534 library with `libloading` and wraps PassThruOpen, Connect, ReadMsgs, WriteMsgs, StartMsgFilter and Ioctl; finds installed devices in `~/.passthru/*.json`, `/usr/share/passthru/*.json` and `/usr/share/passthru/0404/devices/*.toml`; carriers for ISO 15765 (flow control filters per ECU), raw CAN and ISO 9141 and ISO 14230 (the device does the fast or 5 baud init). Errors name the PassThru status code, the function and the device |
-| `crates/j2534-sim` | A J2534 library (`libj2534_sim.so`, a cdylib) that answers from `can-net-sim` on CAN and ISO 15765 and from `kline-sim` on ISO 9141 and ISO 14230, so the whole J2534 path runs with no cable |
+| `crates/j2534` | J2534 pass-thru devices: loads a J2534 library with `libloading` and wraps PassThruOpen, Connect, ReadMsgs, WriteMsgs, StartMsgFilter and Ioctl; finds installed devices in the Windows registry (`HKLM\SOFTWARE\PassThruSupport.04.04`, both views, with a check that the DLL is the same bitness as the process), `~/.passthru/*.json`, `/usr/share/passthru/*.json` and `/usr/share/passthru/0404/devices/*.toml`; carriers for ISO 15765 (flow control filters per ECU), raw CAN and ISO 9141 and ISO 14230 (the device does the fast or 5 baud init). Errors name the PassThru status code, the function and the device |
+| `crates/j2534-sim` | A J2534 library (`j2534_sim.dll` on Windows, `libj2534_sim.so` on Linux, a cdylib) that answers from `can-net-sim` on CAN and ISO 15765 and from `kline-sim` on ISO 9141 and ISO 14230, so the whole J2534 path runs with no cable |
 | `crates/xtool` | The XTOOL A30M vehicle interface, from our own notes in `docs/sources/xtool-a30m.md`: the `55 AA` host and `AA 55` answer frames (16 bit sequence, length and its complement, XOR check byte), the `CF 33` header with no acknowledge, the batch of sub-commands, typed sub-commands (`60 C9`, `60 20`, `60 C0`, `60 05`, `60 02`, `60 12`, `60 03`, `60 0E`, `61 17`, `61 18`, `61 05`, `61 04` with the packed 11 and 29 bit CAN layout), the acknowledge then data answer, the sequence echo check, resync on `AA 55`, the 6144 byte answer limit, and carriers for ISO 15765 (a `CanBus` under the ISO-TP channel) and KWP2000 on K-line. `60 C8`, `60 CA` and `60 FE` (boot loader, firmware block, work mode) are refused by the codec on every path |
 | `crates/xtool-sim` | An A30M simulator (`xtool-sim`) on an in-memory pipe or a pseudo terminal, with `can-net-sim` on CAN and `kline-sim` on K-line behind it, an acknowledge for each frame and the sequence echo. `--lose-ack`, `--bad-check` and `--wrong-seq` (a frame number or `all`) put faults in |
 | `crates/cli` | The `vehiclebench` command line tool |
@@ -75,7 +94,7 @@ Everything above runs in the tests against `elm-sim`, over the in-memory pipe, a
   - the ELM327 side: what a real chip prints for `ATFI`, `ATSI` and `ATKW` is taken from the datasheet (pages 17 to 39), and what clones do with `ATIIA`, `ATFI` and a physical `ATSH 81 xx F1` header is not known. An ELM327 sends at most 7 data bytes per request and hears only what arrives before its prompt, so a slow NRC 78 answer can be missed (the error says so);
   - any real ECU's key bytes, ECU id options, local identifiers and status bytes.
 - SocketCAN on a physical interface such as `can0` (bit rate set with `ip link set can0 type can bitrate 500000`).
-- J2534 on any real device (OpenPort 2.0, Mongoose and others): only `crates/j2534-sim` has been loaded. The 64 bit layout of `PASSTHRU_MSG` follows the open OpenPort library's header (`unsigned long` fields); a library built with 32 bit fields would not match.
+- J2534 on any real device (OpenPort 2.0, Mongoose and others), on Linux and on Windows: only `crates/j2534-sim` has been loaded (as `libj2534_sim.so` and as `j2534_sim.dll`). The registry reader, the 32 bit refusal, COM port naming and WinRT Bluetooth LE have run on no real dongle. The 64 bit layout of `PASSTHRU_MSG` follows the open OpenPort library's header (`unsigned long` fields, 32 bit on Windows); a library built with other field sizes would not match.
 - The XTOOL A30M: everything runs only against `xtool-sim`, which was written from the same notes as the client, so it cannot catch a reading of the notes that is wrong. Each of these is one named constant or option in `crates/xtool`, so a live probe can fix it in one place:
   - the battery voltage scale of `60 20`, `VOLTAGE_VOLTS_PER_BIT` (1/256 V per bit, a guess: the notes' example `0C 1C` reads 12.1 V with it);
   - the unit of the four `60 03` times, `TIMING_UNIT_MS` (taken as milliseconds);
@@ -89,7 +108,17 @@ The parser fixtures in `crates/elm/tests/fixtures/elm327_datasheet.txt` are the 
 
 ## Pointing the CLI at a dongle
 
-Build it with `cargo build --release`, `cargo build --release --features ble` for Bluetooth LE (that needs `libdbus-1-dev`, `pkg-config` and a running BlueZ), `--features socketcan` for SocketCAN, or `--features kline` for a dumb KKL cable.
+Build it with `cargo build --release`, `cargo build --release --features ble` for Bluetooth LE (on Linux that needs `libdbus-1-dev`, `pkg-config` and a running BlueZ; on Windows nothing extra), `--features socketcan` for SocketCAN (Linux only), or `--features kline` for a dumb KKL cable.
+
+```
+vehiclebench --link COM3 scan
+vehiclebench --link serial:COM10@115200 live 0C 0D 05
+vehiclebench j2534 list
+vehiclebench --link j2534:sim vin
+vehiclebench --link xtool:COM7 scan
+```
+
+On Linux:
 
 ```
 vehiclebench --link sim scan
