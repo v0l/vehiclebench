@@ -7,6 +7,8 @@ use canif::{Frame, Reply, encode_frame, parse_reply};
 use isotp::{CanBus, CanFrame};
 use link::Link;
 
+pub mod gsusb;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mode {
     Closed,
