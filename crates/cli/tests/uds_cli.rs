@@ -418,11 +418,12 @@ fn socketcan_without_the_feature_says_how_to_build_it() {
     }
     let o = vehiclebench(&["--link", "socketcan:vcan0", "uds", "read-did", "F190"]);
     assert!(!o.status.success());
-    assert!(
-        stderr(&o).contains("--features socketcan"),
-        "{}",
-        stderr(&o)
-    );
+    let expected = if cfg!(target_os = "linux") {
+        "--features socketcan"
+    } else {
+        "SocketCAN exists only on Linux"
+    };
+    assert!(stderr(&o).contains(expected), "{}", stderr(&o));
 }
 
 #[test]
