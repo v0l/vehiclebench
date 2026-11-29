@@ -33,7 +33,7 @@ Why this app: the Java side picks the A30M by its Bluetooth name. When it looks 
 - Every framing claim was rebuilt in a small Python script outside the repository, which builds frames with random sequence numbers and payloads and checks the checksum rule both ways.
 - Static analysis only. The APK was never installed or run, and no XTOOL server was contacted beyond the download.
 
-Addresses below are virtual addresses in `libxtool_r27d.so` as `nm -D` prints them (Ghidra shows them plus `0x100000`).
+Addresses below are virtual addresses as `nm -D` prints them, for `libxtool_r27d.so` unless libvin is named. Ghidra shows them plus `0x100000`.
 
 ## Link layer
 
@@ -141,7 +141,7 @@ offset  size  field
 ...           repeated K times
 ```
 
-The answer payload has the same layout, one item per answer. A length of `FFFF` ends the list early (code, r27d 0x1a9024 and libvin `CCommEcu::RunBatch` 0x37aa44). `BeginBatch` and `EndBatch` let the app put several sub-commands in one frame, so one frame can set the protocol, the times and the filter at once.
+The answer payload has the same layout, one item per answer. A length of `FFFF` ends the list early (code, r27d 0xa9024 and libvin `CCommEcu::RunBatch` 0x37aa44). `BeginBatch` and `EndBatch` let the app put several sub-commands in one frame, so one frame can set the protocol, the times and the filter at once.
 
 Each sub-command starts with a group byte (`60` or `61`) and a command byte. So the link test payload `01 00 02 60 C9` is one sub-command, `60 C9`, of length 2. The builder rebuilt in the check script round trips batches of one and two items.
 
@@ -238,7 +238,7 @@ Whether to read `_SeqEncDec` is the user's decision.
 
 ## Firmware update (described, not touched)
 
-`initBox` runs on every connect. It reads `60 C0`, compares it with a firmware file `vci<type>.bin` the app keeps, and when they differ it sends `60 C8`, polls `60 CB`, writes the file in `60 CA` blocks, runs the key step above, then `60 C9` and polls `60 CB` again (code, r27d 0x1ab228). `MyExport.ignoreDownloadVci(true)` skips the check and `shareForceDownloadVci` forces it. A probe must never send `60 C8` or `60 CA`.
+`initBox` runs on every connect. It reads `60 C0`, compares it with a firmware file `vci<type>.bin` the app keeps, and when they differ it sends `60 C8`, polls `60 CB`, writes the file in `60 CA` blocks, runs the key step above, then `60 C9` and polls `60 CB` again (code, r27d 0xab228). `MyExport.ignoreDownloadVci(true)` skips the check and `shareForceDownloadVci` forces it. A probe must never send `60 C8` or `60 CA`.
 
 ## First live probe (read only)
 
