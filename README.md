@@ -6,7 +6,7 @@ Formerly called diagbench. Settings in `~/diagbench` (`%APPDATA%\diagbench` on W
 
 ## Install
 
-Windows is the first platform. Each release has `vehiclebench-TAG-x86_64-pc-windows-msvc.zip` and an `.msi` (unsigned, so SmartScreen warns on first run). Both hold `vehiclebench.exe` (the command line tool), `vehiclebench-app.exe` (the app), `elm-sim.exe` and `j2534_sim.dll`. Then Android, then Linux and macOS from source.
+Windows is the first platform. Each release has `vehiclebench-TAG-x86_64-pc-windows-msvc.zip` and an `.msi` (unsigned, so SmartScreen warns on first run). Both hold `vehiclebench.exe` (the command line tool), `vehiclebench-app.exe` (the app), `elm-sim.exe`, `j2534_sim.dll` and `j2534-helper.exe` (the 32 bit helper for 32 bit J2534 DLLs). Then Android, then Linux and macOS from source.
 
 From source on Windows you need Rust with the MSVC toolchain and the Visual Studio Build Tools:
 
@@ -17,7 +17,7 @@ cargo build --release --features ble
 On Windows:
 
 - Serial adapters are COM ports: USB ELM327 and KKL cables once their driver is installed, and Bluetooth classic adapters after pairing, since Windows gives each paired SPP device a COM port (Settings, Bluetooth and devices, More Bluetooth settings, COM Ports, Outgoing). Use `COM3` or `\\.\COM10`; vehiclebench adds the `\\.\` prefix itself for ports above COM9. The port list in the app shows the device's friendly name from Windows.
-- J2534 devices are read from `HKLM\SOFTWARE\PassThruSupport.04.04` in both the 64 and the 32 bit registry views (name, vendor, `FunctionLibrary`, protocols). `vehiclebench j2534 list` and the app's Connect list them. Most vendor DLLs are 32 bit and cannot be loaded into the 64 bit vehiclebench: the listing marks them and says so, and loading one gives an error that names the way out (a 32 bit build, `i686-pc-windows-msvc`, or a 32 bit helper process, which is not built yet, see issue 1612).
+- J2534 devices are read from `HKLM\SOFTWARE\PassThruSupport.04.04` in both the 64 and the 32 bit registry views (name, vendor, `FunctionLibrary`, protocols). `vehiclebench j2534 list` and the app's Connect list them. Most vendor DLLs are 32 bit and cannot be loaded into the 64 bit vehiclebench: the listing marks them and says so, and loading one starts `j2534-helper.exe` (a 32 bit build, `i686-pc-windows-msvc`, shipped beside `vehiclebench.exe`), which loads the DLL and serves the PassThru calls over a local TCP socket, so `--link j2534:NAME` works for a 32 bit DLL. If the helper is missing the error says so; `VEHICLEBENCH_J2534_HELPER` points at it. `scripts/j2534-helper-test.sh` checks it with a 32 bit `j2534_sim.dll` under a temporary 32 bit registry key (the Windows CI job runs it).
 - Bluetooth LE uses btleplug's WinRT backend (feature `ble`, on in the release build).
 - SocketCAN does not exist on Windows. `--link socketcan:...` says so and points at J2534 or XTOOL.
 - Settings and recordings live in `%APPDATA%\vehiclebench`. J2534 JSON descriptions can also go in `%APPDATA%\vehiclebench\passthru` or `%USERPROFILE%\.passthru`.

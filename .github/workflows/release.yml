@@ -92,12 +92,14 @@ jobs:
           ref: ${{ github.event.inputs.tag || github.ref }}
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: x86_64-pc-windows-msvc
+          targets: x86_64-pc-windows-msvc,i686-pc-windows-msvc
       - uses: Swatinem/rust-cache@v2
         with:
           key: windows-release
       - name: Build
         run: cargo build --release --locked --target x86_64-pc-windows-msvc -p vehiclebench -p vehiclebench-app -p elm-sim -p j2534-sim --features vehiclebench/ble,vehiclebench-app/ble
+      - name: Build the 32 bit helper
+        run: cargo build --release --locked --target i686-pc-windows-msvc -p j2534 --bin j2534-helper
       - name: Install WiX
         run: dotnet tool install --global wix --version 5.0.2
       - name: Package
@@ -109,10 +111,10 @@ jobs:
           name="vehiclebench-${TAG}-x86_64-pc-windows-msvc"
           bin=target/x86_64-pc-windows-msvc/release
           mkdir -p "dist/${name}"
-          cp "$bin/vehiclebench.exe" "$bin/vehiclebench-app.exe" "$bin/elm-sim.exe" "$bin/j2534_sim.dll" README.md "dist/${name}/"
+          cp "$bin/vehiclebench.exe" "$bin/vehiclebench-app.exe" "$bin/elm-sim.exe" "$bin/j2534_sim.dll" "target/i686-pc-windows-msvc/release/j2534-helper.exe" README.md "dist/${name}/"
           (cd dist && 7z a "${name}.zip" "${name}" && rm -rf "${name}")
           msi_version="$(printf '%s' "${TAG#v}" | sed -E 's/[-+].*$//')"
-          wix build -arch x64 -pdbtype none -d "Version=${msi_version}" -d "BinDir=$bin" -o "dist/${name}.msi" packaging/windows/vehiclebench.wxs
+          wix build -arch x64 -pdbtype none -d "Version=${msi_version}" -d "BinDir=$bin" -d "HelperDir=target/i686-pc-windows-msvc/release" -o "dist/${name}.msi" packaging/windows/vehiclebench.wxs
       - uses: actions/upload-artifact@v4
         with:
           name: windows

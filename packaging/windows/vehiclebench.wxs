@@ -26,6 +26,9 @@
           <File Id="ElmSimExe" Source="$(var.BinDir)\elm-sim.exe" KeyPath="yes" />
           <File Id="J2534SimDll" Source="$(var.BinDir)\j2534_sim.dll" />
         </Component>
+        <Component Id="VehiclebenchHelper" Guid="5f2a9d41-8c63-4e07-b1a4-7d90e3c6a5b2">
+          <File Id="J2534HelperExe" Source="$(var.HelperDir)\j2534-helper.exe" KeyPath="yes" />
+        </Component>
         <Component Id="VehiclebenchDocs" Guid="7b4d0c93-e1a5-4f28-b6d7-35c9a2e80f14">
           <File Id="ReadmeMd" Source="README.md" KeyPath="yes" />
         </Component>
@@ -43,6 +46,7 @@
       <ComponentRef Id="VehiclebenchCli" />
       <ComponentRef Id="VehiclebenchApp" />
       <ComponentRef Id="VehiclebenchSimulators" />
+      <ComponentRef Id="VehiclebenchHelper" />
       <ComponentRef Id="VehiclebenchDocs" />
       <ComponentRef Id="VehiclebenchShortcut" />
     </Feature>

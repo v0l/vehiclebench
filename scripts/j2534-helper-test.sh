@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+export PATH="$PATH:/c/Windows/System32"
 
 profile="${PROFILE:-debug}"
 name="VehiclebenchHelperTest"
@@ -11,7 +12,8 @@ flag=""
 [ "$profile" = release ] && flag="--release"
 
 rustup target add "$target32"
-cargo build --locked $flag --target "$target32" -p j2534-sim -p j2534 --bin j2534-helper
+cargo build --locked $flag --target "$target32" -p j2534-sim
+cargo build --locked $flag --target "$target32" -p j2534 --bin j2534-helper
 cargo build --locked $flag -p vehiclebench
 
 cp "$out32/j2534-helper.exe" "$out64/j2534-helper.exe"

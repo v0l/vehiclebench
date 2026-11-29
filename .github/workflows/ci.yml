@@ -50,6 +50,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
+          targets: i686-pc-windows-msvc
       - uses: Swatinem/rust-cache@v2
         with:
           key: windows
@@ -84,6 +85,9 @@ jobs:
           target/debug/vehiclebench.exe j2534 list | tee list.txt
           grep -q "sim (vehiclebench simulator)" list.txt
           target/debug/vehiclebench.exe --link j2534:sim vin | tee j2534-vin.txt
+      - name: 32 bit PassThru DLL through the helper process
+        shell: bash
+        run: scripts/j2534-helper-test.sh
       - name: Screenshot Connect at 1280x800 (DX12 WARP)
         shell: bash
         env:
