@@ -4517,6 +4517,7 @@ name = "vehiclebench"
 version = "0.1.0"
 dependencies = [
  "battery",
+ "calib",
  "can-net-sim",
  "canif",
  "canif-sim",
@@ -4531,6 +4532,7 @@ dependencies = [
  "link",
  "obd",
  "serialport",
+ "tempfile",
  "uds",
  "writes",
  "xtool",
