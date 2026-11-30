@@ -20,4 +20,5 @@ pub use profile::{
 };
 pub use render::{
     COLUMNS, Sheet, csv, json, protocol_text, report, row_cells, summary, table, text_map,
+    utc_stamp,
 };

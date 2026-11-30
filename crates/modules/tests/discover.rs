@@ -454,7 +454,7 @@ fn the_ev_profile_draws_the_gateway_between_its_two_buses() {
         map.contains("[gateway] joins diagnostic and powertrain"),
         "{map}"
     );
-    assert!(map.contains("[7E4 BMS-Battery] 1 faults"), "{map}");
+    assert!(map.contains("[7E4 BMS-Battery] 1 fault"), "{map}");
     let table = modules::table(&scan, modules::Sort::Faults);
     let first = table.lines().nth(1).unwrap();
     assert!(first.starts_with("7E0"), "{table}");

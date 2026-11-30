@@ -292,7 +292,7 @@ impl Progress {
         format!(
             "{} {} of {}: {}, {} found",
             self.stage.label(),
-            self.done,
+            (self.done + 1).min(self.total),
             self.total,
             self.at,
             self.found

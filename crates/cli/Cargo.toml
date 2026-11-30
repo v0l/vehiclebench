@@ -28,6 +28,7 @@ kwp.workspace = true
 kline-sim.workspace = true
 writes.workspace = true
 can-net-sim.workspace = true
+modules.workspace = true
 canif.workspace = true
 j2534.workspace = true
 xtool.workspace = true
@@ -37,5 +38,6 @@ serialport.workspace = true
 
 [dev-dependencies]
 canif-sim.workspace = true
+serde_json = "1"
 j2534-sim.workspace = true
 xtool-sim.workspace = true
