@@ -64,6 +64,7 @@ fn summary(file: &NetworkFile) -> Vec<String> {
             .map(|p| match p {
                 can_net_sim::Protocol::Obd => "obd",
                 can_net_sim::Protocol::Uds => "uds",
+                can_net_sim::Protocol::Kwp => "kwp",
             })
             .collect();
         out.push(format!(
