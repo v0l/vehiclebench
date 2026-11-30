@@ -80,18 +80,39 @@ fn atma_shows_the_broadcast_traffic_until_a_key() {
     l.send(b"ATMA\r").unwrap();
     let start = Instant::now();
     let mut got = Vec::new();
+    let mut first = None;
     l.set_timeout(Duration::from_millis(50));
-    while start.elapsed() < Duration::from_millis(250) {
+    while start.elapsed() < Duration::from_millis(1000) && first.is_none() {
+        if let Err(link::LinkError::Timeout { partial, .. }) = l.read_until(b'>') {
+            got.extend(partial);
+            if String::from_utf8_lossy(&got).contains("0C9") {
+                first = Some(start.elapsed());
+            }
+        }
+    }
+    let first = first.expect("the ATMA monitor streamed no 0C9 traffic within a second");
+    let window_end = first + Duration::from_millis(250);
+    while start.elapsed() < window_end {
         if let Err(link::LinkError::Timeout { partial, .. }) = l.read_until(b'>') {
             got.extend(partial);
         }
     }
+    let key_sent = Instant::now();
     l.send(b"\r").unwrap();
     l.set_timeout(Duration::from_secs(2));
     got.extend(l.read_until(b'>').unwrap());
+    let stopped = Instant::now();
     let text = String::from_utf8(got).unwrap();
     let c9 = text.split('\r').filter(|s| s.starts_with("0C9")).count();
-    assert!((18..=27).contains(&c9), "{c9}: {text}");
+    let window_ms = stopped.duration_since(start).as_millis() as f64;
+    let pre_ms = first.as_millis() as f64;
+    let tail_ms = stopped.duration_since(key_sent).as_millis() as f64;
+    let expected = window_ms / 10.0;
+    let margin = (pre_ms + tail_ms) / 10.0 + 3.0;
+    assert!(
+        (c9 as f64 - expected).abs() <= margin,
+        "{c9} 0C9 frames in the measured {window_ms} ms ATMA session (first frame at {pre_ms:.0} ms, stop read {tail_ms:.0} ms after the key) against the expected {expected:.1} at the 10 ms period: {text}"
+    );
     assert!(text.split('\r').any(|s| s.starts_with("1F5")), "{text}");
     assert!(text.trim_end().ends_with("STOPPED"), "{text}");
     assert_eq!(ask(&mut l, "ATI"), "ELM327 v2.1\r\r");
