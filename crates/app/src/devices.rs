@@ -66,6 +66,7 @@ impl Devices for Desktop {
             Kind::J2534,
             Kind::Slcan,
             Kind::GsUsb,
+            Kind::Doip,
         ]
     }
     fn bluetooth(&self) -> BluetoothState {
@@ -176,6 +177,7 @@ impl Devices for Android {
             Kind::Wifi,
             Kind::Slcan,
             Kind::GsUsb,
+            Kind::Doip,
         ]
     }
     fn bluetooth(&self) -> BluetoothState {

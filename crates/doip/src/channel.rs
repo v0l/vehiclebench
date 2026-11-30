@@ -435,7 +435,7 @@ impl Transport for DoipChannel {
 
     fn describe(&self) -> String {
         format!(
-            "DoIP {:04X} through the gateway at {} (logical address {:04X}, tester {:04X})",
+            "DoIP {:04X} at {} (gateway {:04X}, tester {:04X})",
             self.target, self.addr, self.entity, self.opts.tester
         )
     }

@@ -245,6 +245,8 @@ pub struct App {
     pub tuning: tuning_view::Tuning,
     pub coding: coding_view::Coding,
     pub flash: FlashState,
+    pub doip_found: Option<Result<Vec<doip::Vehicle>, String>>,
+    doip_scan: Option<mpsc::Receiver<Result<Vec<doip::Vehicle>, String>>>,
 }
 
 pub struct PhoneDevices {
@@ -330,6 +332,7 @@ pub fn kind_name(k: Kind) -> &'static str {
         Kind::Xtool => "XTOOL A30M",
         Kind::Slcan => "CAN serial (slcan)",
         Kind::GsUsb => "CAN USB (gs_usb)",
+        Kind::Doip => "DoIP Ethernet",
         Kind::Replay => "recording",
     }
 }
@@ -410,6 +413,8 @@ impl App {
             tuning: tuning_view::Tuning::default(),
             coding: coding_view::Coding::default(),
             flash: FlashState::default(),
+            doip_found: None,
+            doip_scan: None,
             devices,
             phone: PhoneDevices::default(),
             store: None,
@@ -1114,6 +1119,7 @@ impl App {
                 Kind::Xtool => self.xtool_rows(ui),
                 Kind::Slcan => self.slcan_rows(ui),
                 Kind::GsUsb => self.gsusb_rows(ui),
+                Kind::Doip => self.doip_rows(ui),
             }
             let problem = self.link_problem();
             if let Some(p) = &problem {
@@ -1881,6 +1887,114 @@ impl App {
         hint(ui, "The adapter's service layout is found on its own.");
     }
 
+    pub fn start_doip_discovery(&mut self) {
+        if self.doip_scan.is_some() {
+            return;
+        }
+        let (tx, rx) = mpsc::channel();
+        let wake = self.wake.clone();
+        std::thread::Builder::new()
+            .name("vehiclebench-doip-find".into())
+            .spawn(move || {
+                let _ = tx.send(crate::target::discover_doip(doip::A_DOIP_CTRL));
+                if let Some(ctx) = wake.get() {
+                    ctx.request_repaint();
+                }
+            })
+            .expect("spawn DoIP discovery thread");
+        self.doip_scan = Some(rx);
+    }
+
+    pub fn finding_doip(&self) -> bool {
+        self.doip_scan.is_some()
+    }
+
+    fn poll_doip(&mut self) {
+        let Some(rx) = &self.doip_scan else {
+            return;
+        };
+        match rx.try_recv() {
+            Ok(r) => {
+                if let Ok(found) = &r
+                    && found.len() == 1
+                {
+                    self.target.doip = found[0].addr.ip().to_string();
+                }
+                self.doip_found = Some(r);
+                self.doip_scan = None;
+            }
+            Err(mpsc::TryRecvError::Empty) => {}
+            Err(mpsc::TryRecvError::Disconnected) => self.doip_scan = None,
+        }
+    }
+
+    fn doip_rows(&mut self, ui: &mut Ui) {
+        self.poll_doip();
+        row(ui, "address", |ui| {
+            field(
+                ui,
+                &mut self.target.doip,
+                "gateway IP, empty to find the car",
+            );
+        });
+        row(ui, "tester", |ui| {
+            field(ui, &mut self.target.doip_tester, "0E80");
+        });
+        let finding = self.finding_doip();
+        ui.horizontal_wrapped(|ui| {
+            let label = if finding { "finding" } else { "find vehicles" };
+            if ui
+                .add(
+                    Key::new(label)
+                        .outline(VALUE)
+                        .min_width(140.0)
+                        .enabled(!finding),
+                )
+                .clicked()
+            {
+                self.start_doip_discovery();
+            }
+            if ui
+                .add(Key::new("simulator").outline(VALUE).min_width(120.0))
+                .clicked()
+            {
+                self.target.doip = format!("{}workshop", crate::target::DOIP_SIM_PREFIX);
+            }
+        });
+        match self.doip_found.clone() {
+            None => {}
+            Some(Err(e)) => status(ui, false, &e),
+            Some(Ok(found)) => {
+                row(ui, "found", |ui| {
+                    let mut options: Vec<(String, String)> = found
+                        .iter()
+                        .map(|v| {
+                            (
+                                v.addr.ip().to_string(),
+                                format!("{} {} {:04X}", v.addr.ip(), v.vin, v.logical),
+                            )
+                        })
+                        .collect();
+                    let mut picked = self.target.doip.trim().to_string();
+                    if !found.iter().any(|v| v.addr.ip().to_string() == picked) {
+                        options.insert(0, (picked.clone(), "pick one".into()));
+                    }
+                    choice(ui, "found vehicle", &mut picked, options);
+                    if !picked.is_empty() {
+                        self.target.doip = picked;
+                    }
+                });
+                for v in &found {
+                    note(ui, v.line(), LEGEND);
+                }
+            }
+        }
+        hint(
+            ui,
+            "A DoIP cable or VCI on the car's Ethernet pins, with the activation line on. vehiclebench finds the gateway on UDP port 13400, activates routing on TCP and only reads over DoIP. Type sim:workshop for the simulator.",
+        );
+    }
+
     fn adapter_cards(&mut self, ui: &mut Ui, c: &Connected) {
         let a = &c.adapter;
         let suspect = a.is_suspect();
@@ -1896,6 +2010,8 @@ impl App {
                         chip(ui, "J2534", OK, true);
                     } else if matches!(&a.chip, elm::Chip::Vci { device, .. } if device.ends_with("CAN interface")) {
                         chip(ui, "CAN", OK, true);
+                    } else if matches!(&a.chip, elm::Chip::Vci { device, .. } if device == "DoIP gateway") {
+                        chip(ui, "DoIP", OK, true);
                     } else if matches!(a.chip, elm::Chip::Vci { .. }) {
                         chip(ui, "XTOOL", OK, true);
                     } else {

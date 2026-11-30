@@ -33,6 +33,8 @@ calib.workspace = true
 uds.workspace = true
 battery.workspace = true
 modules.workspace = true
+doip.workspace = true
+doip-sim.workspace = true
 serialport.workspace = true
 egui = "0.37"
 egui_bench = "0.10.0"
@@ -55,6 +57,7 @@ canif-sim.workspace = true
 
 [dev-dependencies]
 modules.workspace = true
+doip-sim.workspace = true
 egui_kittest = { version = "0.37", features = ["wgpu", "snapshot"] }
 image = { version = "0.25", default-features = false, features = ["png"] }
 tempfile = "3"

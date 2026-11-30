@@ -63,6 +63,10 @@ fn from_env(mut saved: Saved) -> Saved {
         saved.target.kind = crate::target::Kind::Xtool;
         saved.target.xtool = port;
     }
+    if let Some(addr) = crate::legacy::env_var("VEHICLEBENCH_DOIP") {
+        saved.target.kind = crate::target::Kind::Doip;
+        saved.target.doip = addr;
+    }
     if let Some(path) = crate::legacy::env_var("VEHICLEBENCH_REPLAY") {
         saved.target.kind = crate::target::Kind::Replay;
         saved.target.replay_path = path;

@@ -148,6 +148,12 @@ mytrile/obd-trouble-codes and todrobbins/dtcdb are in the fault code table at th
 | AustinMurphy/OBD2-Scantool | Python OBD-II scantool, last push Mar 2023 | none stated | listed | no, no licence |
 | provrb/obdium | OBD-II app over ELM327 with live data, fault codes and offline VIN decode, 497 stars, last push Sep 2026 | GPL-3.0 | listed | study |
 
+## DoIP (ISO 13400-2)
+
+| Source | Holds | Licence | Status | Use |
+|---|---|---|---|---|
+| Public summaries of ISO 13400-2: the scapy DoIP layer (`scapy/contrib/automotive/doip.py` and its docs page), the GSAS Engineering article "DoIP Explained" (Aug 2026, built from python-doipclient and the Wireshark dissector), the AutoST glossary entry, the Vector CANoe application note AN-IND-1-026 (address examples) | The 8 byte generic header (version, inverse, payload type, length), payload type numbers, the vehicle announcement layout (VIN 17, logical address 2, EID 6, GID 6, further action, optional sync byte), routing activation request and response layouts and the response codes 00 to 07, 10 and 11, diagnostic message with ack 8002 and nack 8003 and their codes, generic header nack codes, alive check 0007 and 0008, ports 13400 (UDP and TCP) and 3496 (TLS), tester addresses 0E00 to 0FFF, A_DoIP_Ctrl 2 s, initial inactivity 2 s, two byte examples (activation request, read VIN) | GPL-2.0 (scapy), articles copyrighted, numbers are facts | read (pages and source, see `docs/sources/doip.md`). ISO 13400-2 itself not opened, it is paid | study. Numbers and layouts only, every name and sentence in `crates/doip` is our own. The header tests use the two byte examples from the summaries |
+
 ## EV battery data identifiers (Kia E-GMP, VW Group)
 
 | Source | Holds | Licence | Status | Use |

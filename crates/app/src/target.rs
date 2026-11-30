@@ -24,6 +24,7 @@ pub enum Kind {
     Xtool,
     Slcan,
     GsUsb,
+    Doip,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -51,6 +52,8 @@ pub struct Target {
     pub can_port: String,
     pub can_bitrate: u32,
     pub gsusb: String,
+    pub doip: String,
+    pub doip_tester: String,
 }
 
 impl Default for Target {
@@ -78,6 +81,8 @@ impl Default for Target {
             can_port: String::new(),
             can_bitrate: 500_000,
             gsusb: String::new(),
+            doip: String::new(),
+            doip_tester: format!("{:04X}", doip::DEFAULT_TESTER),
         }
     }
 }
@@ -134,6 +139,11 @@ impl Target {
                 format!("gs_usb first board at {} bit/s", self.can_bitrate)
             }
             Kind::GsUsb => format!("gs_usb {} at {} bit/s", self.gsusb.trim(), self.can_bitrate),
+            Kind::Doip => match doip_sim_network(&self.doip) {
+                Some(n) => format!("simulated DoIP gateway on the {n} car"),
+                None if self.doip.trim().is_empty() => "DoIP, the first vehicle found".into(),
+                None => format!("DoIP gateway {}", self.doip.trim()),
+            },
         }
     }
 
@@ -181,9 +191,37 @@ impl Target {
                     self.can_bitrate
                 ))
             }
+            Kind::Doip if self.tester().is_none() => Some(
+                "the tester address is four hex digits from 0E00 to 0FFF, usually 0E80".into(),
+            ),
+            Kind::Doip
+                if doip_sim_network(&self.doip).is_none()
+                    && !self.doip.trim().is_empty()
+                    && !literal_address(self.doip.trim()) =>
+            {
+                Some("type the gateway's IP address, such as 169.254.10.1, or leave it empty to find the car".into())
+            }
             _ => None,
         }
     }
+
+    pub fn tester(&self) -> Option<u16> {
+        let t = self.doip_tester.trim().trim_start_matches("0x");
+        u16::from_str_radix(t, 16)
+            .ok()
+            .filter(|a| (0x0E00..=0x0FFF).contains(a))
+    }
+}
+
+pub const DOIP_SIM_PREFIX: &str = "sim:";
+
+fn literal_address(text: &str) -> bool {
+    use std::net::{IpAddr, SocketAddr};
+    text.parse::<IpAddr>().is_ok() || text.parse::<SocketAddr>().is_ok()
+}
+
+pub fn doip_sim_network(text: &str) -> Option<&str> {
+    text.trim().strip_prefix(DOIP_SIM_PREFIX)
 }
 
 pub const J2534_SUPPORTED: bool = cfg!(not(target_os = "android"));
@@ -212,6 +250,13 @@ pub enum Carrier {
     #[cfg(not(target_os = "android"))]
     J2534(j2534::Device),
     Xtool(xtool::SharedVci),
+    Doip(Box<DoipCarrier>),
+}
+
+pub struct DoipCarrier {
+    pub channel: doip::DoipChannel,
+    pub vehicle: Option<doip::Vehicle>,
+    pub sim: Option<doip_sim::SimHandle>,
 }
 
 pub struct CanCarrier {
@@ -411,7 +456,53 @@ pub fn open(
         Kind::Xtool => open_xtool(target, ble_scan, devices),
         Kind::Slcan => open_slcan(target, devices),
         Kind::GsUsb => open_gsusb(target, devices),
+        Kind::Doip => open_doip(target),
     }
+}
+
+fn open_doip(target: &Target) -> Result<Opened, LinkError> {
+    let fail = |reason: String| LinkError::Open {
+        target: target.describe(),
+        reason,
+    };
+    let opts = doip::Options {
+        tester: target.tester().expect("checked by problem"),
+        ..doip::Options::default()
+    };
+    let (addr, vehicle, sim) = match doip_sim_network(&target.doip) {
+        Some(network) => {
+            let sim =
+                doip_sim::start_network(network, doip_sim::Config::default()).map_err(fail)?;
+            (sim.tcp_addr(), None, Some(sim))
+        }
+        None if target.doip.trim().is_empty() => {
+            let found = doip::discover(doip::BROADCAST, doip::A_DOIP_CTRL)
+                .map_err(|e| fail(e.to_string()))?;
+            (found[0].addr, Some(found[0].clone()), None)
+        }
+        None => (
+            doip::resolve(target.doip.trim(), doip::DEFAULT_PORT)
+                .map_err(|e| fail(e.to_string()))?,
+            None,
+            None,
+        ),
+    };
+    let channel = doip::DoipChannel::connect(addr, opts).map_err(|e| fail(e.to_string()))?;
+    let network = sim.as_ref().map(|s| s.runner().clone());
+    Ok(Opened {
+        carrier: Carrier::Doip(Box::new(DoipCarrier {
+            channel,
+            vehicle,
+            sim,
+        })),
+        sim: None,
+        network,
+        vci_sim: None,
+    })
+}
+
+pub fn discover_doip(wait: Duration) -> Result<Vec<doip::Vehicle>, String> {
+    doip::discover(doip::BROADCAST, wait).map_err(|e| e.to_string())
 }
 
 fn can_opened(carrier: CanCarrier) -> Opened {

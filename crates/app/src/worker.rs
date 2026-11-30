@@ -243,7 +243,10 @@ enum Backend {
     J2534(CanObd<IsoTpChannel>),
     Xtool(Box<elm::CanObd<xtool::XtoolChannel>>, xtool::SharedVci),
     Can(Box<elm::CanObd<canif::BoxedChannel>>),
+    Doip(Box<elm::CanObd<doip::DoipChannel>>),
 }
+
+pub const DOIP_READ_ONLY: &str = "over DoIP vehiclebench only reads in this release: clear, coding writes and flashing go through a CAN link and the write gate";
 
 impl Backend {
     fn reads(&mut self) -> &mut dyn ObdReads {
@@ -253,6 +256,7 @@ impl Backend {
             Backend::J2534(o) => o,
             Backend::Xtool(o, _) => o.as_mut(),
             Backend::Can(o) => o.as_mut(),
+            Backend::Doip(o) => o.as_mut(),
         }
     }
 
@@ -267,6 +271,7 @@ impl Backend {
                 let _ = vci.lock().unwrap_or_else(|e| e.into_inner()).close();
             }
             Backend::Can(_) => {}
+            Backend::Doip(_) => {}
         }
     }
 }
@@ -278,6 +283,7 @@ struct Session {
     elm: Option<Backend>,
     sim: Option<SimHandle>,
     vci_sim: Option<xtool_sim::SimHandle>,
+    doip_sim: Option<doip_sim::SimHandle>,
     network: Option<Runner>,
     live: Option<Live>,
     interval: Duration,
@@ -335,6 +341,13 @@ impl battery::DidReader for BackendDids<'_> {
                 .physical_request(self.tx, self.rx, &request)
                 .map_err(|e| e.to_string())?
                 .map(|r| r.payload),
+            Backend::Doip(o) => {
+                let id = isotp::logical_request(self.tx)
+                    .ok_or_else(|| format!("{} has no DoIP logical address", self.tx))?;
+                o.physical_request(id, id, &request)
+                    .map_err(|e| e.to_string())?
+                    .map(|r| r.payload)
+            }
         };
         match payload {
             Some(p) => battery::did_data(did, &p),
@@ -412,6 +425,10 @@ fn with_coding<R>(
                 Backend::J2534(o) => can_coding(o, tx, rx, work),
                 Backend::Xtool(o, _) => can_coding(o.as_mut(), tx, rx, work),
                 Backend::Can(o) => can_coding(o.as_mut(), tx, rx, work),
+                Backend::Doip(o) => match isotp::logical_request(tx) {
+                    Some(id) => can_coding(o.as_mut(), id, id, work),
+                    None => Err(format!("{tx} has no DoIP logical address")),
+                },
             };
             *slot = Some(backend);
             out
@@ -542,6 +559,7 @@ impl Session {
             elm: None,
             sim: None,
             vci_sim: None,
+            doip_sim: None,
             network: None,
             live: None,
             interval: Duration::from_millis(Timing::default().live_ms),
@@ -729,6 +747,7 @@ impl Session {
                             &mut progress,
                         )
                     }),
+                    Backend::Doip(_) => Ok(FlashDone::Failed(DOIP_READ_ONLY.into())),
                 };
                 self.elm = Some(backend);
                 done.unwrap_or_else(|e| FlashDone::Failed(e.to_string()))
@@ -792,6 +811,7 @@ fn with_probe<R>(backend: &mut Backend, f: impl FnOnce(&mut dyn modules::Probe) 
         Backend::J2534(o) => f(&mut modules::CanProbe::new(o)),
         Backend::Xtool(o, _) => f(&mut modules::CanProbe::new(o.as_mut())),
         Backend::Can(o) => f(&mut modules::CanProbe::new(o.as_mut())),
+        Backend::Doip(o) => f(&mut modules::CanProbe::new(o.as_mut())),
     }
 }
 
@@ -821,6 +841,7 @@ impl Session {
                         Err(e) => refused(Refusal::Unsupported(e)),
                         Ok(mut target) => self.gate.run(&mut target, Some(&allow), &function),
                     },
+                    Backend::Doip(_) => refused(Refusal::Unsupported(DOIP_READ_ONLY.into())),
                 },
             },
         };
@@ -872,6 +893,9 @@ impl Session {
             n.stop();
         }
         self.vci_sim = None;
+        if let Some(s) = self.doip_sim.take() {
+            s.stop();
+        }
     }
 
     fn connect(&mut self, target: &Target, timing: Timing) {
@@ -904,6 +928,10 @@ impl Session {
                 self.connect_xtool(vci, opened.network, opened.vci_sim, timing);
                 return;
             }
+            Carrier::Doip(d) => {
+                self.connect_doip(*d, opened.network, timing);
+                return;
+            }
         };
         #[cfg(target_os = "android")]
         let link = match opened.carrier {
@@ -914,6 +942,10 @@ impl Session {
             }
             Carrier::Xtool(vci) => {
                 self.connect_xtool(vci, opened.network, opened.vci_sim, timing);
+                return;
+            }
+            Carrier::Doip(d) => {
+                self.connect_doip(*d, opened.network, timing);
                 return;
             }
         };
@@ -990,6 +1022,67 @@ impl Session {
             notes: Vec::new(),
         };
         self.elm = Some(Backend::Can(Box::new(obd)));
+        self.emit(Event::Connected(Box::new(connected)));
+        if let Err(e) = supported {
+            self.emit(Event::SupportedFailed(explain(&e)));
+        }
+    }
+
+    fn connect_doip(
+        &mut self,
+        d: crate::target::DoipCarrier,
+        network: Option<Runner>,
+        timing: Timing,
+    ) {
+        self.emit(Event::Stage(1));
+        let c = &d.channel;
+        let mut checks = Vec::new();
+        if let Some(v) = &d.vehicle {
+            checks.push(elm::Check {
+                name: "discovery",
+                result: elm::CheckResult::Pass,
+                detail: v.line(),
+            });
+        }
+        checks.push(elm::Check {
+            name: "routing activation",
+            result: elm::CheckResult::Pass,
+            detail: format!(
+                "routing active for tester {:04X} on gateway {:04X}",
+                c.tester(),
+                c.entity()
+            ),
+        });
+        let adapter = elm::AdapterReport {
+            chip: elm::Chip::Vci {
+                device: "DoIP gateway".into(),
+                firmware: String::new(),
+            },
+            id_string: format!("DoIP {}", c.addr()),
+            description: Some(if d.sim.is_some() {
+                "the DoIP gateway simulator in this app".into()
+            } else {
+                format!("ISO 13400 gateway at {}", c.addr())
+            }),
+            maker: None,
+            voltage: None,
+            checks,
+        };
+        self.emit(Event::Stage(2));
+        let obd = doip::open_obd(d.channel, Duration::from_millis(timing.answer_ms));
+        self.emit(Event::Stage(4));
+        let mut obd = obd;
+        let supported = obd.supported_pids();
+        let connected = Connected {
+            link: obd.obd_describe(),
+            adapter,
+            protocol: obd.protocol().clone(),
+            supported: supported.as_ref().cloned().unwrap_or_default(),
+            notes: vec![DOIP_READ_ONLY.into()],
+        };
+        self.elm = Some(Backend::Doip(Box::new(obd)));
+        self.doip_sim = d.sim;
+        self.network = network;
         self.emit(Event::Connected(Box::new(connected)));
         if let Err(e) = supported {
             self.emit(Event::SupportedFailed(explain(&e)));

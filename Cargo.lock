@@ -4592,6 +4592,8 @@ dependencies = [
  "can-net-sim",
  "canif",
  "canif-sim",
+ "doip",
+ "doip-sim",
  "eframe",
  "egui",
  "egui_bench",
