@@ -17,6 +17,7 @@ macro_rules! say {
 }
 
 mod can_cmd;
+mod doip_cmd;
 mod ecu_cmd;
 mod j2534_cmd;
 mod kwp_cmd;
@@ -162,6 +163,10 @@ enum Command {
     J2534(j2534_cmd::J2534Args),
     #[command(about = "CAN interfaces: list the gs_usb boards and the serial ports slcan can use")]
     Can(can_cmd::CanArgs),
+    #[command(
+        about = "DoIP (ISO 13400) over Ethernet: list the vehicles that answer, or run the gateway simulator"
+    )]
+    Doip(doip_cmd::DoipArgs),
     #[command(
         about = "print the frames on a CAN link (slcan, socketcan, sim-can) in candump style without sending anything. Add listen to an slcan link to keep the adapter silent too"
     )]
@@ -407,6 +412,7 @@ fn obd_commands<O: ObdReads>(
         Command::Sim(_) => unreachable!("sim runs through sim_cmd"),
         Command::J2534(_) => unreachable!("j2534 runs through j2534_cmd"),
         Command::Can(_) => unreachable!("can runs through can_cmd"),
+        Command::Doip(_) => unreachable!("doip runs through doip_cmd"),
         Command::Monitor { .. } => {
             return Err(ElmError::Usage(
                 "monitor needs a CAN link such as slcan:COM5 or socketcan:can0".into(),
@@ -515,6 +521,19 @@ fn main() -> ExitCode {
     if let Command::Can(args) = &cli.command {
         return match args.command {
             can_cmd::CanCommand::List => can_cmd::list(),
+        };
+    }
+    if let Command::Doip(args) = &cli.command {
+        return match &args.command {
+            doip_cmd::DoipCommand::List { on, wait_ms } => {
+                doip_cmd::list(on, Duration::from_millis(*wait_ms))
+            }
+            doip_cmd::DoipCommand::Sim {
+                network,
+                listen,
+                refuse,
+                seconds,
+            } => doip_cmd::serve(network, listen, *refuse, *seconds),
         };
     }
     let link_text = match (&cli.link, &cli.sim_net, cli.sim) {
@@ -667,6 +686,40 @@ fn main() -> ExitCode {
             });
             report_code(result.map_err(|e| e.to_string()))
         }
+        (Carrier::Doip(d), Command::Uds(args)) => {
+            let report = uds_cmd::run_doip(*d, args, &mut out);
+            if cli.verbose {
+                for e in &report.log {
+                    eprintln!("uds {}", e.replace('\n', "\nuds "));
+                }
+            }
+            report_code(report.result)
+        }
+        (Carrier::Doip(_), Command::Kwp(_)) => {
+            eprintln!("error: KWP2000 runs on K-line; a DoIP link carries UDS and OBD only");
+            ExitCode::from(2)
+        }
+        (Carrier::Doip(d), command) => {
+            doip_cmd::describe(&d, &mut out);
+            let (mut obd, sim) = doip_cmd::obd(*d, Duration::from_millis(cli.timeout_ms), &mut out);
+            let result = can_commands(
+                &mut obd,
+                command,
+                &expected,
+                network_name,
+                "DoIP gateway",
+                doip_cmd::clear,
+                &mut out,
+            );
+            if cli.verbose {
+                for e in obd.transport().log() {
+                    eprintln!("doip {e}");
+                }
+            }
+            drop(obd);
+            drop(sim);
+            report_code(result.map_err(|e| e.to_string()))
+        }
         (Carrier::Can(mut bus), Command::Monitor { seconds, frames }) => {
             say!(out, "link: {}", bus.describe());
             report_code(
@@ -690,7 +743,7 @@ fn main() -> ExitCode {
             let carrier = match carrier {
                 Carrier::Elm(l) => KwpCarrier::Elm(l),
                 Carrier::Kline(k) => KwpCarrier::Kline(k),
-                Carrier::Can(_) | Carrier::J2534(_) | Carrier::Xtool(_) => {
+                Carrier::Can(_) | Carrier::J2534(_) | Carrier::Xtool(_) | Carrier::Doip(_) => {
                     unreachable!("matched above")
                 }
             };
@@ -722,7 +775,7 @@ fn main() -> ExitCode {
             let carrier = match carrier {
                 Carrier::Elm(l) => UdsCarrier::Elm(l),
                 Carrier::Can(b) => UdsCarrier::Can(b),
-                Carrier::Kline(_) | Carrier::J2534(_) | Carrier::Xtool(_) => {
+                Carrier::Kline(_) | Carrier::J2534(_) | Carrier::Xtool(_) | Carrier::Doip(_) => {
                     unreachable!("matched above")
                 }
             };

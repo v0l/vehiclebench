@@ -33,7 +33,8 @@ slcan:PORT[@BAUD][?bitrate=500000&listen] (a CANable or WiCAN with slcan firmwar
 gsusb:[SERIAL][?bitrate=500000&fd=2000000&listen&loopback] (a CANable or candleLight board with gs_usb firmware over USB, first device or the one with that serial, no driver on Linux or Windows with WinUSB; see `vehiclebench can list`), \
 socketcan:IFACE (Linux SocketCAN such as can0 or vcan0, uds commands only, needs a build with --features socketcan), \
 j2534:NAME_OR_LIBRARY[@BITRATE] (a J2534 pass-thru device by its name in `vehiclebench j2534 list`, or the path to its .so; j2534:sim is the built in simulator library; every command works, kwp uses the device's ISO 14230 or ISO 9141 channel), \
-xtool:PATH[@BAUD][?can=250000] (an XTOOL A30M: Bluetooth classic bound to /dev/rfcommN, xtool:ble:NAME_OR_ADDRESS for its LE variant, or xtool:sim[:NETWORK] for the built in xtool-sim; every command works)";
+xtool:PATH[@BAUD][?can=250000] (an XTOOL A30M: Bluetooth classic bound to /dev/rfcommN, xtool:ble:NAME_OR_ADDRESS for its LE variant, or xtool:sim[:NETWORK] for the built in xtool-sim; every command works), \
+doip:ADDRESS[?tester=0E80&activation=00] (a DoIP gateway over Ethernet, ISO 13400, TCP port 13400), doip:auto[?on=ADDRESS] (find the vehicle by UDP broadcast first), doip:sim[:NETWORK][?refuse=CODE] (the built in DoIP gateway simulator in front of a shipped network, default workshop); uds and the OBD commands read over it, writes are refused";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SlcanSpec {
@@ -143,6 +144,7 @@ pub enum LinkSpec {
     SimNetCan { file: String },
     J2534(J2534Spec),
     Xtool(XtoolSpec),
+    Doip(crate::doip_cmd::DoipSpec),
 }
 
 impl LinkSpec {
@@ -208,6 +210,7 @@ impl LinkSpec {
             "sim-kline" => Ok(LinkSpec::SimKline),
             "j2534" | "passthru" => Ok(LinkSpec::J2534(J2534Spec::parse(rest)?)),
             "xtool" | "a30m" => Ok(LinkSpec::Xtool(XtoolSpec::parse(rest)?)),
+            "doip" => Ok(LinkSpec::Doip(crate::doip_cmd::DoipSpec::parse(rest)?)),
             "kline" | "kkl" => {
                 if rest.is_empty() {
                     return Err("kline needs a device path, for example kline:/dev/ttyUSB0".into());
@@ -267,6 +270,7 @@ pub enum Carrier {
     Kline(Box<dyn KLine>),
     J2534(Box<crate::j2534_cmd::Opened>),
     Xtool(Box<crate::xtool_cmd::Opened>),
+    Doip(Box<crate::doip_cmd::Opened>),
 }
 
 pub struct Opened {
@@ -437,6 +441,15 @@ pub fn open(spec: &LinkSpec, ble_scan: Duration, sim: &SimOptions) -> Result<Ope
             })?;
             Ok(Opened {
                 carrier: Carrier::J2534(Box::new(opened)),
+                ..elm(Box::new(link::pipe_links("unused").0))
+            })
+        }
+        LinkSpec::Doip(d) => {
+            let opened = crate::doip_cmd::open(d)?;
+            let network = opened.sim.as_ref().map(|s| s.runner().clone());
+            Ok(Opened {
+                carrier: Carrier::Doip(Box::new(opened)),
+                network,
                 ..elm(Box::new(link::pipe_links("unused").0))
             })
         }

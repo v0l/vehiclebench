@@ -345,6 +345,36 @@ pub fn run_uds(
     }
 }
 
+pub fn run_doip(opened: crate::doip_cmd::Opened, args: &UdsArgs, out: &mut Out) -> UdsReport {
+    crate::doip_cmd::describe(&opened, out);
+    let refused = |e: String| UdsReport {
+        result: Err(e),
+        log: Vec::new(),
+        elm_transcript: Vec::new(),
+    };
+    if matches!(args.command, UdsCommand::Clear { .. } | UdsCommand::Ecu(_)) {
+        return refused(crate::doip_cmd::READ_ONLY.into());
+    }
+    let target = match crate::doip_cmd::target(args) {
+        Ok(t) => t,
+        Err(e) => return refused(e),
+    };
+    let _sim = opened.sim;
+    let mut channel = opened.channel;
+    channel.set_target(target);
+    let timing = uds::Timing {
+        p2: Duration::from_millis(args.p2_ms),
+        ..uds::Timing::default()
+    };
+    let mut client = UdsClient::with_timing(channel, timing);
+    let result = commands(&mut client, &args.command, writes::ecu_battery, out);
+    UdsReport {
+        result,
+        log: client.log().iter().map(|x| x.text()).collect(),
+        elm_transcript: client.transport().log().to_vec(),
+    }
+}
+
 fn transcript<L: Link>(elm: &Elm<L>) -> Vec<String> {
     elm.transcript()
         .iter()

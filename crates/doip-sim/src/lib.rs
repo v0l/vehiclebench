@@ -230,7 +230,10 @@ pub fn start(runner: Runner, config: Config) -> std::io::Result<SimHandle> {
     listener.set_nonblocking(true)?;
     let tcp = listener.local_addr()?;
     let udp_socket = match config.udp {
-        Some(a) => {
+        Some(mut a) => {
+            if a.port() == 0 && a.ip() == tcp.ip() {
+                a.set_port(tcp.port());
+            }
             let s = UdpSocket::bind(a)?;
             s.set_read_timeout(Some(Duration::from_millis(50)))?;
             Some(s)

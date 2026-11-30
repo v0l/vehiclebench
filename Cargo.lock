@@ -4560,6 +4560,8 @@ dependencies = [
  "canif",
  "canif-sim",
  "clap",
+ "doip",
+ "doip-sim",
  "elm",
  "elm-sim",
  "isotp",

@@ -34,6 +34,8 @@ canif.workspace = true
 j2534.workspace = true
 xtool.workspace = true
 xtool-sim.workspace = true
+doip.workspace = true
+doip-sim.workspace = true
 clap.workspace = true
 serialport.workspace = true
 
