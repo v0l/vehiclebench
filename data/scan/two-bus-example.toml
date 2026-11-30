@@ -1,0 +1,48 @@
+[profile]
+id = "two-bus-example"
+name = "Example: a gateway and a powertrain bus"
+description = "An invented layout to show the format: the OBD port bus, a gateway, and four modules on a powertrain bus behind it. Matches the shipped ev simulator network. Copy it for a vehicle family and put its own addresses in."
+network = "ev"
+
+[[bus]]
+name = "diagnostic"
+note = "the OBD port"
+
+[[bus]]
+name = "powertrain"
+note = "behind the gateway"
+
+[[gateway]]
+name = "gateway"
+from = "diagnostic"
+to = "powertrain"
+
+[[module]]
+name = "vehicle control"
+request = "7E0"
+response = "7E8"
+bus = "powertrain"
+
+[[module]]
+name = "inverter"
+request = "7E2"
+response = "7EA"
+bus = "powertrain"
+
+[[module]]
+name = "brakes"
+request = "7E3"
+response = "7EB"
+bus = "powertrain"
+
+[[module]]
+name = "battery"
+request = "7E4"
+response = "7EC"
+bus = "powertrain"
+
+[[module]]
+name = "charger"
+request = "7E5"
+response = "7ED"
+bus = "powertrain"

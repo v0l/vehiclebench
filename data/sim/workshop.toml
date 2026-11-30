@@ -1,6 +1,6 @@
 [network]
 name = "workshop"
-description = "An invented car with 23 control units: five on the OBD port bus, six on a chassis bus and twelve on a body bus, each far bus behind its own gateway"
+description = "An invented car with 29 control units: five on the OBD port bus, eight on a chassis bus and sixteen on a body bus, each far bus behind its own gateway"
 tester_bus = "diag"
 seed = 31
 
@@ -470,3 +470,93 @@ online = false
 [[module.did]]
 id = "F187"
 text = "WS-SUN-3013"
+
+[[module]]
+name = "mirrors"
+kind = "body"
+bus = "body"
+request_id = "754"
+response_id = "75C"
+functional_id = "6FF"
+protocols = ["uds"]
+
+[[module.did]]
+id = "F187"
+text = "WS-MIR-3014"
+
+[[module]]
+name = "wipers"
+kind = "body"
+bus = "body"
+request_id = "755"
+response_id = "75D"
+functional_id = "6FF"
+protocols = ["uds"]
+
+[[module.did]]
+id = "F197"
+text = "WIPER-Rain"
+
+[[module]]
+name = "alarm"
+kind = "body"
+bus = "body"
+request_id = "756"
+response_id = "75E"
+functional_id = "6FF"
+protocols = ["uds"]
+
+[[module.did]]
+id = "F187"
+text = "WS-ALM-3016"
+
+[[module.dtc]]
+code = "B1500"
+status = 0x2F
+
+[[module]]
+name = "keyless"
+kind = "body"
+bus = "body"
+request_id = "757"
+response_id = "75F"
+functional_id = "6FF"
+protocols = ["uds"]
+
+[[module.did]]
+id = "F187"
+text = "WS-KEY-3017"
+
+[[module.did]]
+id = "F195"
+text = "2.0.0"
+
+[[module]]
+name = "parking"
+kind = "other"
+bus = "chassis"
+request_id = "736"
+response_id = "73E"
+functional_id = "6FF"
+protocols = ["uds"]
+
+[[module.did]]
+id = "F187"
+text = "WS-PDC-2007"
+
+[[module]]
+name = "lane_assist"
+kind = "other"
+bus = "chassis"
+request_id = "737"
+response_id = "73F"
+functional_id = "6FF"
+protocols = ["uds"]
+
+[[module.did]]
+id = "F197"
+text = "LKA-Camera"
+
+[[module.did]]
+id = "F195"
+text = "6.0.2"

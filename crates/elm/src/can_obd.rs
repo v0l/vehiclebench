@@ -65,6 +65,14 @@ impl<T: Retarget> CanObd<T> {
         self
     }
 
+    pub fn timing(&self) -> CanObdTiming {
+        self.timing
+    }
+
+    pub fn set_timing(&mut self, timing: CanObdTiming) {
+        self.timing = timing;
+    }
+
     pub fn with_battery(mut self, battery: BatteryReader) -> Self {
         self.battery = Some(battery);
         self

@@ -1,0 +1,9 @@
+[profile]
+id = "generic-29bit"
+name = "Any car on 29 bit CAN"
+description = "Normal fixed addressing: requests 18DA xx F1 for every target address 00 to FF, answers 18DA F1 xx. No maker addresses."
+sweep = true
+
+[[bus]]
+name = "OBD port, CAN 29 bit"
+note = "pins 6 and 14"
