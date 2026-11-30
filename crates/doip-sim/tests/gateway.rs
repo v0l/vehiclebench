@@ -50,7 +50,7 @@ fn routing_activation_succeeds_and_names_the_gateway() {
     assert_eq!(c.entity(), 0x1000);
     assert_eq!(s.activations(), 1);
     assert!(
-        c.describe().contains("logical address 1000"),
+        c.describe().contains("gateway 1000"),
         "{}",
         c.describe()
     );
