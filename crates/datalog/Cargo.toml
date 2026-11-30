@@ -13,5 +13,8 @@ thiserror.workspace = true
 serde = { version = "1", features = ["derive"] }
 toml = { version = "1", default-features = false, features = ["parse", "serde"] }
 
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_System_Diagnostics_Debug"] }
+
 [dev-dependencies]
 can-net-sim.workspace = true

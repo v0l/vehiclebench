@@ -792,6 +792,7 @@ dependencies = [
  "serde",
  "thiserror 2.0.21",
  "toml",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -4601,7 +4602,6 @@ dependencies = [
  "tempfile",
  "toml",
  "uds",
- "windows-sys 0.61.2",
  "writes",
  "xtool",
  "xtool-sim",

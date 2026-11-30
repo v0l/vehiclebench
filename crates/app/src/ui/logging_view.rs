@@ -123,7 +123,7 @@ impl Logging {
         let found = log.push(t_ms, values);
         if !found.is_empty() && self.audible {
             self.alerts_sounded += found.len();
-            sound_alert();
+            datalog::beep();
         }
     }
 
@@ -133,19 +133,6 @@ impl Logging {
             .map(|l| find_pulls(l, &self.profile.pulls))
             .unwrap_or_default()
     }
-}
-
-#[cfg(windows)]
-fn sound_alert() {
-    unsafe { windows_sys::Win32::System::Diagnostics::Debug::Beep(1200, 150) };
-}
-
-#[cfg(not(windows))]
-fn sound_alert() {
-    use std::io::Write;
-    let mut out = std::io::stdout();
-    let _ = out.write_all(b"\x07");
-    let _ = out.flush();
 }
 
 fn number(v: f64) -> String {

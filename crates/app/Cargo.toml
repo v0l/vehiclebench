@@ -45,9 +45,6 @@ log = "0.4"
 j2534.workspace = true
 eframe = { version = "0.37", default-features = false, features = ["default_fonts", "wgpu", "wayland", "x11", "persistence"] }
 
-[target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_System_Diagnostics_Debug"] }
-
 [target.'cfg(target_os = "android")'.dependencies]
 eframe = { version = "0.37", default-features = false, features = ["default_fonts", "glow", "android-native-activity"] }
 android-activity = { version = "0.6", features = ["native-activity"] }

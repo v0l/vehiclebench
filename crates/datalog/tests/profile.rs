@@ -31,6 +31,11 @@ window_ms = 400
 "#;
 
 #[test]
+fn the_audible_alert_runs_without_error() {
+    assert!(datalog::beep());
+}
+
+#[test]
 fn a_profile_parses_with_pids_dids_and_thresholds() {
     let p = Profile::parse(SMALL).unwrap();
     assert_eq!(p.rate_ms, 100);

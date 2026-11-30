@@ -1,9 +1,11 @@
+mod alert;
 mod log;
 mod monitor;
 mod profile;
 mod pulls;
 mod sample;
 
+pub use alert::beep;
 pub use log::{ChannelInfo, Log};
 pub use monitor::{Crossing, Monitor};
 pub use profile::{
