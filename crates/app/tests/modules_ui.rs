@@ -278,6 +278,48 @@ fn the_scan_can_be_stopped_from_the_app() {
 }
 
 #[test]
+fn twelve_tabs_fit_the_header_at_both_sizes() {
+    for (size, name) in [(TABLET, "tablet"), (PHONE, "phone")] {
+        let mut rig = Rig::new("petrol", size);
+        rig.tab(Tab::Modules);
+        let labels = [
+            "CONNECT",
+            "MODULES",
+            "CODES",
+            "READINESS",
+            "TESTS",
+            "LIVE DATA",
+            "BATTERY",
+            "TUNING",
+            "FLASH",
+            "EXPORT",
+            "VEHICLE",
+            "SETTINGS",
+        ];
+        let texts = rig.texts();
+        let mut rows: Vec<i32> = Vec::new();
+        for l in labels {
+            let (_, r) = texts
+                .iter()
+                .find(|(t, _)| t == l)
+                .unwrap_or_else(|| panic!("tab {l} missing at {name}"));
+            assert!(
+                r.left() >= 0.0 && r.right() <= size.x,
+                "{l} cut off at {name}: {r:?}"
+            );
+            let y = r.top().round() as i32;
+            if !rows.contains(&y) {
+                rows.push(y);
+            }
+        }
+        let most = if size.x >= 1000.0 { 1 } else { 3 };
+        assert!(rows.len() <= most, "{name}: tabs in {} rows", rows.len());
+        assert_eq!(rig.overflow(), None, "{name}");
+        rig.shot(&format!("tabs-{name}"));
+    }
+}
+
+#[test]
 fn the_module_list_exports_csv_and_a_job_sheet() {
     let mut rig = Rig::new("ev", TABLET);
     rig.connect();

@@ -1,0 +1,79 @@
+[network]
+name = "flash"
+description = "An invented engine control unit with a bootloader and a 4 kB calibration flash, for reading and flashing tests"
+seed = 3
+
+[[bus]]
+name = "powertrain"
+bitrate = 500000
+
+[[module]]
+name = "engine"
+kind = "engine"
+request_id = "7E0"
+response_id = "7E8"
+protocols = ["obd", "uds"]
+vin = "SIMFLASH000000001"
+ecu_name = "ECM-SimFlash"
+calibration_ids = ["SIMFLASH-CAL-01"]
+answer_delay_ms = 1
+p2_ms = 50
+p2_star_ms = 2000
+pending_interval_ms = 100
+s3_ms = 5000
+sessions = [1, 2, 3]
+
+[module.flash]
+start = 0x80000
+size = 4096
+block = 258
+session = 2
+erase_pending = 1
+ident = "SIMFLASH01"
+fill_seed = 7
+
+[module.flash.security]
+level = 0x11
+algorithm = "add"
+constant = 0x13579BDF
+seed = 0x2468ACE0
+session = 2
+
+[[module.signal]]
+name = "rpm"
+kind = "constant"
+value = 800
+
+[[module.pid]]
+pid = 0x0C
+signal = "rpm"
+bytes = 2
+scale = 0.25
+
+[[module.did]]
+id = "F187"
+text = "SIM-FLASH-PART-01"
+
+[[module.did]]
+id = "F188"
+text = "SIMFLASH-SW-0100"
+
+[[module.did]]
+id = "F191"
+text = "SIMFLASH-HW-0001"
+
+[[module.did]]
+id = "F18C"
+text = "SIMFLASH0000001"
+
+[[module.did]]
+id = "F18A"
+text = "SIM-SUPPLIER-A"
+
+[[module.did]]
+id = "F195"
+text = "0100"
+
+[[module.did]]
+id = "F442"
+hex = "3138"

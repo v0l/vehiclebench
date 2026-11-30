@@ -40,6 +40,24 @@ impl<T: Transport + ?Sized> Transport for Box<T> {
     }
 }
 
+impl<T: Transport + ?Sized> Transport for &mut T {
+    fn send(&mut self, payload: &[u8]) -> Result<(), TransportError> {
+        (**self).send(payload)
+    }
+    fn send_functional(&mut self, payload: &[u8]) -> Result<(), TransportError> {
+        (**self).send_functional(payload)
+    }
+    fn recv(&mut self, timeout: Duration) -> Result<Option<Received>, TransportError> {
+        (**self).recv(timeout)
+    }
+    fn target(&self) -> CanId {
+        (**self).target()
+    }
+    fn describe(&self) -> String {
+        (**self).describe()
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct IsoTpConfig {
     pub tx_id: CanId,

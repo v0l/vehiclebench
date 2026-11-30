@@ -55,6 +55,8 @@ pub enum UdsCommand {
     },
     #[command(skip)]
     Battery { car: String },
+    #[command(skip)]
+    Ecu(Box<crate::ecu_cmd::EcuArgs>),
     #[command(about = "switch the diagnostic session: 1 default, 3 extended")]
     Session {
         #[arg(value_parser = parse_byte)]
@@ -474,6 +476,7 @@ fn commands<T: Transport>(
             let report = crate::gated_write(&mut target, *confirm, &function, out)?;
             Ok(report.done())
         }
+        UdsCommand::Ecu(args) => crate::ecu_cmd::run(client, args, battery, out),
     }
 }
 

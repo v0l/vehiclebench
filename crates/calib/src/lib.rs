@@ -22,7 +22,8 @@ pub use model::{
     Layout, Order, Parameter, Scaling, Switch,
 };
 pub use safety::{
-    CellDelta, Finding, MapChange, Review, Rule, Severity, check_axis_values, check_values, review,
+    CellDelta, Finding, MapChange, Review, Rule, Severity, check_axis_values, check_identity,
+    check_values, review,
 };
 pub use tune::{BackupStore, EcuIdentity, StockBackup, TuneRecord, check_flash, save_tune, sha256};
 pub use xml::{Import, Skipped};

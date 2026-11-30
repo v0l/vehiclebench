@@ -103,6 +103,9 @@ pub fn run() -> eframe::Result<()> {
             {
                 app.tab = *t;
             }
+            if crate::legacy::env_var("VEHICLEBENCH_TUNING").as_deref() == Some("practice") {
+                app.tuning.practice();
+            }
             Ok(Box::new(Shell(app, demo)))
         }),
     )

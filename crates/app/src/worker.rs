@@ -76,6 +76,42 @@ pub enum Command {
     Record { on: bool, scrub: bool, dir: PathBuf },
     ScanModules { profile: Option<String> },
     ModuleDetail(Box<modules::Module>),
+    Flash(Box<FlashCommand>),
+}
+
+#[derive(Clone, Debug)]
+pub struct FlashCommand {
+    pub ecu: CanId,
+    pub family: String,
+    pub backups: PathBuf,
+    pub what: FlashWhat,
+    pub cancel: writes::Cancel,
+}
+
+#[derive(Clone, Debug)]
+pub enum FlashWhat {
+    Read {
+        out: PathBuf,
+    },
+    Write {
+        tune: PathBuf,
+        typed: String,
+        battery: Option<writes::BatteryRange>,
+    },
+    Restore {
+        typed: String,
+        battery: Option<writes::BatteryRange>,
+    },
+}
+
+#[derive(Clone, Debug)]
+pub enum FlashDone {
+    Read(
+        Result<writes::SavedRead, String>,
+        Option<calib::EcuIdentity>,
+    ),
+    Write(Box<writes::FlashReport>),
+    Failed(String),
 }
 
 #[derive(Clone, Debug)]
@@ -150,6 +186,8 @@ pub enum Event {
     ScanProgress(modules::Progress),
     Modules(Box<modules::Scan>),
     ModuleDetail(Box<ModuleDetail>),
+    FlashStep(writes::Step),
+    Flashed(Box<FlashDone>),
 }
 
 pub type Waker = Arc<dyn Fn() + Send + Sync>;
@@ -304,6 +342,100 @@ fn problem_or<T>(r: Result<T, ElmError>) -> Result<T, Problem> {
     r.map_err(|e| explain(&e))
 }
 
+fn flash_timing() -> uds::Timing {
+    uds::Timing {
+        p2: Duration::from_millis(500),
+        p2_star: Duration::from_millis(5000),
+        max_pending: Duration::from_secs(60),
+    }
+}
+
+fn run_flash<T: isotp::Transport>(
+    client: &mut uds::UdsClient<T>,
+    battery: writes::Battery<T>,
+    gate: &mut Gate,
+    family: &writes::Family,
+    c: &FlashCommand,
+    progress: &mut dyn FnMut(writes::Step),
+) -> FlashDone {
+    let store = calib::BackupStore::new(&c.backups);
+    let (typed, range, image, source) = match &c.what {
+        FlashWhat::Read { out } => {
+            return match writes::read_ecu(client, family, progress) {
+                Ok(read) => {
+                    let id = read.identity.clone();
+                    FlashDone::Read(writes::save_read(&read, out, &c.backups), Some(id))
+                }
+                Err(e) => FlashDone::Read(Err(e), None),
+            };
+        }
+        FlashWhat::Write {
+            tune,
+            typed,
+            battery,
+        } => match load_tune(family, tune) {
+            Ok((image, source)) => (typed, *battery, image, source),
+            Err(e) => return FlashDone::Failed(e),
+        },
+        FlashWhat::Restore { typed, battery } => {
+            let stock = writes::read_identity(client, family)
+                .and_then(|id| store.load(&id).map(|(_, s)| s).map_err(|e| e.to_string()));
+            match stock {
+                Ok(s) => (typed, *battery, s, writes::Source::Restore),
+                Err(e) => return FlashDone::Failed(e),
+            }
+        }
+    };
+    let function = family.function();
+    let allow = match gate.allow(c.ecu, &function, typed) {
+        Ok(a) => Some(a),
+        Err(r) => {
+            return FlashDone::Write(Box::new(writes::FlashReport::refused(c.ecu, function, r)));
+        }
+    };
+    let mut flasher = writes::Flasher {
+        client,
+        battery,
+        gate,
+    };
+    let report = flasher.write(
+        allow.as_ref(),
+        writes::FlashJob {
+            family,
+            store: &store,
+            store_root: &c.backups,
+            image: &image,
+            source,
+            battery: range,
+            cancel: c.cancel.clone(),
+        },
+        progress,
+    );
+    FlashDone::Write(Box::new(report))
+}
+
+pub fn load_tune(
+    family: &writes::Family,
+    tune: &std::path::Path,
+) -> Result<(Vec<u8>, writes::Source), String> {
+    let image = std::fs::read(tune).map_err(|e| format!("{}: {e}", tune.display()))?;
+    let rec = writes::record_path(tune);
+    let text = std::fs::read_to_string(&rec).map_err(|e| {
+        format!(
+            "{}: {e}. A tune is flashed only with the record saved with it",
+            rec.display()
+        )
+    })?;
+    let record = calib::TuneRecord::from_toml(&text).map_err(|e| e.to_string())?;
+    let def = family
+        .calibration()
+        .ok_or_else(|| format!("no calibration definition is shipped for {}", family.family))?;
+    Ok((
+        image,
+        writes::Source::tune(record, def, calib::LimitSet::builtin()),
+    ))
+}
+
 fn read_frames(elm: &mut dyn ObdReads) -> Result<Vec<FreezeFrame>, ElmError> {
     let mut out = Vec::new();
     for frame in 0..MAX_FREEZE_FRAMES {
@@ -418,6 +550,99 @@ impl Session {
             Command::Record { on, scrub, dir } => self.set_record(on, scrub, dir),
             Command::ScanModules { profile } => self.scan_modules(profile.as_deref()),
             Command::ModuleDetail(m) => self.module_detail(&m),
+            Command::Flash(c) => {
+                let done = self.flash(&c);
+                self.emit(Event::Flashed(Box::new(done)));
+            }
+        }
+    }
+
+    fn flash(&mut self, c: &FlashCommand) -> FlashDone {
+        let Some(family) = writes::Family::by_name(&c.family) else {
+            return FlashDone::Failed(format!("no flash family {:?} is shipped", c.family));
+        };
+        self.live = None;
+        let events = self.events.clone();
+        let wake = self.wake.clone();
+        let mut progress = move |s: writes::Step| {
+            let _ = events.send(Event::FlashStep(s));
+            wake();
+        };
+        let gate = &mut self.gate;
+        let rx = writes::answers_from(c.ecu);
+        match self.elm.take() {
+            None => FlashDone::Failed("not connected".into()),
+            Some(Backend::Elm(elm)) => {
+                let config = isotp::IsoTpConfig {
+                    functional_id: Some(isotp::OBD_FUNCTIONAL_11),
+                    ..isotp::IsoTpConfig::physical(c.ecu, rx)
+                };
+                match elm::ElmTransport::new(*elm, config) {
+                    Err(setup) => {
+                        let msg = setup.error.to_string();
+                        self.elm = Some(Backend::Elm(Box::new(setup.elm)));
+                        FlashDone::Failed(msg)
+                    }
+                    Ok(transport) => {
+                        let mut client = uds::UdsClient::with_timing(transport, flash_timing());
+                        let done = run_flash(
+                            &mut client,
+                            writes::adapter_battery::<Box<dyn Link>>,
+                            gate,
+                            &family,
+                            c,
+                            &mut progress,
+                        );
+                        let elm = match client.into_transport().into_obd_elm() {
+                            Ok(e) => e,
+                            Err(setup) => setup.elm,
+                        };
+                        self.elm = Some(Backend::Elm(Box::new(elm)));
+                        done
+                    }
+                }
+            }
+            Some(mut backend) => {
+                let done = match &mut backend {
+                    Backend::Elm(_) => unreachable!("matched above"),
+                    #[cfg(not(target_os = "android"))]
+                    Backend::J2534(obd) => obd.with_target(c.ecu, rx, |t| {
+                        let mut client = uds::UdsClient::with_timing(t, flash_timing());
+                        run_flash(
+                            &mut client,
+                            writes::ecu_battery,
+                            gate,
+                            &family,
+                            c,
+                            &mut progress,
+                        )
+                    }),
+                    Backend::Xtool(obd, _) => obd.with_target(c.ecu, rx, |t| {
+                        let mut client = uds::UdsClient::with_timing(t, flash_timing());
+                        run_flash(
+                            &mut client,
+                            writes::ecu_battery,
+                            gate,
+                            &family,
+                            c,
+                            &mut progress,
+                        )
+                    }),
+                    Backend::Can(obd) => obd.with_target(c.ecu, rx, |t| {
+                        let mut client = uds::UdsClient::with_timing(t, flash_timing());
+                        run_flash(
+                            &mut client,
+                            writes::ecu_battery,
+                            gate,
+                            &family,
+                            c,
+                            &mut progress,
+                        )
+                    }),
+                };
+                self.elm = Some(backend);
+                done.unwrap_or_else(|e| FlashDone::Failed(e.to_string()))
+            }
         }
     }
 

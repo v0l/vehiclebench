@@ -1,0 +1,25 @@
+family = "simflash"
+title = "Simulator flash ECU"
+description = "The invented flashable engine control unit of the flash simulator network. No real control unit uses this layout"
+start = 0x80000
+size = 4096
+block = 256
+session = 2
+erase_routine = 0xFF00
+check_routine = 0x0202
+security_level = 0x11
+software_did = 0xF188
+hardware_did = 0xF191
+
+[simulator_key]
+algorithm = "add"
+constant = 0x13579BDF
+
+[[checksums]]
+name = "flash CRC"
+family = "crc32"
+start = 0
+end = 4092
+address = 4092
+width = 4
+endian = "big"

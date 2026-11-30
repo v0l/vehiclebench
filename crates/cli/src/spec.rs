@@ -309,6 +309,28 @@ pub struct SimOptions {
     pub allow_clear: bool,
     pub volts: Option<f32>,
     pub record: bool,
+    pub flash_faults: Vec<String>,
+}
+
+pub const FLASH_FAULTS: &str =
+    "drop-block=N, power-loss-block=N, refuse-erase, refuse-check, stuck-byte=OFFSET";
+
+pub fn flash_fault(faults: &mut can_net_sim::FlashFaults, text: &str) -> Result<(), String> {
+    let bad = || format!("{text:?} is not a simulator flash fault; use {FLASH_FAULTS}");
+    let num = |v: &str| v.parse::<u32>().map_err(|_| bad());
+    match text.split_once('=') {
+        Some(("drop-block", v)) => faults.drop_block = Some(num(v)?),
+        Some(("power-loss-block", v)) => faults.power_loss_block = Some(num(v)?),
+        Some(("stuck-byte", v)) => faults.stuck_byte = Some(num(v)?),
+        None if text == "refuse-erase" => {
+            faults.refuse_routine = Some(can_net_sim::flash::ROUTINE_ERASE)
+        }
+        None if text == "refuse-check" => {
+            faults.refuse_routine = Some(can_net_sim::flash::ROUTINE_CHECK)
+        }
+        _ => return Err(bad()),
+    }
+    Ok(())
 }
 
 pub fn open(spec: &LinkSpec, ble_scan: Duration, sim: &SimOptions) -> Result<Opened, LinkError> {
@@ -451,6 +473,19 @@ fn start_network(file: &str, sim: &SimOptions) -> Result<Runner, LinkError> {
                 d.hex = Some(format!("{mv:04X}"));
             }
         }
+    }
+    for text in &sim.flash_faults {
+        let Some(flash) = net.modules.iter_mut().find_map(|m| m.flash.as_mut()) else {
+            return Err(LinkError::Open {
+                target: format!("sim-net {file}"),
+                reason: "--sim-flash-fault needs a network with a flash module, such as flash"
+                    .into(),
+            });
+        };
+        flash_fault(&mut flash.faults, text).map_err(|reason| LinkError::Open {
+            target: format!("sim-net {file}"),
+            reason,
+        })?;
     }
     Ok(Runner::start(Network::new(net)))
 }

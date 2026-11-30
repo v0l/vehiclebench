@@ -22,6 +22,10 @@ pub const SHIPPED: &[(&str, &str)] = &[
         "uds_write_did.toml",
         include_str!("../../../data/verified/uds_write_did.toml"),
     ),
+    (
+        "uds_flash.toml",
+        include_str!("../../../data/verified/uds_flash.toml"),
+    ),
 ];
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
@@ -33,6 +37,8 @@ pub struct Record {
     pub make: Option<String>,
     #[serde(default)]
     pub model: Option<String>,
+    #[serde(default)]
+    pub family: Option<String>,
     pub adapter: String,
     pub date: String,
     pub who: String,
@@ -56,6 +62,7 @@ pub struct Car<'a> {
     pub ecu: Option<CanId>,
     pub make: Option<&'a str>,
     pub model: Option<&'a str>,
+    pub family: Option<&'a str>,
 }
 
 fn same(a: &str, b: &str) -> bool {
@@ -64,8 +71,8 @@ fn same(a: &str, b: &str) -> bool {
 
 impl Record {
     fn check(&self) -> Result<(), String> {
-        if self.ecu.is_none() && self.make.is_none() {
-            return Err("a record names an ECU address or a make".into());
+        if self.ecu.is_none() && self.make.is_none() && self.family.is_none() {
+            return Err("a record names an ECU address, a make or a control unit family".into());
         }
         if let Some(e) = &self.ecu
             && CanId::parse(e).is_none()
@@ -112,6 +119,12 @@ impl Record {
                 _ => return false,
             }
         }
+        if let Some(f) = &self.family {
+            match car.family {
+                Some(have) if same(f, have) => {}
+                _ => return false,
+            }
+        }
         self.ecu.is_none() || car.ecu.is_some()
     }
 
@@ -122,6 +135,9 @@ impl Record {
         }
         if let Some(m) = &self.model {
             on.push(m.clone());
+        }
+        if let Some(f) = &self.family {
+            on.push(format!("family {f}"));
         }
         if let Some(e) = &self.ecu {
             on.push(format!("ECU {e}"));

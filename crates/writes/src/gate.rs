@@ -65,6 +65,7 @@ pub enum Refusal {
     BatteryLow { volts: f32, min: f32 },
     BatteryHigh { volts: f32, max: f32 },
     BatteryUnknown(String),
+    BatteryNotSet,
     Unsupported(String),
 }
 
@@ -121,6 +122,9 @@ impl fmt::Display for Refusal {
                 "the battery reads {volts:.1} V, above {max:.1} V; check the charger"
             ),
             Refusal::BatteryUnknown(e) => write!(f, "could not read the battery voltage: {e}"),
+            Refusal::BatteryNotSet => f.write_str(
+                "no battery range is set for flashing; set the lowest battery voltage you accept for a flash in the settings first",
+            ),
             Refusal::Unsupported(e) => f.write_str(e),
         }
     }
@@ -302,6 +306,10 @@ impl Gate {
         self.battery
     }
 
+    pub fn set_battery(&mut self, range: BatteryRange) {
+        self.battery = range;
+    }
+
     fn nonce(&mut self) -> u64 {
         loop {
             self.counter = self.counter.wrapping_add(1);
@@ -415,48 +423,12 @@ impl Gate {
             sent: None,
             outcome: Outcome::Refused(Refusal::NoToken),
         };
-        if let Err(r) = self.check(ecu, allow, function, now) {
+        let admitted = self.admit_at(target, allow, function, now);
+        report.battery = admitted.battery;
+        report.session = admitted.session;
+        if let Err(r) = admitted.result {
             report.outcome = Outcome::Refused(r);
             return report;
-        }
-        let allow = allow.expect("checked");
-        self.issued.remove(&allow.nonce);
-        let volts = match target.battery_volts() {
-            Ok(v) => v,
-            Err(e) => {
-                report.outcome = Outcome::Refused(Refusal::BatteryUnknown(e));
-                return report;
-            }
-        };
-        report.battery = Some(volts);
-        if volts < self.battery.min {
-            report.outcome = Outcome::Refused(Refusal::BatteryLow {
-                volts,
-                min: self.battery.min,
-            });
-            return report;
-        }
-        if volts > self.battery.max {
-            report.outcome = Outcome::Refused(Refusal::BatteryHigh {
-                volts,
-                max: self.battery.max,
-            });
-            return report;
-        }
-        let need = function.sessions();
-        if !need.is_empty() {
-            let have = match target.active_session() {
-                Ok(s) => s,
-                Err(e) => {
-                    report.outcome = Outcome::Refused(Refusal::SessionUnknown(e));
-                    return report;
-                }
-            };
-            report.session = Some(have);
-            if !need.contains(&have) {
-                report.outcome = Outcome::Refused(Refusal::Session { have, need });
-                return report;
-            }
         }
         let request = function.request();
         report.sent = Some(request.clone());
@@ -467,6 +439,89 @@ impl Gate {
         };
         report
     }
+
+    pub fn precheck(
+        &mut self,
+        ecu: CanId,
+        allow: Option<&Allow>,
+        function: &Function,
+    ) -> Result<(), Refusal> {
+        self.check(ecu, allow, function, Instant::now())
+    }
+
+    pub fn admit(
+        &mut self,
+        target: &mut dyn WriteTarget,
+        allow: Option<&Allow>,
+        function: &Function,
+    ) -> Admitted {
+        self.admit_at(target, allow, function, Instant::now())
+    }
+
+    pub fn admit_at(
+        &mut self,
+        target: &mut dyn WriteTarget,
+        allow: Option<&Allow>,
+        function: &Function,
+        now: Instant,
+    ) -> Admitted {
+        let ecu = target.ecu();
+        let mut out = Admitted {
+            battery: None,
+            session: None,
+            result: Ok(()),
+        };
+        if let Err(r) = self.check(ecu, allow, function, now) {
+            out.result = Err(r);
+            return out;
+        }
+        let allow = allow.expect("checked");
+        self.issued.remove(&allow.nonce);
+        let volts = match target.battery_volts() {
+            Ok(v) => v,
+            Err(e) => {
+                out.result = Err(Refusal::BatteryUnknown(e));
+                return out;
+            }
+        };
+        out.battery = Some(volts);
+        if volts < self.battery.min {
+            out.result = Err(Refusal::BatteryLow {
+                volts,
+                min: self.battery.min,
+            });
+            return out;
+        }
+        if volts > self.battery.max {
+            out.result = Err(Refusal::BatteryHigh {
+                volts,
+                max: self.battery.max,
+            });
+            return out;
+        }
+        let need = function.sessions();
+        if !need.is_empty() {
+            let have = match target.active_session() {
+                Ok(s) => s,
+                Err(e) => {
+                    out.result = Err(Refusal::SessionUnknown(e));
+                    return out;
+                }
+            };
+            out.session = Some(have);
+            if !need.contains(&have) {
+                out.result = Err(Refusal::Session { have, need });
+            }
+        }
+        out
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Admitted {
+    pub battery: Option<f32>,
+    pub session: Option<u8>,
+    pub result: Result<(), Refusal>,
 }
 
 fn interpret(function: &Function, from: String, payload: Vec<u8>) -> Outcome {

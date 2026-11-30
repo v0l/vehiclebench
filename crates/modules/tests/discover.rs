@@ -436,6 +436,20 @@ fn the_read_only_guard_refuses_writes_and_session_changes() {
 }
 
 #[test]
+fn the_flash_network_lists_its_flashable_ecu_with_its_identity() {
+    let (scan, runner) = elm_scan("flash", None);
+    assert_eq!(answered(&scan), vec!["7E8"]);
+    let ecu = scan.module(CanId::standard(0x7E0)).unwrap();
+    assert_eq!(ecu.name, "ECM-SimFlash");
+    assert_eq!(ecu.part(), Some("SIM-FLASH-PART-01"));
+    assert_eq!(ecu.software(), Some("0100"));
+    assert_eq!(ecu.id(modules::DID_HARDWARE), Some("SIMFLASH-HW-0001"));
+    assert_eq!(ecu.id(modules::DID_SERIAL), Some("SIMFLASH0000001"));
+    assert_eq!(ecu.speaks, Some(Speaks::Uds));
+    runner.stop();
+}
+
+#[test]
 fn the_ev_profile_draws_the_gateway_between_its_two_buses() {
     let profile = by_network("ev").unwrap();
     let (scan, runner) = elm_scan("ev", Some(&profile));

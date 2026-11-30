@@ -4534,6 +4534,7 @@ name = "vehiclebench"
 version = "0.1.0"
 dependencies = [
  "battery",
+ "calib",
  "can-net-sim",
  "canif",
  "canif-sim",
@@ -4550,6 +4551,7 @@ dependencies = [
  "obd",
  "serde_json",
  "serialport",
+ "tempfile",
  "uds",
  "writes",
  "xtool",
@@ -4563,6 +4565,7 @@ dependencies = [
  "android-activity",
  "android_logger",
  "battery",
+ "calib",
  "can-net-sim",
  "canif",
  "canif-sim",
@@ -4582,7 +4585,9 @@ dependencies = [
  "obd",
  "serde",
  "serialport",
+ "tempfile",
  "toml",
+ "uds",
  "writes",
  "xtool",
  "xtool-sim",
@@ -5304,12 +5309,14 @@ dependencies = [
 name = "writes"
 version = "0.1.0"
 dependencies = [
+ "calib",
  "can-net-sim",
  "elm",
  "elm-sim",
  "isotp",
  "link",
  "serde",
+ "tempfile",
  "toml",
  "uds",
 ]

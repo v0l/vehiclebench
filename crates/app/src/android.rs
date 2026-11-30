@@ -48,6 +48,9 @@ fn from_extras(app: &mut App) {
         app.tab = *t;
     }
     app.scan_on_connect = extra("scan") == "1";
+    if extra("tuning") == "practice" {
+        app.tuning.practice();
+    }
     if extra("connect") == "1" {
         app.connect();
     }

@@ -98,6 +98,23 @@ impl<T: Retarget> CanObd<T> {
         self.transport
     }
 
+    pub fn with_target<R>(
+        &mut self,
+        tx: CanId,
+        rx: CanId,
+        f: impl FnOnce(&mut T) -> R,
+    ) -> Result<R, ElmError> {
+        let command = format!("retarget {tx}");
+        self.transport
+            .retarget(tx, rx)
+            .map_err(|e| carrier(&command, e))?;
+        let out = f(&mut self.transport);
+        self.transport
+            .retarget(self.tx, self.rx)
+            .map_err(|e| carrier(&command, e))?;
+        Ok(out)
+    }
+
     fn collect(&mut self, command: &str, physical: bool) -> Result<Vec<Received>, ElmError> {
         let mut out: Vec<Received> = Vec::new();
         let mut deadline = Instant::now() + self.timing.first;

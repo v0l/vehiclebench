@@ -17,6 +17,7 @@ macro_rules! say {
 }
 
 mod can_cmd;
+mod ecu_cmd;
 mod j2534_cmd;
 mod kwp_cmd;
 mod modules_cmd;
@@ -62,6 +63,12 @@ struct Cli {
         help = "the battery voltage the simulator reports (ATRV and F442), such as 11.0"
     )]
     sim_volts: Option<f32>,
+    #[arg(
+        long,
+        value_name = "FAULT",
+        help = "a fault in the simulated flash of --sim-net flash, repeatable: drop-block=N, power-loss-block=N, refuse-erase, refuse-check, stuck-byte=OFFSET"
+    )]
+    sim_flash_fault: Vec<String>,
     #[arg(
         long,
         help = "write every line sent to and read from the adapter to this file, for replay:"
@@ -139,6 +146,10 @@ enum Command {
         about = "print the EV battery summary (charge, health, cells, temperatures) from a shipped vehicle profile over UDS. Read only"
     )]
     Battery(uds_cmd::BatteryArgs),
+    #[command(
+        about = "read a control unit's calibration flash to a file and keep it as the stock backup, flash a saved tune, or restore the backup, over UDS (23, 31, 34, 36, 37)"
+    )]
+    Ecu(ecu_cmd::EcuArgs),
     #[command(
         about = "KWP2000 (ISO 14230) over K-line, through an ELM327 (protocols 4 and 5) or a KKL cable: ecu-id, local-id, dtc, pulse-test"
     )]
@@ -391,6 +402,7 @@ fn obd_commands<O: ObdReads>(
         Command::Battery(_) => unreachable!("battery runs through run_uds"),
         Command::Modules(_) => unreachable!("modules runs through its probe"),
         Command::Uds(_) => unreachable!("uds runs through run_uds"),
+        Command::Ecu(_) => unreachable!("ecu runs through run_uds"),
         Command::Kwp(_) => unreachable!("kwp runs through run_kwp"),
         Command::Sim(_) => unreachable!("sim runs through sim_cmd"),
         Command::J2534(_) => unreachable!("j2534 runs through j2534_cmd"),
@@ -489,6 +501,9 @@ fn main() -> ExitCode {
             }
         }
     }
+    if let Command::Ecu(e) = &cli.command {
+        cli.command = Command::Uds(ecu_cmd::uds_args(e));
+    }
     if let Command::Sim(args) = &cli.command {
         return sim_cmd::run(args);
     }
@@ -527,6 +542,7 @@ fn main() -> ExitCode {
             allow_clear: cli.sim_allow_clear,
             volts: cli.sim_volts,
             record: cli.record.is_some(),
+            flash_faults: cli.sim_flash_fault.clone(),
         },
     ) {
         Ok(o) => o,

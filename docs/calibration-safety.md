@@ -67,3 +67,20 @@ Families: `crc32` (standard reflected CRC-32, polynomial 0x04C11DB7), `sum8`, `s
 `save_tune` needs the stock backup, runs the review and the confirmations, fixes the checksums and returns a `TuneRecord`: the base identity and image hash, the definition hash, the new image hash, the confirmations used, and the per cell diff.
 
 `check_flash` refuses a tune for another hardware or software number, an ECU with no stock backup on disk, a changed definition or image, a stock image whose checksums do not verify, and a new image that fails the checksums or the review.
+
+## Reading and flashing
+
+`writes::read_ecu` and `writes::Flasher` (CLI `vehiclebench ecu`, the app's Flash tab) read and write the flash over UDS for a family described in `data/flash/<family>.toml`: start, size, block length, programming session, security level, erase and check routine ids, and the checksum blocks of the whole image. Only the simulator family `simflash` is shipped, with the simulator's own key; a family with no key is refused.
+
+A read stores the image, its identity (hardware number, software number, VIN) and both SHA-256 hashes, and becomes the stock backup.
+
+A write runs in this order and stops at the first refusal, before anything is erased:
+
+1. the write gate: writes on, a confirmation token for this control unit;
+2. a battery range the user set (there is no default);
+3. the identity read from the ECU against the stock backup and the tune record (`check_flash` above, or for a restore, the image must be the stock backup);
+4. the family's checksums over the whole image;
+5. the programming session and key, then the gate's battery and session checks;
+6. erase, request download, transfer, exit, the ECU's check routine, a read back compared byte for byte, and a reset.
+
+It is reported done only from the positive replies and the read back. Once the erase starts the write cannot be cancelled. A failure after the erase reports the stage, whether the ECU restarted and answers, and the way back: retry, or restore the stock backup.
