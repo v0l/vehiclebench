@@ -134,6 +134,23 @@ impl<T: Retarget> CanObd<T> {
         restore?;
         Ok(answer.into_iter().next())
     }
+
+    pub fn physical<R>(
+        &mut self,
+        tx: CanId,
+        rx: CanId,
+        work: impl FnOnce(&mut T) -> R,
+    ) -> Result<R, ElmError> {
+        let command = format!("talk to {tx}");
+        self.transport
+            .retarget(tx, rx)
+            .map_err(|e| carrier(&command, e))?;
+        let out = work(&mut self.transport);
+        self.transport
+            .retarget(self.tx, self.rx)
+            .map_err(|e| carrier(&command, e))?;
+        Ok(out)
+    }
 }
 
 fn default_rx(tx: CanId) -> CanId {

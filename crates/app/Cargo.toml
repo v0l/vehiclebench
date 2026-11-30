@@ -29,6 +29,7 @@ xtool-sim.workspace = true
 isotp.workspace = true
 canif.workspace = true
 writes.workspace = true
+uds.workspace = true
 battery.workspace = true
 calib.workspace = true
 serialport.workspace = true

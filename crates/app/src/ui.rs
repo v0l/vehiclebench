@@ -31,6 +31,7 @@ use crate::wmi;
 use crate::worker::{Codes, Command, Connected, Event, STAGES, Timing, Vehicle, Worker};
 
 mod battery_view;
+pub mod coding_view;
 mod modes_view;
 pub mod tuning_view;
 
@@ -43,6 +44,7 @@ pub enum Tab {
     Live,
     Battery,
     Tuning,
+    Coding,
     Log,
     Vehicle,
     Settings,
@@ -56,6 +58,7 @@ pub const TABS: &[(Tab, &str)] = &[
     (Tab::Live, "live data"),
     (Tab::Battery, "battery"),
     (Tab::Tuning, "tuning"),
+    (Tab::Coding, "coding"),
     (Tab::Log, "export"),
     (Tab::Vehicle, "vehicle"),
     (Tab::Settings, "settings"),
@@ -80,6 +83,7 @@ enum Pick {
     ExportFolder,
     Definition,
     Image,
+    Coding,
 }
 
 pub struct Trip {
@@ -218,6 +222,7 @@ pub struct App {
     pub trip_ms: u64,
     pub trip_note: Option<Result<PathBuf, String>>,
     pub tuning: tuning_view::Tuning,
+    pub coding: coding_view::Coding,
 }
 
 pub struct PhoneDevices {
@@ -370,6 +375,7 @@ impl App {
             trip_ms: 1000,
             trip_note: None,
             tuning: tuning_view::Tuning::default(),
+            coding: coding_view::Coding::default(),
             devices,
             phone: PhoneDevices::default(),
             store: None,
@@ -591,6 +597,7 @@ impl App {
         self.worker.send(Command::AllowWrites(on));
         if !on {
             self.clear_dialog = None;
+            self.coding.dialog = None;
         }
     }
 
@@ -671,6 +678,7 @@ impl App {
             || self.codes_busy
             || self.vehicle_busy
             || self.clearing
+            || self.coding.busy
     }
 
     pub fn connect(&mut self) {
@@ -686,6 +694,7 @@ impl App {
         self.samples.clear();
         self.clear_dialog = None;
         self.clear_report = None;
+        self.coding.reset();
         self.worker
             .send(Command::Connect(Box::new(self.target.clone()), self.timing));
     }
@@ -695,6 +704,7 @@ impl App {
         self.link = Link::Idle;
         self.live.running = false;
         self.clear_dialog = None;
+        self.coding.reset();
     }
 
     pub fn read_codes(&mut self) {
@@ -817,6 +827,8 @@ impl App {
                 }
             }
             Event::Saved(r) => self.saved_note = Some(r),
+            Event::CodingRead(r) => self.take_coding_read(*r),
+            Event::CodingWritten(r) => self.take_coding_report(*r),
             Event::Cleared(r) => {
                 self.clearing = false;
                 let done = r.done();
@@ -877,11 +889,12 @@ impl App {
                         .auto_shrink([false, false])
                         .show(ui, |ui| {
                             ui.spacing_mut().item_spacing.y = 8.0;
-                            let width = if matches!(self.tab, Tab::Battery | Tab::Tuning) {
-                                ui.available_width()
-                            } else {
-                                ui.available_width().min(900.0)
-                            };
+                            let width =
+                                if matches!(self.tab, Tab::Battery | Tab::Tuning | Tab::Coding) {
+                                    ui.available_width()
+                                } else {
+                                    ui.available_width().min(900.0)
+                                };
                             ui.set_max_width(width);
                             match self.tab {
                                 Tab::Connect => self.connect_view(ui),
@@ -891,6 +904,7 @@ impl App {
                                 Tab::Live => self.live_view(ui),
                                 Tab::Battery => self.battery_view(ui),
                                 Tab::Tuning => self.tuning_tab(ui),
+                                Tab::Coding => self.coding_view(ui),
                                 Tab::Log => self.log_view(ui),
                                 Tab::Vehicle => self.vehicle_view(ui),
                                 Tab::Settings => self.settings_view(ui),
@@ -899,6 +913,7 @@ impl App {
                 });
         });
         self.clear_dialog_view(ui.ctx());
+        self.coding_dialog_view(ui.ctx());
         self.tuning.save_modal(ui.ctx(), &self.dir.clone());
         self.browser_view(ui.ctx());
         self.keep_settings();
@@ -1215,6 +1230,7 @@ impl App {
                     Pick::ExportFolder => {}
                     Pick::Definition => self.tuning.take(tuning_view::Want::Definition, &path),
                     Pick::Image => self.tuning.take(tuning_view::Want::Image, &path),
+                    Pick::Coding => self.coding.import(&path),
                 }
                 self.browser = None;
             }
