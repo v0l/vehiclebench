@@ -21,6 +21,8 @@ members = [
     "crates/canif-sim",
     "crates/calib",
     "crates/modules",
+    "crates/doip",
+    "crates/doip-sim",
     "crates/app",
 ]
 
@@ -51,6 +53,8 @@ canif = { path = "crates/canif" }
 canif-sim = { path = "crates/canif-sim" }
 modules = { path = "crates/modules" }
 calib = { path = "crates/calib" }
+doip = { path = "crates/doip" }
+doip-sim = { path = "crates/doip-sim" }
 socketcan = { version = "3.6", default-features = false }
 thiserror = "2"
 uuid = "1"

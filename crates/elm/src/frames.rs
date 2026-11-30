@@ -19,6 +19,9 @@ pub enum EcuId {
 impl fmt::Display for EcuId {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            EcuId::Can(id) if isotp::logical_of(*id).is_some() => {
+                write!(f, "{}", isotp::CanId::extended(*id))
+            }
             EcuId::Can(id) if *id > 0x7FF => write!(f, "{id:08X}"),
             EcuId::Can(id) => write!(f, "{id:03X}"),
             EcuId::Legacy(addr) => write!(f, "{addr:02X}"),

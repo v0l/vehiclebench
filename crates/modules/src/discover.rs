@@ -126,6 +126,10 @@ impl Run<'_> {
     }
 
     fn functional_round(&mut self, found: &mut Vec<Found>) {
+        if self.probe.logical() {
+            self.logical_round(found);
+            return;
+        }
         let mut widths = vec![self.probe.extended()];
         widths.push(!widths[0]);
         for (i, extended) in widths.into_iter().enumerate() {
@@ -186,7 +190,61 @@ impl Run<'_> {
         let _ = self.probe.set_functional_width(self.probe.extended());
     }
 
+    fn logical_round(&mut self, found: &mut Vec<Found>) {
+        let label = "DoIP functional";
+        for (i, request) in [[0x01u8, 0x00], [0x3E, 0x00]].into_iter().enumerate() {
+            if self.stopped() {
+                return;
+            }
+            self.report(Stage::Functional, i, 2, label.into(), found.len());
+            let answers = match self.functional(&request) {
+                Ok(a) => a,
+                Err(e) => {
+                    self.notes.push(format!("{label} {}: {e}", hex(&request)));
+                    continue;
+                }
+            };
+            for (from, payload) in answers {
+                let obd = payload.first() == Some(&0x41);
+                let tester = (request[0] == 0x3E).then(|| payload.first() == Some(&0x7E));
+                match found.iter_mut().find(|f| f.response == from) {
+                    Some(f) => {
+                        f.obd |= obd;
+                        if tester.is_some() {
+                            f.tester = tester;
+                        }
+                    }
+                    None => found.push(Found {
+                        request: from,
+                        response: from,
+                        by: FoundBy::Functional,
+                        obd,
+                        tester,
+                    }),
+                }
+            }
+        }
+    }
+
+    fn logical_targets(&self, found: &[Found]) -> Vec<(CanId, CanId, FoundBy)> {
+        let mut out: Vec<(CanId, CanId, FoundBy)> = Vec::new();
+        if let Some(p) = self.profile {
+            for m in &p.modules {
+                if let Some(id) = isotp::logical_request(m.request_id())
+                    && !out.iter().any(|(t, _, _)| *t == id)
+                {
+                    out.push((id, id, FoundBy::Profile));
+                }
+            }
+        }
+        out.retain(|(tx, _, _)| !found.iter().any(|f| f.request == *tx));
+        out
+    }
+
     fn targets(&self, found: &[Found]) -> Vec<(CanId, CanId, FoundBy)> {
+        if self.probe.logical() {
+            return self.logical_targets(found);
+        }
         let mut out: Vec<(CanId, CanId, FoundBy)> = Vec::new();
         let sweep = self.opts.sweep && self.profile.is_none_or(|p| p.profile.sweep);
         let mut eleven = !self.probe.extended();
@@ -577,6 +635,30 @@ fn default_bus(extended: bool) -> String {
     format!("OBD port, CAN {} bit", if extended { 29 } else { 11 })
 }
 
+fn bus_name(logical: bool, extended: bool) -> String {
+    if logical {
+        DOIP_BUS.to_string()
+    } else {
+        default_bus(extended)
+    }
+}
+
+pub const DOIP_BUS: &str = "Ethernet, DoIP gateway";
+
+fn logical_profile(p: &ScanProfile) -> ScanProfile {
+    let mut out = p.clone();
+    out.modules
+        .retain_mut(|m| match isotp::logical_request(m.request_id()) {
+            Some(id) => {
+                m.request = id.hex();
+                m.response = id.hex();
+                true
+            }
+            None => false,
+        });
+    out
+}
+
 pub fn discover(
     probe: &mut dyn Probe,
     profile: Option<&ScanProfile>,
@@ -584,6 +666,9 @@ pub fn discover(
     cancel: &AtomicBool,
     progress: &mut dyn FnMut(Progress),
 ) -> Scan {
+    let logical = probe.logical();
+    let mapped = profile.filter(|_| logical).map(logical_profile);
+    let profile = mapped.as_ref().or(profile);
     let started = Instant::now();
     let link = probe.describe();
     let mut run = Run {
@@ -656,7 +741,7 @@ pub fn discover(
             .and_then(|e| e.bus.clone());
         m.bus = named
             .or_else(|| profile.and_then(|p| p.first_bus().map(str::to_string)))
-            .unwrap_or_else(|| default_bus(m.request.is_extended()));
+            .unwrap_or_else(|| bus_name(logical, m.request.is_extended()));
     }
     if !cancelled && let Some(p) = profile {
         for e in p.modules.iter().filter(|e| e.expected) {
@@ -673,7 +758,7 @@ pub fn discover(
                     .bus
                     .clone()
                     .or_else(|| p.first_bus().map(str::to_string))
-                    .unwrap_or_else(|| default_bus(e.request_id().is_extended())),
+                    .unwrap_or_else(|| bus_name(logical, e.request_id().is_extended())),
                 state: State::NoAnswer,
                 speaks: None,
                 obd: false,
@@ -701,7 +786,7 @@ pub fn discover(
     }
     if buses.is_empty() {
         buses.push(Bus {
-            name: default_bus(run.probe.extended()),
+            name: bus_name(logical, run.probe.extended()),
             note: "the bus the adapter reached".into(),
         });
     }

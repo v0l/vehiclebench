@@ -9,6 +9,8 @@ pub const MAX_MESSAGE: usize = 4095;
 pub const SINGLE_MAX: usize = 7;
 pub const FIRST_DATA: usize = 6;
 pub const CONSECUTIVE_DATA: usize = 7;
+pub const LOGICAL_BASE: u32 = 0x1D0D_0000;
+pub const LOGICAL_PREFIX: &str = "DoIP ";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct CanId {
@@ -31,8 +33,27 @@ impl CanId {
         }
     }
 
+    pub const fn logical(address: u16) -> Self {
+        CanId {
+            raw: LOGICAL_BASE | address as u32,
+            extended: true,
+        }
+    }
+
+    pub fn logical_address(self) -> Option<u16> {
+        logical_of(self.raw).filter(|_| self.extended)
+    }
+
     pub fn parse(text: &str) -> Option<Self> {
         let t: String = text.chars().filter(|c| !c.is_whitespace()).collect();
+        let lower = t.to_ascii_lowercase();
+        if let Some(rest) = lower.strip_prefix("doip") {
+            let rest = rest.trim_start_matches(':').trim_start_matches("0x");
+            if rest.is_empty() || rest.len() > 4 {
+                return None;
+            }
+            return u16::from_str_radix(rest, 16).ok().map(Self::logical);
+        }
         let t = t.trim_start_matches("0x").trim_start_matches("0X");
         let raw = u32::from_str_radix(t, 16).ok()?;
         match t.len() {
@@ -51,12 +72,18 @@ impl CanId {
     }
 
     pub fn hex(self) -> String {
-        if self.extended {
+        if let Some(a) = self.logical_address() {
+            format!("{LOGICAL_PREFIX}{a:04X}")
+        } else if self.extended {
             format!("{:08X}", self.raw)
         } else {
             format!("{:03X}", self.raw)
         }
     }
+}
+
+pub fn logical_of(raw: u32) -> Option<u16> {
+    (raw & 0xFFFF_0000 == LOGICAL_BASE).then_some(raw as u16)
 }
 
 impl fmt::Display for CanId {

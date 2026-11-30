@@ -904,6 +904,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "doip"
+version = "0.1.0"
+dependencies = [
+ "elm",
+ "isotp",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "doip-sim"
+version = "0.1.0"
+dependencies = [
+ "can-net-sim",
+ "doip",
+ "elm",
+ "isotp",
+ "modules",
+ "uds",
+]
+
+[[package]]
 name = "downcast-rs"
 version = "1.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"

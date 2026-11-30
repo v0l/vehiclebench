@@ -5,8 +5,8 @@ mod profile;
 mod render;
 
 pub use discover::{
-    ModuleCode, ModuleReading, Options, UNKNOWN_NAME, discover, label_for, nrc_text, read_codes,
-    read_live,
+    DOIP_BUS, ModuleCode, ModuleReading, Options, UNKNOWN_NAME, discover, label_for, nrc_text,
+    read_codes, read_live,
 };
 pub use model::{
     Bus, DID_HARDWARE, DID_SERIAL, DID_SOFTWARE, DID_SPARE_PART, DID_SUPPLIER, DID_SYSTEM_NAME,

@@ -9,12 +9,13 @@ mod socketcan_bus;
 pub use bus::{CanBus, VirtualBus, VirtualPort};
 pub use channel::{
     CanChannel, IsoTpConfig, OBD_FUNCTIONAL_11, OBD_FUNCTIONAL_29, Received, Retarget,
-    TESTER_ADDRESS, Transport, obd_partner,
+    TESTER_ADDRESS, Transport, logical_request, obd_partner,
 };
 pub use error::TransportError;
 pub use frame::{
-    CONSECUTIVE_DATA, CanFrame, CanId, FIRST_DATA, Fed, FlowControl, FlowStatus, MAX_MESSAGE, Pci,
-    Reassembler, SINGLE_MAX, parse_pci, segment, st_min_duration,
+    CONSECUTIVE_DATA, CanFrame, CanId, FIRST_DATA, Fed, FlowControl, FlowStatus, LOGICAL_BASE,
+    LOGICAL_PREFIX, MAX_MESSAGE, Pci, Reassembler, SINGLE_MAX, logical_of, parse_pci, segment,
+    st_min_duration,
 };
 
 #[cfg(all(feature = "socketcan", target_os = "linux"))]

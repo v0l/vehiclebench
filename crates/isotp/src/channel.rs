@@ -124,6 +124,9 @@ impl IsoTpConfig {
 }
 
 pub fn obd_partner(id: CanId) -> Option<CanId> {
+    if id.logical_address().is_some() {
+        return Some(id);
+    }
     let raw = id.raw();
     if !id.is_extended() {
         return (0x7E8..=0x7EF)
@@ -139,6 +142,21 @@ pub fn obd_partner(id: CanId) -> Option<CanId> {
     None
 }
 
+pub fn logical_request(id: CanId) -> Option<CanId> {
+    if id.logical_address().is_some() {
+        return Some(id);
+    }
+    let raw = id.raw();
+    let address = if !id.is_extended() {
+        raw
+    } else if raw & 0xFFFF_00FF == 0x18DA_0000 | u32::from(TESTER_ADDRESS) {
+        (raw >> 8) & 0xFF
+    } else {
+        return None;
+    };
+    (address != 0).then(|| CanId::logical(address as u16))
+}
+
 pub trait Retarget: Transport {
     fn retarget(&mut self, tx: CanId, rx: CanId) -> Result<(), TransportError>;
 
@@ -151,6 +169,10 @@ pub trait Retarget: Transport {
         Err(TransportError::Unsupported(
             "this link cannot change its functional address".into(),
         ))
+    }
+
+    fn logical(&self) -> bool {
+        false
     }
 }
 
@@ -165,6 +187,10 @@ impl<T: Retarget + ?Sized> Retarget for Box<T> {
 
     fn set_functional_id(&mut self, id: Option<CanId>) -> Result<(), TransportError> {
         (**self).set_functional_id(id)
+    }
+
+    fn logical(&self) -> bool {
+        (**self).logical()
     }
 }
 

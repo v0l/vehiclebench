@@ -60,6 +60,9 @@ pub trait Probe {
         wait: Duration,
     ) -> Result<Option<Vec<u8>>, ProbeError>;
     fn finish(&mut self);
+    fn logical(&self) -> bool {
+        false
+    }
 }
 
 pub struct ElmProbe<'a, L: Link> {
@@ -280,6 +283,10 @@ impl<'a, T: Retarget> CanProbe<'a, T> {
 }
 
 impl<T: Retarget> Probe for CanProbe<'_, T> {
+    fn logical(&self) -> bool {
+        self.obd.transport().logical()
+    }
+
     fn describe(&self) -> String {
         use elm::ObdReads;
         format!(
