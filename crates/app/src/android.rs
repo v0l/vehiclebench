@@ -46,6 +46,9 @@ fn from_extras(app: &mut App) {
     if let Some((t, _)) = TABS.iter().find(|(_, l)| *l == tab) {
         app.tab = *t;
     }
+    if extra("tuning") == "practice" {
+        app.tuning.practice();
+    }
     if extra("connect") == "1" {
         app.connect();
     }

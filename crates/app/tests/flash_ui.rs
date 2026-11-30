@@ -248,7 +248,13 @@ fn journey(size: egui::Vec2, name: &str) {
     rig.finished("the refused flash");
     let t = rig.text();
     assert!(t.contains("no battery range is set for flashing"), "{t}");
-    assert!(t.contains("NOT SENT") || t.contains("not sent"), "{t}");
+    assert!(
+        matches!(
+            &rig.h.state().flash.last,
+            Some((FlashKind::Write, FlashDone::Write(r))) if r.headline() == "not sent"
+        ),
+        "{t}"
+    );
 
     rig.h.state_mut().flash.min_volts = Some(12.0);
     rig.frames(2);

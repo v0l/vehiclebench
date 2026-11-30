@@ -55,5 +55,5 @@ canif-sim.workspace = true
 [dev-dependencies]
 egui_kittest = { version = "0.37", features = ["wgpu", "snapshot"] }
 image = { version = "0.25", default-features = false, features = ["png"] }
-toml = { version = "1", default-features = false, features = ["parse", "display", "serde"] }
 tempfile = "3"
+toml = { version = "1", default-features = false, features = ["parse", "display", "serde"] }

@@ -33,6 +33,7 @@ use crate::worker::{Codes, Command, Connected, Event, STAGES, Timing, Vehicle, W
 mod battery_view;
 mod flash_view;
 mod modes_view;
+pub mod tuning_view;
 
 pub use flash_view::{FlashKind, FlashState};
 
@@ -44,6 +45,7 @@ pub enum Tab {
     Tests,
     Live,
     Battery,
+    Tuning,
     Flash,
     Log,
     Vehicle,
@@ -57,6 +59,7 @@ pub const TABS: &[(Tab, &str)] = &[
     (Tab::Tests, "tests"),
     (Tab::Live, "live data"),
     (Tab::Battery, "battery"),
+    (Tab::Tuning, "tuning"),
     (Tab::Flash, "flash"),
     (Tab::Log, "export"),
     (Tab::Vehicle, "vehicle"),
@@ -80,6 +83,8 @@ enum Pick {
     Network,
     Recording,
     ExportFolder,
+    Definition,
+    Image,
 }
 
 pub struct Trip {
@@ -217,6 +222,7 @@ pub struct App {
     pub trip: Option<Trip>,
     pub trip_ms: u64,
     pub trip_note: Option<Result<PathBuf, String>>,
+    pub tuning: tuning_view::Tuning,
     pub flash: FlashState,
 }
 
@@ -369,6 +375,7 @@ impl App {
             trip: None,
             trip_ms: 1000,
             trip_note: None,
+            tuning: tuning_view::Tuning::default(),
             flash: FlashState::default(),
             devices,
             phone: PhoneDevices::default(),
@@ -883,11 +890,12 @@ impl App {
                         .auto_shrink([false, false])
                         .show(ui, |ui| {
                             ui.spacing_mut().item_spacing.y = 8.0;
-                            let width = if matches!(self.tab, Tab::Battery | Tab::Flash) {
-                                ui.available_width()
-                            } else {
-                                ui.available_width().min(900.0)
-                            };
+                            let width =
+                                if matches!(self.tab, Tab::Battery | Tab::Tuning | Tab::Flash) {
+                                    ui.available_width()
+                                } else {
+                                    ui.available_width().min(900.0)
+                                };
                             ui.set_max_width(width);
                             match self.tab {
                                 Tab::Connect => self.connect_view(ui),
@@ -896,6 +904,7 @@ impl App {
                                 Tab::Tests => self.tests_view(ui),
                                 Tab::Live => self.live_view(ui),
                                 Tab::Battery => self.battery_view(ui),
+                                Tab::Tuning => self.tuning_tab(ui),
                                 Tab::Flash => self.flash_view(ui),
                                 Tab::Log => self.log_view(ui),
                                 Tab::Vehicle => self.vehicle_view(ui),
@@ -905,6 +914,7 @@ impl App {
                 });
         });
         self.clear_dialog_view(ui.ctx());
+        self.tuning.save_modal(ui.ctx(), &self.dir.clone());
         self.flash_dialog_view(ui.ctx());
         self.browser_view(ui.ctx());
         self.keep_settings();
@@ -1186,6 +1196,27 @@ impl App {
         );
     }
 
+    fn tuning_tab(&mut self, ui: &mut Ui) {
+        let want = self.tuning.view(ui);
+        let (pick, title, suffixes): (Pick, &str, &[&str]) = match want {
+            Some(tuning_view::Want::Definition) => (
+                Pick::Definition,
+                "open a definition",
+                &["toml", "xdf", "xml"],
+            ),
+            Some(tuning_view::Want::Image) => (
+                Pick::Image,
+                "open a calibration image",
+                &["bin", "ori", "rom", "mod"],
+            ),
+            None => return,
+        };
+        self.browser = Some((
+            pick,
+            Browser::new(title, self.dir.clone()).suffixes(suffixes),
+        ));
+    }
+
     fn browser_view(&mut self, ctx: &egui::Context) {
         let Some((pick, b)) = self.browser.as_mut() else {
             return;
@@ -1198,6 +1229,8 @@ impl App {
                     Pick::Network => self.target.sim_network = path.display().to_string(),
                     Pick::Recording => self.target.replay_path = path.display().to_string(),
                     Pick::ExportFolder => {}
+                    Pick::Definition => self.tuning.take(tuning_view::Want::Definition, &path),
+                    Pick::Image => self.tuning.take(tuning_view::Want::Image, &path),
                 }
                 self.browser = None;
             }

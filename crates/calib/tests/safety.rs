@@ -290,6 +290,12 @@ fn a_large_jump_between_neighbours_is_flagged_but_not_refused() {
         jumps.iter().any(|f| f.message.contains("along y")),
         "{jumps:?}"
     );
+    assert!(
+        jumps
+            .iter()
+            .all(|f| !f.message.contains("0000000") && !f.message.contains("9999999")),
+        "float noise in {jumps:?}"
+    );
     r.check(&[]).unwrap();
 }
 
