@@ -1,12 +1,14 @@
 pub mod coding;
+mod flash;
 mod function;
 mod gate;
 mod targets;
 mod verified;
 
+pub use flash::*;
 pub use function::*;
 pub use gate::{
-    Allow, BatteryRange, Gate, NotDone, Outcome, Refusal, Report, Sent, TOKEN_LIFETIME,
+    Admitted, Allow, BatteryRange, Gate, NotDone, Outcome, Refusal, Report, Sent, TOKEN_LIFETIME,
     WriteTarget, hex, same_ecu,
 };
 pub use targets::{

@@ -38,6 +38,14 @@ offset = -40
 id = "F187"
 text = "SIM29-ENG-PART"
 
+[[module.did]]
+id = "F195"
+text = "29.1.0"
+
+[[module.did]]
+id = "F197"
+text = "ECM-Diesel"
+
 [[module.dtc]]
 code = "P0171"
 status = 0x2F
@@ -89,6 +97,10 @@ offset = -40
 id = "F187"
 text = "SIM29-TCU-PART"
 
+[[module.did]]
+id = "F195"
+text = "29.2.0"
+
 [[module]]
 name = "body"
 kind = "body"
@@ -100,6 +112,10 @@ answer_delay_ms = 3
 [[module.did]]
 id = "F187"
 text = "SIM29-BCM-PART"
+
+[[module.did]]
+id = "F197"
+text = "BCM-Body"
 
 [[module.dtc]]
 code = "B1000"

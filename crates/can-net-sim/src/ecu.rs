@@ -3,6 +3,7 @@ use obd::{Dtc, bitmap_from_supported};
 use crate::config::{
     ModuleConfig, PidConfig, Protocol, SecurityConfig, encode_unsigned, parse_hex,
 };
+use crate::flash::Flash;
 use crate::signal::Signals;
 use crate::wire::{MS, Nanos};
 
@@ -20,6 +21,7 @@ pub const NRC_NOT_IN_SESSION: u8 = 0x7F;
 
 pub const DID_ACTIVE_SESSION: u16 = 0xF186;
 pub const DID_VIN: u16 = 0xF190;
+pub const DID_SYSTEM_NAME: u16 = 0xF197;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct EcuDtc {
@@ -111,6 +113,7 @@ pub struct Ecu {
     pub written: Vec<(u16, Vec<u8>)>,
     pub monitors: obd::MonitorSetup,
     pub tests: Vec<obd::TestSpec>,
+    pub flash: Option<Flash>,
 }
 
 fn negative(service: u8, code: u8) -> Option<Answer> {
@@ -191,6 +194,18 @@ impl Ecu {
                 refuse_write: false,
             });
         }
+        if let Some(name) = &cfg.ecu_name
+            && !dids.iter().any(|d| d.id == DID_SYSTEM_NAME)
+        {
+            dids.push(Did {
+                id: DID_SYSTEM_NAME,
+                value: DidValue::Fixed(name.as_bytes().to_vec()),
+                extended_only: false,
+                pending: 0,
+                write_in_default: false,
+                refuse_write: false,
+            });
+        }
         let dtcs = cfg
             .dtcs
             .iter()
@@ -238,6 +253,7 @@ impl Ecu {
                 },
             },
             tests: cfg.tests.iter().map(|t| t.spec()).collect(),
+            flash: cfg.flash.as_ref().map(Flash::new),
         }
     }
 
@@ -249,6 +265,13 @@ impl Ecu {
         self.session = 1;
         self.unlocked = false;
         self.seed_sent = false;
+        if let Some(f) = self.flash.as_mut() {
+            f.reset();
+        }
+    }
+
+    pub fn application_runs(&self) -> bool {
+        self.flash.as_ref().is_none_or(|f| f.valid)
     }
 
     pub fn expire(&mut self, now: Nanos) {
@@ -272,10 +295,16 @@ impl Ecu {
         let obd = self.cfg.speaks(Protocol::Obd);
         let uds = self.cfg.speaks(Protocol::Uds);
         if service <= 0x0A {
-            if !obd {
+            if !obd || !self.application_runs() {
                 return None;
             }
             return self.obd(service, rest, now);
+        }
+        if !uds && self.cfg.speaks(Protocol::Kwp) {
+            if functional {
+                return None;
+            }
+            return self.kwp(service, rest, now);
         }
         if !uds {
             return if functional {
@@ -554,6 +583,9 @@ impl Ecu {
                 if s != self.session {
                     self.unlocked = false;
                     self.seed_sent = false;
+                    if let Some(f) = self.flash.as_mut() {
+                        f.reset();
+                    }
                 }
                 self.session = s;
                 if sub & 0x80 != 0 {
@@ -583,10 +615,68 @@ impl Ecu {
             },
             0x22 => self.read_dids(rest, now),
             0x2E => self.write_did(rest),
-            0x31 => self.routine(rest),
             0x19 => self.read_dtc_info(rest),
             0x14 => self.clear(rest),
+            0x27 if self.flash.as_ref().is_some_and(|f| {
+                rest.first()
+                    .is_some_and(|l| f.security_levels().contains(l))
+            }) =>
+            {
+                let session = self.session;
+                self.flash.as_mut()?.security(rest, session)
+            }
             0x27 => self.security(rest),
+            0x23 | 0x34 | 0x35 | 0x36 | 0x37 | 0x31 if self.flash.is_some() => {
+                let session = self.session;
+                let f = self.flash.as_mut()?;
+                match service {
+                    0x23 => f.read_memory(rest, session),
+                    0x34 | 0x35 => f.request_transfer(service, rest, session),
+                    0x36 => f.transfer_data(rest),
+                    0x37 => f.exit(rest),
+                    _ => f.routine(rest, session),
+                }
+            }
+            0x31 => self.routine(rest),
+            _ => negative(service, NRC_SERVICE_NOT_SUPPORTED),
+        }
+    }
+
+    fn kwp(&mut self, service: u8, rest: &[u8], now: Nanos) -> Option<Answer> {
+        match service {
+            0x3E => match rest {
+                [] | [0x01] => positive(vec![0x7E]),
+                [0x02] => None,
+                _ => negative(0x3E, NRC_SUB_FUNCTION_NOT_SUPPORTED),
+            },
+            0x10 => match rest {
+                [0x81] => positive(vec![0x50, 0x81]),
+                _ => negative(0x10, NRC_SUB_FUNCTION_NOT_SUPPORTED),
+            },
+            0x1A => {
+                let [option] = rest else {
+                    return negative(0x1A, NRC_BAD_LENGTH);
+                };
+                let id = 0xF100 | u16::from(*option);
+                let Some(d) = self.dids.iter().find(|d| d.id == id).cloned() else {
+                    return negative(0x1A, NRC_OUT_OF_RANGE);
+                };
+                let mut out = vec![0x5A, *option];
+                out.extend(self.did_bytes(&d, now)?);
+                positive(out)
+            }
+            0x18 => {
+                if rest.len() != 3 {
+                    return negative(0x18, NRC_BAD_LENGTH);
+                }
+                let listed: Vec<&EcuDtc> = self.dtcs.iter().filter(|d| d.status != 0).collect();
+                let mut out = vec![0x58, listed.len() as u8];
+                for d in listed {
+                    let b = d.bytes();
+                    out.extend([b[0], b[1], d.status]);
+                }
+                positive(out)
+            }
             _ => negative(service, NRC_SERVICE_NOT_SUPPORTED),
         }
     }

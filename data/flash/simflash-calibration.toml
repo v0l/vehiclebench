@@ -1,0 +1,26 @@
+title = "Simulator flash ECU calibration"
+description = "A calibration layout for the invented flash simulator image, made for the vehiclebench tests"
+
+[ident]
+address = 0x00
+text = "SIMFLASH01"
+
+[[parameters]]
+name = "Idle target"
+units = "1/min"
+scaling = { factor = 10.0 }
+layout = { address = 0x10, data_type = "u8", endian = "big" }
+
+[[parameters]]
+name = "Ignition offset"
+units = "deg"
+layout = { address = 0x11, data_type = "i8", endian = "big" }
+
+[[checksums]]
+name = "flash CRC"
+family = "crc32"
+start = 0
+end = 4092
+address = 4092
+width = 4
+endian = "big"

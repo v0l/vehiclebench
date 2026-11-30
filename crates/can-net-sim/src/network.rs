@@ -120,6 +120,14 @@ impl Network {
         self.sim.node_mut::<Module>(id)
     }
 
+    pub fn flash(&self, module: &str) -> Option<&crate::flash::Flash> {
+        self.module(module)?.ecu.flash.as_ref()
+    }
+
+    pub fn flash_mut(&mut self, module: &str) -> Option<&mut crate::flash::Flash> {
+        self.module_mut(module)?.ecu.flash.as_mut()
+    }
+
     pub fn names(&self) -> Vec<String> {
         self.modules
             .iter()

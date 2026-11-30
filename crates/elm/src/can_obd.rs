@@ -65,6 +65,14 @@ impl<T: Retarget> CanObd<T> {
         self
     }
 
+    pub fn timing(&self) -> CanObdTiming {
+        self.timing
+    }
+
+    pub fn set_timing(&mut self, timing: CanObdTiming) {
+        self.timing = timing;
+    }
+
     pub fn with_battery(mut self, battery: BatteryReader) -> Self {
         self.battery = Some(battery);
         self
@@ -88,6 +96,23 @@ impl<T: Retarget> CanObd<T> {
 
     pub fn into_transport(self) -> T {
         self.transport
+    }
+
+    pub fn with_target<R>(
+        &mut self,
+        tx: CanId,
+        rx: CanId,
+        f: impl FnOnce(&mut T) -> R,
+    ) -> Result<R, ElmError> {
+        let command = format!("retarget {tx}");
+        self.transport
+            .retarget(tx, rx)
+            .map_err(|e| carrier(&command, e))?;
+        let out = f(&mut self.transport);
+        self.transport
+            .retarget(self.tx, self.rx)
+            .map_err(|e| carrier(&command, e))?;
+        Ok(out)
     }
 
     fn collect(&mut self, command: &str, physical: bool) -> Result<Vec<Received>, ElmError> {

@@ -795,23 +795,18 @@ fn j2534_journey(size: egui::Vec2, name: &str) {
     rig.shot(&format!("j2534-connect-form-{name}"));
     rig.connect();
     assert!(rig.h.state().connected().is_some(), "{}", rig.text());
-    rig.h.event(egui::Event::PointerMoved(egui::pos2(
-        size.x / 2.0,
-        size.y / 2.0,
-    )));
-    rig.h.event(egui::Event::MouseWheel {
-        unit: egui::MouseWheelUnit::Point,
-        delta: egui::vec2(0.0, -300.0),
-        phase: egui::TouchPhase::Move,
-        source: egui::MouseWheelSource::Unknown,
-        modifiers: egui::Modifiers::NONE,
-    });
-    rig.frames(6);
+    rig.h.get_by_label("disconnect").scroll_down();
+    rig.frames(3);
     let t = rig.text();
     assert!(t.contains("J2534 sim (vehiclebench simulator)"), "{t}");
     assert!(t.contains("ISO 15765-4 (CAN 11/500) through J2534"), "{t}");
-    assert!(t.contains("no ELM327 clone checks"), "{t}");
     assert!(t.contains("12.6V"), "{t}");
+    if let Some(n) = rig.h.query_by_label_contains("no ELM327 clone checks") {
+        n.scroll_to_me();
+    }
+    rig.frames(12);
+    let t = rig.text();
+    assert!(t.contains("no ELM327 clone checks"), "{t}");
     let checks = rig.h.state().connected().unwrap().adapter.checks.clone();
     assert!(
         checks
@@ -941,6 +936,7 @@ fn every_view_fits_a_phone() {
         (Tab::Readiness, "readiness"),
         (Tab::Tests, "tests"),
         (Tab::Live, "live"),
+        (Tab::Flash, "flash"),
         (Tab::Log, "export"),
         (Tab::Vehicle, "vehicle"),
         (Tab::Settings, "settings"),

@@ -4,12 +4,14 @@ pub const OBD_CLEAR: &str = "obd_clear";
 pub const UDS_CLEAR: &str = "uds_clear";
 pub const UDS_ROUTINE: &str = "uds_routine";
 pub const UDS_WRITE_DID: &str = "uds_write_did";
-pub const FUNCTION_IDS: &[&str] = &[OBD_CLEAR, UDS_CLEAR, UDS_ROUTINE, UDS_WRITE_DID];
+pub const UDS_FLASH: &str = "uds_flash";
+pub const FUNCTION_IDS: &[&str] = &[OBD_CLEAR, UDS_CLEAR, UDS_ROUTINE, UDS_WRITE_DID, UDS_FLASH];
 
 pub const SID_OBD_CLEAR: u8 = 0x04;
 pub const SID_UDS_CLEAR: u8 = 0x14;
 pub const SID_ROUTINE_CONTROL: u8 = 0x31;
 pub const SID_WRITE_DID: u8 = 0x2E;
+pub const SID_REQUEST_DOWNLOAD: u8 = 0x34;
 
 pub const ROUTINE_START: u8 = 0x01;
 pub const ROUTINE_STOP: u8 = 0x02;
@@ -33,6 +35,12 @@ pub enum Function {
     UdsWriteDid {
         did: u16,
         data: Vec<u8>,
+        session: u8,
+    },
+    UdsFlash {
+        family: String,
+        start: u32,
+        size: u32,
         session: u8,
     },
 }
@@ -61,6 +69,7 @@ impl Function {
             Function::UdsClear { .. } => UDS_CLEAR,
             Function::UdsRoutine { .. } => UDS_ROUTINE,
             Function::UdsWriteDid { .. } => UDS_WRITE_DID,
+            Function::UdsFlash { .. } => UDS_FLASH,
         }
     }
 
@@ -70,6 +79,7 @@ impl Function {
             Function::UdsClear { .. } => SID_UDS_CLEAR,
             Function::UdsRoutine { .. } => SID_ROUTINE_CONTROL,
             Function::UdsWriteDid { .. } => SID_WRITE_DID,
+            Function::UdsFlash { .. } => SID_REQUEST_DOWNLOAD,
         }
     }
 
@@ -97,6 +107,12 @@ impl Function {
                 out.extend_from_slice(data);
                 out
             }
+            Function::UdsFlash { start, size, .. } => {
+                let mut out = vec![SID_REQUEST_DOWNLOAD, 0x00, 0x44];
+                out.extend_from_slice(&start.to_be_bytes());
+                out.extend_from_slice(&size.to_be_bytes());
+                out
+            }
         }
     }
 
@@ -104,7 +120,9 @@ impl Function {
         match self {
             Function::ObdClear => Vec::new(),
             Function::UdsClear { .. } => vec![SESSION_DEFAULT, SESSION_EXTENDED],
-            Function::UdsRoutine { session, .. } | Function::UdsWriteDid { session, .. } => {
+            Function::UdsRoutine { session, .. }
+            | Function::UdsWriteDid { session, .. }
+            | Function::UdsFlash { session, .. } => {
                 vec![*session]
             }
         }
@@ -126,6 +144,7 @@ impl Function {
                 body.starts_with(&[*control, r[0], r[1]])
             }
             Function::UdsWriteDid { did, .. } => body == did.to_be_bytes(),
+            Function::UdsFlash { .. } => !body.is_empty(),
         }
     }
 
@@ -141,6 +160,14 @@ impl Function {
             Function::UdsWriteDid { did, .. } => {
                 format!("write data identifier {did:04X} (UDS 2E)")
             }
+            Function::UdsFlash {
+                family,
+                start,
+                size,
+                ..
+            } => format!(
+                "flash {size} bytes at {start:08X} of a {family} control unit (UDS 31, 34, 36, 37)"
+            ),
         }
     }
 
@@ -158,6 +185,9 @@ impl Function {
             Function::UdsWriteDid { .. } => {
                 vec!["the value stored under this identifier is overwritten"]
             }
+            Function::UdsFlash { .. } => vec![
+                "the calibration in the control unit is erased and replaced; until the write is checked the engine may not start",
+            ],
         }
     }
     pub fn keeps(&self) -> Vec<&'static str> {
@@ -165,6 +195,9 @@ impl Function {
             Function::ObdClear | Function::UdsClear { .. } => {
                 vec!["permanent codes stay until the car clears them itself"]
             }
+            Function::UdsFlash { .. } => vec![
+                "the stock image read from this control unit is kept on disk, and can be written back",
+            ],
             _ => Vec::new(),
         }
     }

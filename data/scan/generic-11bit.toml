@@ -1,0 +1,9 @@
+[profile]
+id = "generic-11bit"
+name = "Any car on 11 bit CAN"
+description = "The legislated diagnostic range only: requests 7E0 to 7E7, answers 7E8 to 7EF. No maker addresses."
+sweep = true
+
+[[bus]]
+name = "OBD port, CAN 11 bit"
+note = "pins 6 and 14"

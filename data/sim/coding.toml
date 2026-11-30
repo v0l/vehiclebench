@@ -16,6 +16,7 @@ protocols = ["obd", "uds"]
 vin = "SIMCODE0000000001"
 answer_delay_ms = 2
 calibration_ids = ["SIMENG0101"]
+ecu_name = "ENGINE-SIM"
 
 [[module.signal]]
 name = "rpm"
@@ -44,6 +45,18 @@ offset = -40
 [[module.did]]
 id = "F187"
 text = "SIM-ENG-0001"
+
+[[module.did]]
+id = "F18A"
+text = "SIMSUPPLIER"
+
+[[module.did]]
+id = "F191"
+text = "SIM-ENG-HW-01"
+
+[[module.did]]
+id = "F195"
+text = "0101"
 
 [[module.did]]
 id = "F188"
@@ -84,10 +97,23 @@ request_id = "7E2"
 response_id = "7EA"
 protocols = ["uds"]
 answer_delay_ms = 3
+ecu_name = "BODY-SIM"
 
 [[module.did]]
 id = "F187"
 text = "SIM-BCM-0001"
+
+[[module.did]]
+id = "F18A"
+text = "SIMSUPPLIER"
+
+[[module.did]]
+id = "F191"
+text = "SIM-BCM-HW-01"
+
+[[module.did]]
+id = "F195"
+text = "0300"
 
 [[module.did]]
 id = "F188"

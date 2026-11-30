@@ -32,18 +32,25 @@ use crate::worker::{Codes, Command, Connected, Event, STAGES, Timing, Vehicle, W
 
 mod battery_view;
 pub mod coding_view;
+mod flash_view;
 mod modes_view;
+mod modules_view;
 pub mod tuning_view;
+
+pub use flash_view::{FlashKind, FlashState};
+pub use modules_view::{AUTO_PROFILE, ModulesView};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tab {
     Connect,
+    Modules,
     Codes,
     Readiness,
     Tests,
     Live,
     Battery,
     Tuning,
+    Flash,
     Coding,
     Log,
     Vehicle,
@@ -52,12 +59,14 @@ pub enum Tab {
 
 pub const TABS: &[(Tab, &str)] = &[
     (Tab::Connect, "connect"),
+    (Tab::Modules, "modules"),
     (Tab::Codes, "codes"),
     (Tab::Readiness, "readiness"),
     (Tab::Tests, "tests"),
     (Tab::Live, "live data"),
     (Tab::Battery, "battery"),
     (Tab::Tuning, "tuning"),
+    (Tab::Flash, "flash"),
     (Tab::Coding, "coding"),
     (Tab::Log, "export"),
     (Tab::Vehicle, "vehicle"),
@@ -81,6 +90,7 @@ enum Pick {
     Network,
     Recording,
     ExportFolder,
+    ModuleExport,
     Definition,
     Image,
     Coding,
@@ -203,6 +213,7 @@ pub struct App {
     pub live: Live,
     pub details: bool,
     pub live_on_connect: bool,
+    pub scan_on_connect: bool,
     pub allow_writes: bool,
     pub clear_dialog: Option<ClearDialog>,
     pub clearing: bool,
@@ -221,8 +232,19 @@ pub struct App {
     pub trip: Option<Trip>,
     pub trip_ms: u64,
     pub trip_note: Option<Result<PathBuf, String>>,
+    pub modules: Option<modules::Scan>,
+    pub modules_busy: bool,
+    pub modules_progress: Option<modules::Progress>,
+    pub modules_profile: String,
+    pub modules_sort: modules::Sort,
+    pub modules_view_kind: ModulesView,
+    pub modules_note: Option<Result<(PathBuf, PathBuf), String>>,
+    pub module_open: Option<CanId>,
+    pub module_detail: Option<crate::worker::ModuleDetail>,
+    pub module_detail_busy: bool,
     pub tuning: tuning_view::Tuning,
     pub coding: coding_view::Coding,
+    pub flash: FlashState,
 }
 
 pub struct PhoneDevices {
@@ -359,6 +381,7 @@ impl App {
             live,
             details: false,
             live_on_connect: false,
+            scan_on_connect: false,
             allow_writes: false,
             clear_dialog: None,
             clearing: false,
@@ -374,8 +397,19 @@ impl App {
             trip: None,
             trip_ms: 1000,
             trip_note: None,
+            modules: None,
+            modules_busy: false,
+            modules_progress: None,
+            modules_profile: AUTO_PROFILE.to_string(),
+            modules_sort: modules::Sort::Address,
+            modules_view_kind: ModulesView::List,
+            modules_note: None,
+            module_open: None,
+            module_detail: None,
+            module_detail_busy: false,
             tuning: tuning_view::Tuning::default(),
             coding: coding_view::Coding::default(),
+            flash: FlashState::default(),
             devices,
             phone: PhoneDevices::default(),
             store: None,
@@ -598,6 +632,7 @@ impl App {
         if !on {
             self.clear_dialog = None;
             self.coding.dialog = None;
+            self.flash.dialog = None;
         }
     }
 
@@ -679,6 +714,7 @@ impl App {
             || self.vehicle_busy
             || self.clearing
             || self.coding.busy
+            || self.flash.running.is_some()
     }
 
     pub fn connect(&mut self) {
@@ -778,6 +814,9 @@ impl App {
                 if self.live_on_connect {
                     self.start_live();
                 }
+                if self.scan_on_connect {
+                    self.scan_modules();
+                }
             }
             Event::ConnectFailed(p) => {
                 self.link = Link::Failed(p);
@@ -829,6 +868,17 @@ impl App {
             Event::Saved(r) => self.saved_note = Some(r),
             Event::CodingRead(r) => self.take_coding_read(*r),
             Event::CodingWritten(r) => self.take_coding_report(*r),
+            Event::ScanProgress(p) => self.modules_progress = Some(p),
+            Event::Modules(s) => {
+                self.modules = Some(*s);
+                self.modules_busy = false;
+                self.modules_progress = None;
+            }
+            Event::ModuleDetail(d) => self.take_module_detail(*d),
+            Event::FlashStep(s) => self.take_flash_step(s),
+            Event::Flashed(d) => {
+                self.take_flashed(*d);
+            }
             Event::Cleared(r) => {
                 self.clearing = false;
                 let done = r.done();
@@ -889,15 +939,22 @@ impl App {
                         .auto_shrink([false, false])
                         .show(ui, |ui| {
                             ui.spacing_mut().item_spacing.y = 8.0;
-                            let width =
-                                if matches!(self.tab, Tab::Battery | Tab::Tuning | Tab::Coding) {
-                                    ui.available_width()
-                                } else {
-                                    ui.available_width().min(900.0)
-                                };
+                            let width = if matches!(
+                                self.tab,
+                                Tab::Battery
+                                    | Tab::Modules
+                                    | Tab::Tuning
+                                    | Tab::Flash
+                                    | Tab::Coding
+                            ) {
+                                ui.available_width()
+                            } else {
+                                ui.available_width().min(900.0)
+                            };
                             ui.set_max_width(width);
                             match self.tab {
                                 Tab::Connect => self.connect_view(ui),
+                                Tab::Modules => self.modules_view(ui),
                                 Tab::Codes => self.codes_view(ui),
                                 Tab::Readiness => self.readiness_view(ui),
                                 Tab::Tests => self.tests_view(ui),
@@ -905,6 +962,7 @@ impl App {
                                 Tab::Battery => self.battery_view(ui),
                                 Tab::Tuning => self.tuning_tab(ui),
                                 Tab::Coding => self.coding_view(ui),
+                                Tab::Flash => self.flash_view(ui),
                                 Tab::Log => self.log_view(ui),
                                 Tab::Vehicle => self.vehicle_view(ui),
                                 Tab::Settings => self.settings_view(ui),
@@ -914,7 +972,9 @@ impl App {
         });
         self.clear_dialog_view(ui.ctx());
         self.coding_dialog_view(ui.ctx());
+        self.module_dialog(ui.ctx());
         self.tuning.save_modal(ui.ctx(), &self.dir.clone());
+        self.flash_dialog_view(ui.ctx());
         self.browser_view(ui.ctx());
         self.keep_settings();
         if matches!(self.target.kind, Kind::Bluetooth | Kind::Usb) && self.tab == Tab::Connect {
@@ -1227,7 +1287,7 @@ impl App {
                 match pick {
                     Pick::Network => self.target.sim_network = path.display().to_string(),
                     Pick::Recording => self.target.replay_path = path.display().to_string(),
-                    Pick::ExportFolder => {}
+                    Pick::ExportFolder | Pick::ModuleExport => {}
                     Pick::Definition => self.tuning.take(tuning_view::Want::Definition, &path),
                     Pick::Image => self.tuning.take(tuning_view::Want::Image, &path),
                     Pick::Coding => self.coding.import(&path),
@@ -1237,6 +1297,9 @@ impl App {
             Picked::Folder(dir) => {
                 if pick == Pick::ExportFolder {
                     self.export_csv(&dir);
+                }
+                if pick == Pick::ModuleExport {
+                    self.export_modules(&dir);
                 }
                 self.browser = None;
             }
@@ -2023,7 +2086,7 @@ impl App {
         let car = VerifiedCar {
             ecu,
             make,
-            model: None,
+            ..VerifiedCar::default()
         };
         self.verified.status(function, &car)
     }
@@ -2530,7 +2593,7 @@ impl App {
                 "Errors show the command and the raw answer under the plain message.",
             );
         });
-        section(ui, "writes", "clearing codes and tests", |ui| {
+        section(ui, "writes", "clearing codes, tests and flashing", |ui| {
             let mut on = self.allow_writes;
             switch(
                 ui,
@@ -2546,7 +2609,7 @@ impl App {
                 status(
                     ui,
                     false,
-                    "on: clearing codes can be sent, after a confirmation per control unit",
+                    "on: clearing codes and flashing can be sent, after a confirmation per control unit",
                 );
             } else {
                 status(ui, true, "off: nothing is written to the car");

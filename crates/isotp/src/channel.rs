@@ -22,7 +22,7 @@ pub trait Transport: Send {
     fn describe(&self) -> String;
 }
 
-impl<T: Transport + ?Sized> Transport for &mut T {
+impl<T: Transport + ?Sized> Transport for Box<T> {
     fn send(&mut self, payload: &[u8]) -> Result<(), TransportError> {
         (**self).send(payload)
     }
@@ -40,7 +40,7 @@ impl<T: Transport + ?Sized> Transport for &mut T {
     }
 }
 
-impl<T: Transport + ?Sized> Transport for Box<T> {
+impl<T: Transport + ?Sized> Transport for &mut T {
     fn send(&mut self, payload: &[u8]) -> Result<(), TransportError> {
         (**self).send(payload)
     }
@@ -141,11 +141,30 @@ pub fn obd_partner(id: CanId) -> Option<CanId> {
 
 pub trait Retarget: Transport {
     fn retarget(&mut self, tx: CanId, rx: CanId) -> Result<(), TransportError>;
+
+    fn functional_id(&self) -> Option<CanId> {
+        None
+    }
+
+    fn set_functional_id(&mut self, id: Option<CanId>) -> Result<(), TransportError> {
+        let _ = id;
+        Err(TransportError::Unsupported(
+            "this link cannot change its functional address".into(),
+        ))
+    }
 }
 
 impl<T: Retarget + ?Sized> Retarget for Box<T> {
     fn retarget(&mut self, tx: CanId, rx: CanId) -> Result<(), TransportError> {
         (**self).retarget(tx, rx)
+    }
+
+    fn functional_id(&self) -> Option<CanId> {
+        (**self).functional_id()
+    }
+
+    fn set_functional_id(&mut self, id: Option<CanId>) -> Result<(), TransportError> {
+        (**self).set_functional_id(id)
     }
 }
 
@@ -297,6 +316,15 @@ impl<B: CanBus> Retarget for CanChannel<B> {
         config.tx_id = tx;
         config.rx_id = rx;
         self.set_config(config);
+        Ok(())
+    }
+
+    fn functional_id(&self) -> Option<CanId> {
+        self.config.functional_id
+    }
+
+    fn set_functional_id(&mut self, id: Option<CanId>) -> Result<(), TransportError> {
+        self.config.functional_id = id;
         Ok(())
     }
 }
