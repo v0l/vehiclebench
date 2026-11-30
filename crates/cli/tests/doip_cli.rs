@@ -33,6 +33,7 @@ fn fails(args: &[&str]) -> String {
 struct Gateway {
     child: Child,
     addr: String,
+    _out: BufReader<std::process::ChildStdout>,
 }
 
 impl Drop for Gateway {
@@ -58,16 +59,19 @@ fn gateway(network: &str) -> Gateway {
         .spawn()
         .expect("start the DoIP simulator");
     let mut first = String::new();
-    BufReader::new(child.stdout.take().unwrap())
-        .read_line(&mut first)
-        .unwrap();
+    let mut out = BufReader::new(child.stdout.take().unwrap());
+    out.read_line(&mut first).unwrap();
     let addr = first
         .split(" on ")
         .nth(1)
         .and_then(|s| s.split_whitespace().next())
         .unwrap_or_else(|| panic!("no address in {first:?}"))
         .to_string();
-    Gateway { child, addr }
+    Gateway {
+        child,
+        addr,
+        _out: out,
+    }
 }
 
 #[test]

@@ -1,5 +1,5 @@
 use std::collections::BTreeMap;
-use std::io::{Read, Write};
+use std::io::Write;
 use std::net::{Shutdown, SocketAddr, TcpListener, TcpStream, UdpSocket};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
@@ -387,10 +387,10 @@ enum Inbound {
     Closed,
 }
 
-fn read_loop(mut stream: TcpStream, tx: Sender<Inbound>) {
+fn read_loop(mut stream: TcpStream, tx: Sender<Inbound>, stop: Arc<AtomicBool>) {
     loop {
         let mut head = [0u8; HEADER_LEN];
-        if stream.read_exact(&mut head).is_err() {
+        if !doip::read_full(&mut stream, &mut head, &stop) {
             let _ = tx.send(Inbound::Closed);
             return;
         }
@@ -399,7 +399,7 @@ fn read_loop(mut stream: TcpStream, tx: Sender<Inbound>) {
             return;
         };
         let mut payload = vec![0u8; header.length as usize];
-        if stream.read_exact(&mut payload).is_err() {
+        if !doip::read_full(&mut stream, &mut payload, &stop) {
             let _ = tx.send(Inbound::Closed);
             return;
         }
@@ -441,9 +441,13 @@ fn serve(stream: TcpStream, shared: Arc<Shared>, runner: Runner) {
             },
         );
     let (tx, inbound) = channel();
-    let reader = thread::Builder::new()
-        .name("doip-sim-read".into())
-        .spawn(move || read_loop(read_half, tx));
+    let stop = Arc::new(AtomicBool::new(false));
+    let reader = {
+        let stop = stop.clone();
+        thread::Builder::new()
+            .name("doip-sim-read".into())
+            .spawn(move || read_loop(read_half, tx, stop))
+    };
     let port = runner.port("doip gateway");
     let mut session = Session {
         key,
@@ -468,6 +472,7 @@ fn serve(stream: TcpStream, shared: Arc<Shared>, runner: Runner) {
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .remove(&key);
+    stop.store(true, Ordering::SeqCst);
     if let Ok(r) = reader {
         let _ = r.join();
     }

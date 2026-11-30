@@ -1,6 +1,7 @@
 use std::collections::VecDeque;
-use std::io::{Read, Write};
+use std::io::Write;
 use std::net::{Shutdown, SocketAddr, TcpStream};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
@@ -14,6 +15,7 @@ use crate::codec::{
     type_name,
 };
 use crate::error::DoipError;
+use crate::stream::read_full;
 
 pub const DEFAULT_TESTER: u16 = 0x0E80;
 pub const DEFAULT_FUNCTIONAL: u16 = 0xE400;
@@ -63,6 +65,7 @@ pub struct DoipChannel {
     queue: VecDeque<Received>,
     closed: bool,
     alive_answered: Arc<Mutex<u32>>,
+    stop: Arc<AtomicBool>,
     log: Vec<String>,
 }
 
@@ -77,10 +80,6 @@ fn write_message(stream: &Mutex<TcpStream>, message: &Message, version: u8) -> s
     s.flush()
 }
 
-fn read_exact_or_closed(stream: &mut TcpStream, buf: &mut [u8]) -> Option<()> {
-    stream.read_exact(buf).ok()
-}
-
 fn read_loop(
     mut stream: TcpStream,
     writer: Arc<Mutex<TcpStream>>,
@@ -88,10 +87,11 @@ fn read_loop(
     tester: u16,
     version: u8,
     alive: Arc<Mutex<u32>>,
+    stop: Arc<AtomicBool>,
 ) {
     loop {
         let mut head = [0u8; HEADER_LEN];
-        if read_exact_or_closed(&mut stream, &mut head).is_none() {
+        if !read_full(&mut stream, &mut head, &stop) {
             let _ = tx.send(Inbound::Closed);
             return;
         }
@@ -104,7 +104,7 @@ fn read_loop(
             }
         };
         let mut payload = vec![0u8; header.length as usize];
-        if read_exact_or_closed(&mut stream, &mut payload).is_none() {
+        if !read_full(&mut stream, &mut payload, &stop) {
             let _ = tx.send(Inbound::Closed);
             return;
         }
@@ -147,12 +147,24 @@ impl DoipChannel {
         let writer = Arc::new(Mutex::new(stream));
         let (tx, inbound) = channel();
         let alive = Arc::new(Mutex::new(0));
+        let stop = Arc::new(AtomicBool::new(false));
         let reader = {
             let writer = writer.clone();
             let alive = alive.clone();
+            let stop = stop.clone();
             thread::Builder::new()
                 .name("doip-reader".into())
-                .spawn(move || read_loop(read_half, writer, tx, opts.tester, opts.version, alive))
+                .spawn(move || {
+                    read_loop(
+                        read_half,
+                        writer,
+                        tx,
+                        opts.tester,
+                        opts.version,
+                        alive,
+                        stop,
+                    )
+                })
                 .map_err(io)?
         };
         let mut channel = DoipChannel {
@@ -168,6 +180,7 @@ impl DoipChannel {
             queue: VecDeque::new(),
             closed: false,
             alive_answered: alive,
+            stop,
             log: Vec::new(),
         };
         channel.activate()?;
@@ -350,6 +363,7 @@ impl DoipChannel {
 
     fn shutdown(&mut self) {
         self.closed = true;
+        self.stop.store(true, Ordering::SeqCst);
         let _ = self
             .writer
             .lock()

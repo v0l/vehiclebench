@@ -2,6 +2,7 @@ mod channel;
 pub mod codec;
 mod discover;
 mod error;
+mod stream;
 
 pub use channel::{
     DEFAULT_FUNCTIONAL, DEFAULT_TESTER, DoipChannel, Options, PROTOCOL_NUMBER, id, open_obd,
@@ -13,6 +14,7 @@ pub use codec::{
 };
 pub use discover::{A_DOIP_CTRL, BROADCAST, Vehicle, discover, discover_at, resolve};
 pub use error::DoipError;
+pub use stream::read_full;
 
 use isotp::CanId;
 
