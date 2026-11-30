@@ -423,6 +423,44 @@ fn long_coding_bits_change_only_their_own_bits() {
 }
 
 #[test]
+fn a_positive_reply_with_a_different_read_back_is_not_done() {
+    let mut b = bench(0x7E2);
+    let m = body();
+    let mut gate = Gate::on();
+    let r = change(
+        &mut b,
+        &mut gate,
+        &m,
+        "drl_brightness",
+        Wanted::Number(60.0),
+        "",
+    );
+    assert!(
+        r.gate.as_ref().is_some_and(|g| g.done()),
+        "the control unit answered 6E: {}",
+        r.text()
+    );
+    assert!(!r.done(), "{}", r.text());
+    assert!(
+        matches!(r.outcome, CodingOutcome::NotDone { nrc: None, .. }),
+        "{:?}",
+        r.outcome
+    );
+    let t = r.text();
+    assert!(t.starts_with("not done"), "{t}");
+    assert!(t.contains("0601"), "{t}");
+    assert!(t.contains("reads back 50, not 3C"), "{t}");
+    assert_eq!(r.before.as_deref(), Some(&[0x50][..]));
+    assert_eq!(r.after.as_deref(), Some(&[0x50][..]));
+    let undo = r
+        .undo()
+        .expect("the old value stays restorable after a mismatch");
+    assert_eq!(undo.wanted, Wanted::Restore(vec![0x50]));
+    assert_eq!(undo.typed_ecu, "7E2");
+    assert_eq!(r.before_text.as_deref(), Some("80 %"));
+}
+
+#[test]
 fn a_service_reset_runs_its_routine_and_reads_the_interval_back() {
     let mut b = bench(0x7E0);
     let m = engine();

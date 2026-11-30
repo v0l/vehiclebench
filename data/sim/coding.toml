@@ -126,3 +126,4 @@ hex = "01 04 00 00"
 [[module.did]]
 id = "0601"
 hex = "50"
+ignore_write = true

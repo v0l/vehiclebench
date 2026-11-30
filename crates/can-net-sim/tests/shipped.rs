@@ -120,4 +120,13 @@ fn the_coding_car_writes_refuses_and_resets() {
     for (ask_for, want) in steps {
         assert_eq!(ask(&mut net, t, "engine", ask_for), *want, "{ask_for:02X?}");
     }
+    assert_eq!(ask(&mut net, t, "body", &[0x10, 0x03])[..2], [0x50, 0x03]);
+    assert_eq!(
+        ask(&mut net, t, "body", &[0x2E, 0x06, 0x01, 0x3C]),
+        [0x6E, 0x06, 0x01]
+    );
+    assert_eq!(
+        ask(&mut net, t, "body", &[0x22, 0x06, 0x01]),
+        [0x62, 0x06, 0x01, 0x50]
+    );
 }

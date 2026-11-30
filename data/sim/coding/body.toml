@@ -82,3 +82,4 @@ units = "%"
 min = 30
 max = 100
 step = 10
+note = "The simulator answers this write as done but keeps the old value, so the read back catches it."

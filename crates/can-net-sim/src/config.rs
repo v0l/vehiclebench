@@ -413,6 +413,7 @@ pub struct DidConfig {
     pub pending: u32,
     pub write_in_default: bool,
     pub refuse_write: bool,
+    pub ignore_write: bool,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -440,6 +441,7 @@ impl Default for DidConfig {
             pending: 0,
             write_in_default: false,
             refuse_write: false,
+            ignore_write: false,
         }
     }
 }

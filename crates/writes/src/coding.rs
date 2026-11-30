@@ -818,7 +818,16 @@ impl CodingReport {
     }
 
     pub fn undo(&self) -> Option<Ask> {
-        if !self.done() || self.routine {
+        if self.routine {
+            return None;
+        }
+        let changed_or_unsure = match &self.outcome {
+            CodingOutcome::Done => true,
+            CodingOutcome::NotDone { .. } => self.sent(),
+            CodingOutcome::NotSent(_) => false,
+        };
+        let refused = self.nrc().is_some();
+        if !changed_or_unsure || refused {
             return None;
         }
         let before = self.before.clone()?;

@@ -80,6 +80,7 @@ struct Did {
     pending: u32,
     write_in_default: bool,
     refuse_write: bool,
+    ignore_write: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -162,6 +163,7 @@ impl Ecu {
                     pending: d.pending,
                     write_in_default: d.write_in_default,
                     refuse_write: d.refuse_write,
+                    ignore_write: d.ignore_write,
                 })
             })
             .collect();
@@ -192,6 +194,7 @@ impl Ecu {
                 pending: 0,
                 write_in_default: false,
                 refuse_write: false,
+                ignore_write: false,
             });
         }
         if let Some(name) = &cfg.ecu_name
@@ -204,6 +207,7 @@ impl Ecu {
                 pending: 0,
                 write_in_default: false,
                 refuse_write: false,
+                ignore_write: false,
             });
         }
         let dtcs = cfg
@@ -756,6 +760,9 @@ impl Ecu {
         }
         if d.refuse_write {
             return negative(0x2E, NRC_CONDITIONS_NOT_CORRECT);
+        }
+        if d.ignore_write {
+            return positive(vec![0x6E, rest[0], rest[1]]);
         }
         d.value = DidValue::Fixed(data.to_vec());
         self.written.push((id, data.to_vec()));
