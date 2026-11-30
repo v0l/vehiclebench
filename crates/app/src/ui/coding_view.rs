@@ -334,6 +334,7 @@ impl App {
     }
 
     fn coding_module_section(&mut self, ui: &mut Ui) {
+        let writes_on = self.allow_writes;
         section(
             ui,
             "control unit",
@@ -401,7 +402,15 @@ impl App {
                                 .measured(s.as_str())
                                 .size(11.0)
                                 .wrapped(ui);
-                            status(ui, true, "known software: settings can be changed");
+                            status(
+                                ui,
+                                true,
+                                if writes_on {
+                                    "known software: settings can be changed"
+                                } else {
+                                    "known software: the file was made for it"
+                                },
+                            );
                         }
                         Ok(s) => {
                             Line::new()

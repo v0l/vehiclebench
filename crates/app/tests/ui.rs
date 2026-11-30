@@ -795,6 +795,18 @@ fn j2534_journey(size: egui::Vec2, name: &str) {
     rig.shot(&format!("j2534-connect-form-{name}"));
     rig.connect();
     assert!(rig.h.state().connected().is_some(), "{}", rig.text());
+    rig.h.event(egui::Event::PointerMoved(egui::pos2(
+        size.x / 2.0,
+        size.y / 2.0,
+    )));
+    rig.h.event(egui::Event::MouseWheel {
+        unit: egui::MouseWheelUnit::Point,
+        delta: egui::vec2(0.0, -300.0),
+        phase: egui::TouchPhase::Move,
+        source: egui::MouseWheelSource::Unknown,
+        modifiers: egui::Modifiers::NONE,
+    });
+    rig.frames(6);
     let t = rig.text();
     assert!(t.contains("J2534 sim (vehiclebench simulator)"), "{t}");
     assert!(t.contains("ISO 15765-4 (CAN 11/500) through J2534"), "{t}");

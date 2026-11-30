@@ -4565,6 +4565,7 @@ dependencies = [
  "serialport",
  "tempfile",
  "toml",
+ "uds",
  "writes",
  "xtool",
  "xtool-sim",
