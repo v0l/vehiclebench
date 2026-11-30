@@ -278,7 +278,7 @@ fn the_scan_can_be_stopped_from_the_app() {
 }
 
 #[test]
-fn thirteen_tabs_fit_the_header_at_both_sizes() {
+fn fourteen_tabs_fit_the_header_at_both_sizes() {
     for (size, name) in [(TABLET, "tablet"), (PHONE, "phone")] {
         let mut rig = Rig::new("petrol", size);
         rig.tab(Tab::Modules);
@@ -289,6 +289,7 @@ fn thirteen_tabs_fit_the_header_at_both_sizes() {
             "READINESS",
             "TESTS",
             "LIVE DATA",
+            "LOGGING",
             "BATTERY",
             "TUNING",
             "FLASH",

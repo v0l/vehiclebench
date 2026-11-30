@@ -30,6 +30,7 @@ isotp.workspace = true
 canif.workspace = true
 writes.workspace = true
 calib.workspace = true
+datalog.workspace = true
 uds.workspace = true
 battery.workspace = true
 modules.workspace = true

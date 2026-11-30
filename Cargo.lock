@@ -783,6 +783,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "datalog"
+version = "0.1.0"
+dependencies = [
+ "can-net-sim",
+ "isotp",
+ "obd",
+ "serde",
+ "thiserror 2.0.21",
+ "toml",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "dbus"
 version = "0.9.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4592,6 +4605,7 @@ dependencies = [
  "can-net-sim",
  "canif",
  "canif-sim",
+ "datalog",
  "doip",
  "doip-sim",
  "eframe",

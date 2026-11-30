@@ -71,6 +71,8 @@ pub enum Command {
     ReadTests,
     StartLive(Vec<u8>),
     StopLive,
+    StartLog(Box<datalog::Profile>),
+    StopLog,
     SetLiveInterval(u64),
     AllowWrites(bool),
     Clear { ecu: CanId, typed: String },
@@ -183,6 +185,8 @@ pub enum Event {
     Tests(Result<Vec<EcuTests>, Problem>),
     Reading(u8, Result<Reading, Problem>),
     LiveStopped,
+    LogRow(u64, Vec<Option<f64>>),
+    LogStopped,
     Cleared(Box<Report>),
     CodingRead(Box<Result<ModuleRead, String>>),
     CodingWritten(Box<Result<CodingReport, String>>),
@@ -237,6 +241,31 @@ struct Live {
     interval: Duration,
 }
 
+struct LogRun {
+    profile: datalog::Profile,
+    started: std::time::Instant,
+}
+
+struct LogReader<'a> {
+    dids: BackendDids<'a>,
+}
+
+impl datalog::Reader for LogReader<'_> {
+    fn read_pid(&mut self, pid: u8) -> Option<f64> {
+        self.dids
+            .backend
+            .reads()
+            .read_pid(pid)
+            .ok()
+            .map(|r| r.value)
+    }
+
+    fn read_did(&mut self, did: u16) -> Option<Vec<u8>> {
+        use battery::DidReader;
+        DidReader::read_did(&mut self.dids, did).ok()
+    }
+}
+
 enum Backend {
     Elm(Box<Elm<Box<dyn Link>>>),
     #[cfg(not(target_os = "android"))]
@@ -286,6 +315,7 @@ struct Session {
     doip_sim: Option<doip_sim::SimHandle>,
     network: Option<Runner>,
     live: Option<Live>,
+    logging: Option<LogRun>,
     interval: Duration,
     gate: Gate,
     switch: Arc<AtomicBool>,
@@ -562,6 +592,7 @@ impl Session {
             doip_sim: None,
             network: None,
             live: None,
+            logging: None,
             interval: Duration::from_millis(Timing::default().live_ms),
             gate: Gate::off(),
             switch: Arc::new(AtomicBool::new(true)),
@@ -578,8 +609,13 @@ impl Session {
 
     fn run(mut self) {
         loop {
-            let next = match &self.live {
-                Some(l) => match self.commands.recv_timeout(l.interval) {
+            let wait = match (&self.live, &self.logging) {
+                (Some(l), _) => Some(l.interval),
+                (None, Some(g)) => Some(Duration::from_millis(g.profile.rate_ms)),
+                _ => None,
+            };
+            let next = match wait {
+                Some(interval) => match self.commands.recv_timeout(interval) {
                     Ok(c) => Some(c),
                     Err(RecvTimeoutError::Timeout) => None,
                     Err(RecvTimeoutError::Disconnected) => break,
@@ -591,6 +627,7 @@ impl Session {
             };
             match next {
                 Some(c) => self.handle(c),
+                None if self.logging.is_some() => self.log_round(),
                 None => self.live_round(),
             }
         }
@@ -633,6 +670,22 @@ impl Session {
             Command::StopLive => {
                 self.live = None;
                 self.emit(Event::LiveStopped);
+            }
+            Command::StartLog(profile) => {
+                if self.elm.is_some() {
+                    self.live = None;
+                    self.logging = Some(LogRun {
+                        profile: *profile,
+                        started: std::time::Instant::now(),
+                    });
+                    self.log_round();
+                } else {
+                    self.emit(Event::LogStopped);
+                }
+            }
+            Command::StopLog => {
+                self.logging = None;
+                self.emit(Event::LogStopped);
             }
             Command::SetLiveInterval(ms) => {
                 self.interval = Duration::from_millis(ms.max(20));
@@ -885,6 +938,7 @@ impl Session {
         self.save_recording();
         self.lines = None;
         self.live = None;
+        self.logging = None;
         if let Some(mut backend) = self.elm.take() {
             backend.close();
         }
@@ -1204,6 +1258,34 @@ impl Session {
             expected,
         };
         self.emit(Event::Vehicle(Box::new(vehicle)));
+    }
+
+    fn log_round(&mut self) {
+        let (Some(backend), Some(run)) = (&mut self.elm, &self.logging) else {
+            self.logging = None;
+            return;
+        };
+        let profile = &run.profile;
+        let t_ms = run.started.elapsed().as_millis() as u64;
+        let (tx, rx) = (
+            profile.request.unwrap_or(CanId::standard(0x7E0)),
+            profile.response.unwrap_or(CanId::standard(0x7E8)),
+        );
+        let mut reader = LogReader {
+            dids: BackendDids { backend, tx, rx },
+        };
+        let uses_dids = profile
+            .channels
+            .iter()
+            .any(|c| matches!(c.source, datalog::Source::Did { .. }));
+        if uses_dids {
+            reader.dids.select();
+        }
+        let values = datalog::sample(profile, &mut reader);
+        if uses_dids {
+            reader.dids.restore();
+        }
+        self.emit(Event::LogRow(t_ms, values));
     }
 
     fn read_battery(&mut self, car: &str) {

@@ -14,6 +14,7 @@ path = "src/main.rs"
 default = []
 ble = ["link/ble"]
 socketcan = ["isotp/socketcan", "can-net-sim/socketcan"]
+reference-uds = ["socketcan"]
 kline = ["kwp/kline"]
 
 [dependencies]

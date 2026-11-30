@@ -33,11 +33,13 @@ use crate::worker::{Codes, Command, Connected, Event, STAGES, Timing, Vehicle, W
 mod battery_view;
 pub mod coding_view;
 mod flash_view;
+mod logging_view;
 mod modes_view;
 mod modules_view;
 pub mod tuning_view;
 
 pub use flash_view::{FlashKind, FlashState};
+pub use logging_view::Logging;
 pub use modules_view::{AUTO_PROFILE, ModulesView};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -48,6 +50,7 @@ pub enum Tab {
     Readiness,
     Tests,
     Live,
+    Logging,
     Battery,
     Tuning,
     Flash,
@@ -64,6 +67,7 @@ pub const TABS: &[(Tab, &str)] = &[
     (Tab::Readiness, "readiness"),
     (Tab::Tests, "tests"),
     (Tab::Live, "live data"),
+    (Tab::Logging, "logging"),
     (Tab::Battery, "battery"),
     (Tab::Tuning, "tuning"),
     (Tab::Flash, "flash"),
@@ -91,6 +95,8 @@ enum Pick {
     Recording,
     ExportFolder,
     ModuleExport,
+    LogExport,
+    LogProfile,
     Definition,
     Image,
     Coding,
@@ -243,6 +249,7 @@ pub struct App {
     pub module_detail: Option<crate::worker::ModuleDetail>,
     pub module_detail_busy: bool,
     pub tuning: tuning_view::Tuning,
+    pub logging: Logging,
     pub coding: coding_view::Coding,
     pub flash: FlashState,
     pub doip_found: Option<Result<Vec<doip::Vehicle>, String>>,
@@ -411,6 +418,7 @@ impl App {
             module_detail: None,
             module_detail_busy: false,
             tuning: tuning_view::Tuning::default(),
+            logging: Logging::default(),
             coding: coding_view::Coding::default(),
             flash: FlashState::default(),
             doip_found: None,
@@ -859,6 +867,8 @@ impl App {
                 }
                 self.live.latest.insert(pid, r);
             }
+            Event::LogRow(t, values) => self.logging.take_row(t, values),
+            Event::LogStopped => self.logging.running = false,
             Event::LiveStopped => {
                 self.live.running = false;
                 self.stop_trip();
@@ -949,6 +959,7 @@ impl App {
                                 Tab::Battery
                                     | Tab::Modules
                                     | Tab::Tuning
+                                    | Tab::Logging
                                     | Tab::Flash
                                     | Tab::Coding
                             ) {
@@ -966,6 +977,7 @@ impl App {
                                 Tab::Live => self.live_view(ui),
                                 Tab::Battery => self.battery_view(ui),
                                 Tab::Tuning => self.tuning_tab(ui),
+                                Tab::Logging => self.logging_view(ui),
                                 Tab::Coding => self.coding_view(ui),
                                 Tab::Flash => self.flash_view(ui),
                                 Tab::Log => self.log_view(ui),
@@ -1293,7 +1305,8 @@ impl App {
                 match pick {
                     Pick::Network => self.target.sim_network = path.display().to_string(),
                     Pick::Recording => self.target.replay_path = path.display().to_string(),
-                    Pick::ExportFolder | Pick::ModuleExport => {}
+                    Pick::ExportFolder | Pick::ModuleExport | Pick::LogExport => {}
+                    Pick::LogProfile => self.logging.import(&path),
                     Pick::Definition => self.tuning.take(tuning_view::Want::Definition, &path),
                     Pick::Image => self.tuning.take(tuning_view::Want::Image, &path),
                     Pick::Coding => self.coding.import(&path),
@@ -1303,6 +1316,9 @@ impl App {
             Picked::Folder(dir) => {
                 if pick == Pick::ExportFolder {
                     self.export_csv(&dir);
+                }
+                if pick == Pick::LogExport {
+                    self.export_log_csv(&dir);
                 }
                 if pick == Pick::ModuleExport {
                     self.export_modules(&dir);

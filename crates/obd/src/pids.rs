@@ -123,6 +123,27 @@ pub const PIDS: &[PidInfo] = &[
         decode: ab,
     },
     PidInfo {
+        pid: 0x23,
+        bytes: 2,
+        name: "Fuel rail pressure gauge",
+        unit: "kPa",
+        decode: |d| ab(d) * 10.0,
+    },
+    PidInfo {
+        pid: 0x24,
+        bytes: 2,
+        name: "Oxygen sensor 1 equivalence ratio",
+        unit: "lambda",
+        decode: |d| ab(d) * 2.0 / 65536.0,
+    },
+    PidInfo {
+        pid: 0x44,
+        bytes: 2,
+        name: "Commanded equivalence ratio",
+        unit: "lambda",
+        decode: |d| ab(d) * 2.0 / 65536.0,
+    },
+    PidInfo {
         pid: 0x2F,
         bytes: 1,
         name: "Fuel tank level",

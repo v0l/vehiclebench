@@ -67,6 +67,9 @@ jobs:
       - name: ISO-TP and UDS over vcan0
         if: steps.vcan.outputs.ok == 'true'
         run: scripts/vcan-test.sh --sudo
+      - name: Our UDS client against the iso14229 reference server on vcan0
+        if: steps.vcan.outputs.ok == 'true'
+        run: scripts/uds-reference.sh --sudo
       - name: Disk after vcan tests
         if: steps.vcan.outputs.ok == 'true'
         run: df -h

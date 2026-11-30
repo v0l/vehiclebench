@@ -33,6 +33,11 @@ pub const SHIPPED: &[Shipped] = &[
         text: include_str!("../../../data/sim/vw-meb.toml"),
     },
     Shipped {
+        name: "pull",
+        file: "data/sim/pull.toml",
+        text: include_str!("../../../data/sim/pull.toml"),
+    },
+    Shipped {
         name: "workshop",
         file: "data/sim/workshop.toml",
         text: include_str!("../../../data/sim/workshop.toml"),

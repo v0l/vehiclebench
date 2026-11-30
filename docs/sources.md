@@ -21,7 +21,8 @@ Use values: `ship` we may include the data in vehiclebench; `import` the user su
 | Source | Holds | Licence | Status | Use |
 |---|---|---|---|---|
 | pylessard/python-udsoncan | UDS ISO 14229 client in Python. Last push 26 Oct 2026 | MIT | listed, activity checked | study |
-| driftregion/iso14229 | UDS server and client in C for embedded. Last push 29 Sep 2026 | MIT | listed, activity checked | study |
+| driftregion/iso14229 | UDS server and client in C for embedded. Last push 29 Sep 2026 | MIT | listed, activity checked | study, and the CI reference server: `scripts/uds-reference.sh` fetches pinned commit d018adc, compiles it with our small `scripts/uds-reference/server.c` (the library plus a callback file of ours, built with `-DUDS_TP_ISOTP_SOCK` on Linux kernel ISO-TP sockets) and runs it on vcan0 in a user namespace so `crates/cli/tests/reference_uds.rs` (feature `reference-uds`) drives our client against code we did not write. Built into `target/`, never vendored, linked or shipped |
+| zombieCraig/uds-server | UDS server simulator for SocketCAN | GPL-3.0 | considered, not used | rejected for CI. Same job as iso14229 but GPL, so it could only ever be run as a separate CI process; the MIT server covers the same services and is preferred |
 | openxc/uds-c | UDS and OBD-II in C | BSD-3-Clause | listed | study |
 | devcoons/iso15765-canbus | ISO 15765-2 transport in C | AGPL-3.0 | listed | study only, AGPL |
 | aster94/Keyword-Protocol-2000 | KWP2000 | GPL-3.0 | listed | study |

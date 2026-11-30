@@ -98,6 +98,21 @@ impl Signals {
                 }
                 w.value
             }
+            SignalKind::Points => {
+                let at = t.rem_euclid(c.period_ms);
+                let pts = &c.points;
+                let first = pts.first()?;
+                let last = pts.last()?;
+                if at <= first[0] {
+                    first[1]
+                } else if at >= last[0] {
+                    last[1]
+                } else {
+                    let i = pts.iter().position(|p| p[0] > at)?;
+                    let (a, b) = (pts[i - 1], pts[i]);
+                    a[1] + (b[1] - a[1]) * (at - a[0]) / (b[0] - a[0])
+                }
+            }
             SignalKind::Follows => {
                 let src = c.source.clone()?;
                 self.eval(&src, now, depth + 1)? * c.factor + c.offset
