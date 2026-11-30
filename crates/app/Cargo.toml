@@ -30,6 +30,7 @@ isotp.workspace = true
 canif.workspace = true
 writes.workspace = true
 calib.workspace = true
+datalog.workspace = true
 uds.workspace = true
 battery.workspace = true
 modules.workspace = true
@@ -43,6 +44,9 @@ log = "0.4"
 [target.'cfg(not(target_os = "android"))'.dependencies]
 j2534.workspace = true
 eframe = { version = "0.37", default-features = false, features = ["default_fonts", "wgpu", "wayland", "x11", "persistence"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_System_Diagnostics_Debug"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
 eframe = { version = "0.37", default-features = false, features = ["default_fonts", "glow", "android-native-activity"] }

@@ -144,10 +144,10 @@ fn lambda_report(log: &Log, first: usize, last: usize) -> Option<LambdaReport> {
     let actual = log.role_index(Role::Lambda)?;
     let target = log.role_index(Role::LambdaTarget)?;
     let mut report: Option<LambdaReport> = None;
-    for i in first..=last {
+    for (i, row) in log.rows.iter().enumerate().take(last + 1).skip(first) {
         let (Some(a), Some(t)) = (
-            log.rows[i].get(actual).copied().flatten(),
-            log.rows[i].get(target).copied().flatten(),
+            row.get(actual).copied().flatten(),
+            row.get(target).copied().flatten(),
         ) else {
             continue;
         };
