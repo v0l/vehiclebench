@@ -29,6 +29,8 @@ xtool-sim.workspace = true
 isotp.workspace = true
 canif.workspace = true
 writes.workspace = true
+calib.workspace = true
+uds.workspace = true
 battery.workspace = true
 serialport.workspace = true
 egui = "0.37"
@@ -54,3 +56,4 @@ canif-sim.workspace = true
 egui_kittest = { version = "0.37", features = ["wgpu", "snapshot"] }
 image = { version = "0.25", default-features = false, features = ["png"] }
 toml = { version = "1", default-features = false, features = ["parse", "display", "serde"] }
+tempfile = "3"

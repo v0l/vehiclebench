@@ -111,6 +111,32 @@ impl<L: Link> ElmTransport<L> {
         self.elm
     }
 
+    pub fn into_obd_elm(mut self) -> Result<Elm<L>, Box<SetupError<L>>> {
+        let functional = match self.config.functional_id {
+            Some(id) => header_commands(id),
+            None if self.format == HeaderFormat::Can29 => {
+                vec!["ATCP18".into(), "ATSHDB33F1".into()]
+            }
+            None => vec!["ATSH7DF".into()],
+        };
+        let mut cmds = vec![
+            "ATR1".to_string(),
+            "ATCAF1".into(),
+            "ATFCSM0".into(),
+            "ATCRA".into(),
+        ];
+        cmds.extend(functional);
+        for cmd in cmds {
+            if let Err(e) = expect_ok(&mut self.elm, &cmd) {
+                return Err(Box::new(SetupError {
+                    elm: self.elm,
+                    error: adapter_err(e),
+                }));
+            }
+        }
+        Ok(self.elm)
+    }
+
     pub fn config(&self) -> &IsoTpConfig {
         &self.config
     }

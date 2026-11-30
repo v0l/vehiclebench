@@ -929,6 +929,7 @@ fn every_view_fits_a_phone() {
         (Tab::Readiness, "readiness"),
         (Tab::Tests, "tests"),
         (Tab::Live, "live"),
+        (Tab::Flash, "flash"),
         (Tab::Log, "export"),
         (Tab::Vehicle, "vehicle"),
         (Tab::Settings, "settings"),

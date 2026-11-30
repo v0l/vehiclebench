@@ -31,7 +31,10 @@ use crate::wmi;
 use crate::worker::{Codes, Command, Connected, Event, STAGES, Timing, Vehicle, Worker};
 
 mod battery_view;
+mod flash_view;
 mod modes_view;
+
+pub use flash_view::{FlashKind, FlashState};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tab {
@@ -41,6 +44,7 @@ pub enum Tab {
     Tests,
     Live,
     Battery,
+    Flash,
     Log,
     Vehicle,
     Settings,
@@ -53,6 +57,7 @@ pub const TABS: &[(Tab, &str)] = &[
     (Tab::Tests, "tests"),
     (Tab::Live, "live data"),
     (Tab::Battery, "battery"),
+    (Tab::Flash, "flash"),
     (Tab::Log, "export"),
     (Tab::Vehicle, "vehicle"),
     (Tab::Settings, "settings"),
@@ -212,6 +217,7 @@ pub struct App {
     pub trip: Option<Trip>,
     pub trip_ms: u64,
     pub trip_note: Option<Result<PathBuf, String>>,
+    pub flash: FlashState,
 }
 
 pub struct PhoneDevices {
@@ -363,6 +369,7 @@ impl App {
             trip: None,
             trip_ms: 1000,
             trip_note: None,
+            flash: FlashState::default(),
             devices,
             phone: PhoneDevices::default(),
             store: None,
@@ -584,6 +591,7 @@ impl App {
         self.worker.send(Command::AllowWrites(on));
         if !on {
             self.clear_dialog = None;
+            self.flash.dialog = None;
         }
     }
 
@@ -664,6 +672,7 @@ impl App {
             || self.codes_busy
             || self.vehicle_busy
             || self.clearing
+            || self.flash.running.is_some()
     }
 
     pub fn connect(&mut self) {
@@ -810,6 +819,10 @@ impl App {
                 }
             }
             Event::Saved(r) => self.saved_note = Some(r),
+            Event::FlashStep(s) => self.take_flash_step(s),
+            Event::Flashed(d) => {
+                self.take_flashed(*d);
+            }
             Event::Cleared(r) => {
                 self.clearing = false;
                 let done = r.done();
@@ -870,7 +883,7 @@ impl App {
                         .auto_shrink([false, false])
                         .show(ui, |ui| {
                             ui.spacing_mut().item_spacing.y = 8.0;
-                            let width = if self.tab == Tab::Battery {
+                            let width = if matches!(self.tab, Tab::Battery | Tab::Flash) {
                                 ui.available_width()
                             } else {
                                 ui.available_width().min(900.0)
@@ -883,6 +896,7 @@ impl App {
                                 Tab::Tests => self.tests_view(ui),
                                 Tab::Live => self.live_view(ui),
                                 Tab::Battery => self.battery_view(ui),
+                                Tab::Flash => self.flash_view(ui),
                                 Tab::Log => self.log_view(ui),
                                 Tab::Vehicle => self.vehicle_view(ui),
                                 Tab::Settings => self.settings_view(ui),
@@ -891,6 +905,7 @@ impl App {
                 });
         });
         self.clear_dialog_view(ui.ctx());
+        self.flash_dialog_view(ui.ctx());
         self.browser_view(ui.ctx());
         self.keep_settings();
         if matches!(self.target.kind, Kind::Bluetooth | Kind::Usb) && self.tab == Tab::Connect {
@@ -2482,7 +2497,7 @@ impl App {
                 "Errors show the command and the raw answer under the plain message.",
             );
         });
-        section(ui, "writes", "clearing codes and tests", |ui| {
+        section(ui, "writes", "clearing codes, tests and flashing", |ui| {
             let mut on = self.allow_writes;
             switch(
                 ui,
@@ -2498,7 +2513,7 @@ impl App {
                 status(
                     ui,
                     false,
-                    "on: clearing codes can be sent, after a confirmation per control unit",
+                    "on: clearing codes and flashing can be sent, after a confirmation per control unit",
                 );
             } else {
                 status(ui, true, "off: nothing is written to the car");

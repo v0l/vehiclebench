@@ -218,7 +218,7 @@ const IDLE: u8 = 0;
 const CANCELLED: u8 = 1;
 const LOCKED: u8 = 2;
 
-#[derive(Clone, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct Cancel(Arc<AtomicU8>);
 
 pub const CANCEL_REFUSED: &str = "the erase has started. Stopping now would leave the control unit without a calibration, so the write runs to the end";
@@ -374,6 +374,13 @@ impl FlashReport {
             confirmed: Vec::new(),
             notes: Vec::new(),
             outcome: FlashOutcome::Refused(Refused::Cancelled),
+        }
+    }
+
+    pub fn refused(ecu: CanId, function: Function, refusal: Refusal) -> Self {
+        FlashReport {
+            outcome: FlashOutcome::Refused(Refused::Gate(refusal)),
+            ..FlashReport::new(ecu, function)
         }
     }
 
