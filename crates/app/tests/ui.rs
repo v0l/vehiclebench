@@ -799,10 +799,7 @@ fn j2534_journey(size: egui::Vec2, name: &str) {
     assert!(t.contains("J2534 sim (vehiclebench simulator)"), "{t}");
     assert!(t.contains("ISO 15765-4 (CAN 11/500) through J2534"), "{t}");
     assert!(t.contains("12.6V"), "{t}");
-    if let Some(n) = rig
-        .h
-        .query_by_label_contains("no ELM327 clone checks")
-    {
+    if let Some(n) = rig.h.query_by_label_contains("no ELM327 clone checks") {
         n.scroll_to_me();
     }
     rig.frames(12);
