@@ -114,6 +114,7 @@ impl ModuleKind {
 pub enum Protocol {
     Obd,
     Uds,
+    Kwp,
 }
 
 #[derive(Clone, Debug, Deserialize)]

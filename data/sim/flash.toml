@@ -67,5 +67,13 @@ id = "F18C"
 text = "SIMFLASH0000001"
 
 [[module.did]]
+id = "F18A"
+text = "SIM-SUPPLIER-A"
+
+[[module.did]]
+id = "F195"
+text = "0100"
+
+[[module.did]]
 id = "F442"
 hex = "3138"

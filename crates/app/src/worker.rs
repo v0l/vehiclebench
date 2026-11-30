@@ -74,6 +74,8 @@ pub enum Command {
     AllowWrites(bool),
     Clear { ecu: CanId, typed: String },
     Record { on: bool, scrub: bool, dir: PathBuf },
+    ScanModules { profile: Option<String> },
+    ModuleDetail(Box<modules::Module>),
     Flash(Box<FlashCommand>),
 }
 
@@ -158,6 +160,13 @@ pub struct Vehicle {
 }
 
 #[derive(Clone, Debug)]
+pub struct ModuleDetail {
+    pub request: CanId,
+    pub codes: Result<Vec<modules::ModuleCode>, String>,
+    pub live: Result<Vec<modules::ModuleReading>, String>,
+}
+
+#[derive(Clone, Debug)]
 pub enum Event {
     Stage(usize),
     Connected(Box<Connected>),
@@ -174,6 +183,9 @@ pub enum Event {
     Cleared(Box<Report>),
     Sample(Sample),
     Saved(Result<(PathBuf, usize), String>),
+    ScanProgress(modules::Progress),
+    Modules(Box<modules::Scan>),
+    ModuleDetail(Box<ModuleDetail>),
     FlashStep(writes::Step),
     Flashed(Box<FlashDone>),
 }
@@ -183,21 +195,31 @@ pub type Waker = Arc<dyn Fn() + Send + Sync>;
 pub struct Worker {
     tx: Sender<Command>,
     rx: Receiver<Event>,
+    cancel: Arc<AtomicBool>,
 }
 
 impl Worker {
     pub fn spawn(wake: Waker, devices: SharedDevices) -> Self {
         let (tx, commands) = mpsc::channel();
         let (events, rx) = mpsc::channel();
+        let cancel = Arc::new(AtomicBool::new(false));
+        let flag = cancel.clone();
         thread::Builder::new()
             .name("vehiclebench-session".into())
-            .spawn(move || Session::new(commands, events, wake, devices).run())
+            .spawn(move || Session::new(commands, events, wake, devices, flag).run())
             .expect("spawn session thread");
-        Worker { tx, rx }
+        Worker { tx, rx, cancel }
     }
 
     pub fn send(&self, c: Command) {
+        if matches!(c, Command::ScanModules { .. }) {
+            self.cancel.store(false, Ordering::Relaxed);
+        }
         let _ = self.tx.send(c);
+    }
+
+    pub fn cancel_scan(&self) {
+        self.cancel.store(true, Ordering::Relaxed);
     }
 
     pub fn poll(&self) -> Vec<Event> {
@@ -260,6 +282,7 @@ struct Session {
     prefix: usize,
     record: Option<(bool, PathBuf)>,
     devices: SharedDevices,
+    cancel: Arc<AtomicBool>,
 }
 
 struct BackendDids<'a> {
@@ -431,12 +454,14 @@ impl Session {
         events: Sender<Event>,
         wake: Waker,
         devices: SharedDevices,
+        cancel: Arc<AtomicBool>,
     ) -> Self {
         Session {
             commands,
             events,
             wake,
             devices,
+            cancel,
             elm: None,
             sim: None,
             vci_sim: None,
@@ -523,6 +548,8 @@ impl Session {
             Command::AllowWrites(on) => self.gate.set_enabled(on),
             Command::Clear { ecu, typed } => self.clear(ecu, &typed),
             Command::Record { on, scrub, dir } => self.set_record(on, scrub, dir),
+            Command::ScanModules { profile } => self.scan_modules(profile.as_deref()),
+            Command::ModuleDetail(m) => self.module_detail(&m),
             Command::Flash(c) => {
                 let done = self.flash(&c);
                 self.emit(Event::Flashed(Box::new(done)));
@@ -619,6 +646,66 @@ impl Session {
         }
     }
 
+    fn network_name(&self) -> Option<String> {
+        self.network
+            .as_ref()
+            .map(|n| n.with(|n| n.file.network.name.clone()))
+    }
+
+    fn scan_modules(&mut self, picked: Option<&str>) {
+        let net = self.network_name();
+        let cancel = self.cancel.clone();
+        let events = self.events.clone();
+        let wake = self.wake.clone();
+        let Some(backend) = &mut self.elm else {
+            return;
+        };
+        let vin = backend.reads().read_vin().ok();
+        let profile = match picked {
+            Some("none") => None,
+            Some(id) => modules::by_id(id),
+            None => net
+                .as_deref()
+                .and_then(modules::by_network)
+                .or_else(|| vin.as_deref().and_then(modules::by_vin)),
+        };
+        let opts = modules::Options::default();
+        let mut progress = |p: modules::Progress| {
+            let _ = events.send(Event::ScanProgress(p));
+            wake();
+        };
+        let scan = with_probe(backend, |probe| {
+            modules::discover(probe, profile.as_ref(), opts, &cancel, &mut progress)
+        });
+        self.emit(Event::Modules(Box::new(scan)));
+    }
+
+    fn module_detail(&mut self, m: &modules::Module) {
+        let Some(backend) = &mut self.elm else {
+            return;
+        };
+        let wait = Duration::from_millis(1000);
+        let codes = with_probe(backend, |p| modules::read_codes(p, m, wait));
+        let live = with_probe(backend, |p| modules::read_live(p, m, wait, 8));
+        self.emit(Event::ModuleDetail(Box::new(ModuleDetail {
+            request: m.request,
+            codes,
+            live,
+        })));
+    }
+}
+
+fn with_probe<R>(backend: &mut Backend, f: impl FnOnce(&mut dyn modules::Probe) -> R) -> R {
+    match backend {
+        Backend::Elm(e) => f(&mut modules::ElmProbe::new(e.as_mut())),
+        #[cfg(not(target_os = "android"))]
+        Backend::J2534(o) => f(&mut modules::CanProbe::new(o)),
+        Backend::Xtool(o, _) => f(&mut modules::CanProbe::new(o.as_mut())),
+        Backend::Can(o) => f(&mut modules::CanProbe::new(o.as_mut())),
+    }
+}
+
+impl Session {
     fn clear(&mut self, ecu: CanId, typed: &str) {
         let function = Function::ObdClear;
         let refused = |r: Refusal| Report::refused(ecu, &function, r);

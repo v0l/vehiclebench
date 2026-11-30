@@ -20,6 +20,7 @@ mod can_cmd;
 mod ecu_cmd;
 mod j2534_cmd;
 mod kwp_cmd;
+mod modules_cmd;
 mod obd_cmd;
 mod sim_cmd;
 mod spec;
@@ -135,6 +136,10 @@ enum Command {
         #[arg(long, value_parser = uds_cmd::parse_can_id, help = "type the --ecu address again to confirm the write")]
         confirm: Option<CanId>,
     },
+    #[command(
+        about = "list every control unit: a functional request on 7DF and 18DB33F1, a sweep of 7E0 to 7E7 and 18DAxxF1, then each module's identity (F187 F18A F18C F191 F195 F197 F190) and fault count. Read only"
+    )]
+    Modules(modules_cmd::ModulesArgs),
     #[command(about = "UDS (ISO 14229) services over ISO-TP: read-did, dtc, session, clear")]
     Uds(UdsArgs),
     #[command(
@@ -258,10 +263,23 @@ fn run<L: Link>(
     elm: &mut Elm<L>,
     command: &Command,
     expected: &[can_net_sim::ModuleInfo],
+    network: Option<&str>,
     out: &mut Out,
 ) -> Result<bool, ElmError> {
     say!(out, "link: {}", elm.link().describe());
     connect(elm, out)?;
+    if let Command::Modules(args) = command {
+        let vin = elm.read_vin().ok();
+        let profile =
+            modules_cmd::pick_profile(args, network, vin.as_deref()).map_err(ElmError::Usage)?;
+        let adapter = elm
+            .adapter()
+            .map(|a| a.title())
+            .unwrap_or_else(|| "ELM327".into());
+        let mut probe = modules::ElmProbe::new(elm);
+        return modules_cmd::run(&mut probe, args, profile.as_ref(), &adapter, out)
+            .map_err(ElmError::Usage);
+    }
     if let Command::Scan = command {
         let mf = elm.check_multi_frame();
         say!(out, "  check {:<4} {}: {}", mf.result, mf.name, mf.detail);
@@ -285,6 +303,26 @@ fn run<L: Link>(
 }
 
 type ClearFn<O> = fn(&mut O, CanId, Option<CanId>, &mut Out) -> Result<writes::Report, ElmError>;
+
+fn can_commands<T: isotp::Retarget>(
+    obd: &mut elm::CanObd<T>,
+    command: &Command,
+    expected: &[can_net_sim::ModuleInfo],
+    network: Option<&str>,
+    adapter: &str,
+    clear: ClearFn<elm::CanObd<T>>,
+    out: &mut Out,
+) -> Result<bool, ElmError> {
+    if let Command::Modules(args) = command {
+        let vin = obd.read_vin().ok();
+        let profile =
+            modules_cmd::pick_profile(args, network, vin.as_deref()).map_err(ElmError::Usage)?;
+        let mut probe = modules::CanProbe::new(obd);
+        return modules_cmd::run(&mut probe, args, profile.as_ref(), adapter, out)
+            .map_err(ElmError::Usage);
+    }
+    obd_commands(obd, command, expected, clear, out)
+}
 
 fn obd_commands<O: ObdReads>(
     elm: &mut O,
@@ -362,6 +400,7 @@ fn obd_commands<O: ObdReads>(
             all_ok = report.done();
         }
         Command::Battery(_) => unreachable!("battery runs through run_uds"),
+        Command::Modules(_) => unreachable!("modules runs through its probe"),
         Command::Uds(_) => unreachable!("uds runs through run_uds"),
         Command::Ecu(_) => unreachable!("ecu runs through run_uds"),
         Command::Kwp(_) => unreachable!("kwp runs through run_kwp"),
@@ -523,7 +562,13 @@ fn main() -> ExitCode {
     };
     let stdout = std::io::stdout();
     let mut lock = stdout.lock();
-    let mut out = Out { w: &mut lock };
+    let mut stderr = std::io::stderr();
+    let json_only = matches!(&cli.command, Command::Modules(a) if a.json);
+    let mut out = if json_only {
+        Out { w: &mut stderr }
+    } else {
+        Out { w: &mut lock }
+    };
     let recording = opened.recording.take();
     let sim = opened.sim.take();
     let can_ecu = opened.can_ecu.take();
@@ -534,6 +579,10 @@ fn main() -> ExitCode {
         .as_ref()
         .map(|r| r.with(|n| n.info()))
         .unwrap_or_default();
+    let network_name = network
+        .as_ref()
+        .map(|r| r.with(|n| n.file.network.name.clone()));
+    let network_name = network_name.as_deref();
     let code = match (opened.carrier, &cli.command) {
         (Carrier::Xtool(x), Command::Uds(args)) => {
             let report = run_uds(UdsCarrier::Xtool(x), args, timeouts, &mut out);
@@ -564,7 +613,16 @@ fn main() -> ExitCode {
             let result = xtool_cmd::obd(&x, timeouts.command, &mut out).and_then(|mut obd| {
                 let mut expected = expected.clone();
                 expected.extend(xtool_cmd::expected(&x));
-                obd_commands(&mut obd, command, &expected, xtool_cmd::clear, &mut out)
+                let net = xtool_cmd::network_name(&x);
+                can_commands(
+                    &mut obd,
+                    command,
+                    &expected,
+                    network_name.or(net.as_deref()),
+                    "XTOOL A30M",
+                    xtool_cmd::clear,
+                    &mut out,
+                )
             });
             if cli.verbose {
                 for e in xtool_cmd::log(&x) {
@@ -597,7 +655,15 @@ fn main() -> ExitCode {
         (Carrier::J2534(j), command) => {
             j2534_cmd::describe(&j, &mut out);
             let result = j2534_cmd::obd(&j, timeouts.command, &mut out).and_then(|mut obd| {
-                obd_commands(&mut obd, command, &expected, j2534_cmd::clear, &mut out)
+                can_commands(
+                    &mut obd,
+                    command,
+                    &expected,
+                    network_name,
+                    "J2534 device",
+                    j2534_cmd::clear,
+                    &mut out,
+                )
             });
             report_code(result.map_err(|e| e.to_string()))
         }
@@ -680,16 +746,25 @@ fn main() -> ExitCode {
         }
         (Carrier::Can(bus), command) => {
             say!(out, "link: {}", bus.describe());
+            let adapter = bus.describe();
             let result =
                 can_cmd::open_obd(bus, can_bitrate, timeouts.command).and_then(|mut obd| {
                     say!(out, "protocol: {}", obd.protocol());
-                    obd_commands(&mut obd, command, &expected, can_cmd::clear, &mut out)
+                    can_commands(
+                        &mut obd,
+                        command,
+                        &expected,
+                        network_name,
+                        &adapter,
+                        can_cmd::clear,
+                        &mut out,
+                    )
                 });
             report_code(result.map_err(|e| e.to_string()))
         }
         (Carrier::Elm(link), command) => {
             let mut elm = Elm::with_timeouts(link, timeouts);
-            let result = run(&mut elm, command, &expected, &mut out);
+            let result = run(&mut elm, command, &expected, network_name, &mut out);
             if cli.verbose {
                 for e in elm.transcript() {
                     eprintln!("> {}\n< {}", e.command, e.answer);

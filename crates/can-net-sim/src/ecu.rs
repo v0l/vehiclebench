@@ -21,6 +21,7 @@ pub const NRC_NOT_IN_SESSION: u8 = 0x7F;
 
 pub const DID_ACTIVE_SESSION: u16 = 0xF186;
 pub const DID_VIN: u16 = 0xF190;
+pub const DID_SYSTEM_NAME: u16 = 0xF197;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct EcuDtc {
@@ -160,6 +161,16 @@ impl Ecu {
                 pending: 0,
             });
         }
+        if let Some(name) = &cfg.ecu_name
+            && !dids.iter().any(|d| d.id == DID_SYSTEM_NAME)
+        {
+            dids.push(Did {
+                id: DID_SYSTEM_NAME,
+                value: DidValue::Fixed(name.as_bytes().to_vec()),
+                extended_only: false,
+                pending: 0,
+            });
+        }
         let dtcs = cfg
             .dtcs
             .iter()
@@ -252,6 +263,12 @@ impl Ecu {
                 return None;
             }
             return self.obd(service, rest, now);
+        }
+        if !uds && self.cfg.speaks(Protocol::Kwp) {
+            if functional {
+                return None;
+            }
+            return self.kwp(service, rest, now);
         }
         if !uds {
             return if functional {
@@ -583,6 +600,45 @@ impl Ecu {
                     0x37 => f.exit(rest),
                     _ => f.routine(rest, session),
                 }
+            }
+            _ => negative(service, NRC_SERVICE_NOT_SUPPORTED),
+        }
+    }
+
+    fn kwp(&mut self, service: u8, rest: &[u8], now: Nanos) -> Option<Answer> {
+        match service {
+            0x3E => match rest {
+                [] | [0x01] => positive(vec![0x7E]),
+                [0x02] => None,
+                _ => negative(0x3E, NRC_SUB_FUNCTION_NOT_SUPPORTED),
+            },
+            0x10 => match rest {
+                [0x81] => positive(vec![0x50, 0x81]),
+                _ => negative(0x10, NRC_SUB_FUNCTION_NOT_SUPPORTED),
+            },
+            0x1A => {
+                let [option] = rest else {
+                    return negative(0x1A, NRC_BAD_LENGTH);
+                };
+                let id = 0xF100 | u16::from(*option);
+                let Some(d) = self.dids.iter().find(|d| d.id == id).cloned() else {
+                    return negative(0x1A, NRC_OUT_OF_RANGE);
+                };
+                let mut out = vec![0x5A, *option];
+                out.extend(self.did_bytes(&d, now)?);
+                positive(out)
+            }
+            0x18 => {
+                if rest.len() != 3 {
+                    return negative(0x18, NRC_BAD_LENGTH);
+                }
+                let listed: Vec<&EcuDtc> = self.dtcs.iter().filter(|d| d.status != 0).collect();
+                let mut out = vec![0x58, listed.len() as u8];
+                for d in listed {
+                    let b = d.bytes();
+                    out.extend([b[0], b[1], d.status]);
+                }
+                positive(out)
             }
             _ => negative(service, NRC_SERVICE_NOT_SUPPORTED),
         }

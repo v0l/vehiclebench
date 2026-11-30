@@ -167,6 +167,14 @@ pub fn expected(opened: &Opened) -> Vec<can_net_sim::ModuleInfo> {
         .unwrap_or_default()
 }
 
+pub fn network_name(opened: &Opened) -> Option<String> {
+    opened
+        .sim
+        .as_ref()
+        .and_then(|s| s.runner.as_ref())
+        .map(|r| r.with(|n| n.file.network.name.clone()))
+}
+
 pub fn describe(opened: &Opened, out: &mut Out) {
     say!(
         out,

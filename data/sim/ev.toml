@@ -68,6 +68,18 @@ id = "F187"
 text = "SIM-VCU-PART-01"
 
 [[module.did]]
+id = "F18A"
+text = "SIM-SUPPLIER-A"
+
+[[module.did]]
+id = "F18C"
+text = "SIMVCU0000007"
+
+[[module.did]]
+id = "F191"
+text = "SIM-VCU-HW-02"
+
+[[module.did]]
 id = "F195"
 text = "4.2.0"
 
@@ -124,6 +136,14 @@ id = "F187"
 text = "SIM-BMS-PART-01"
 
 [[module.did]]
+id = "F195"
+text = "7.0.3"
+
+[[module.did]]
+id = "F197"
+text = "BMS-Battery"
+
+[[module.did]]
 id = "0200"
 signal = "pack_volts"
 bytes = 2
@@ -160,6 +180,14 @@ answer_delay_ms = 2
 id = "F187"
 text = "SIM-INV-PART-01"
 
+[[module.did]]
+id = "F191"
+text = "SIM-INV-HW-01"
+
+[[module.did]]
+id = "F195"
+text = "3.3.1"
+
 [[module.dtc]]
 code = "P0C00"
 status = 0x08
@@ -177,6 +205,18 @@ refuse_clear = true
 [[module.did]]
 id = "F187"
 text = "SIM-ABS-PART-01"
+
+[[module.did]]
+id = "F18A"
+text = "SIM-SUPPLIER-C"
+
+[[module.did]]
+id = "F195"
+text = "12.4"
+
+[[module.did]]
+id = "F197"
+text = "ABS-Brakes"
 
 [[module.dtc]]
 code = "C0035"

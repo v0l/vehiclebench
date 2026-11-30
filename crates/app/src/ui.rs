@@ -33,13 +33,16 @@ use crate::worker::{Codes, Command, Connected, Event, STAGES, Timing, Vehicle, W
 mod battery_view;
 mod flash_view;
 mod modes_view;
+mod modules_view;
 pub mod tuning_view;
 
 pub use flash_view::{FlashKind, FlashState};
+pub use modules_view::{AUTO_PROFILE, ModulesView};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tab {
     Connect,
+    Modules,
     Codes,
     Readiness,
     Tests,
@@ -54,6 +57,7 @@ pub enum Tab {
 
 pub const TABS: &[(Tab, &str)] = &[
     (Tab::Connect, "connect"),
+    (Tab::Modules, "modules"),
     (Tab::Codes, "codes"),
     (Tab::Readiness, "readiness"),
     (Tab::Tests, "tests"),
@@ -83,6 +87,7 @@ enum Pick {
     Network,
     Recording,
     ExportFolder,
+    ModuleExport,
     Definition,
     Image,
 }
@@ -204,6 +209,7 @@ pub struct App {
     pub live: Live,
     pub details: bool,
     pub live_on_connect: bool,
+    pub scan_on_connect: bool,
     pub allow_writes: bool,
     pub clear_dialog: Option<ClearDialog>,
     pub clearing: bool,
@@ -222,6 +228,16 @@ pub struct App {
     pub trip: Option<Trip>,
     pub trip_ms: u64,
     pub trip_note: Option<Result<PathBuf, String>>,
+    pub modules: Option<modules::Scan>,
+    pub modules_busy: bool,
+    pub modules_progress: Option<modules::Progress>,
+    pub modules_profile: String,
+    pub modules_sort: modules::Sort,
+    pub modules_view_kind: ModulesView,
+    pub modules_note: Option<Result<(PathBuf, PathBuf), String>>,
+    pub module_open: Option<CanId>,
+    pub module_detail: Option<crate::worker::ModuleDetail>,
+    pub module_detail_busy: bool,
     pub tuning: tuning_view::Tuning,
     pub flash: FlashState,
 }
@@ -360,6 +376,7 @@ impl App {
             live,
             details: false,
             live_on_connect: false,
+            scan_on_connect: false,
             allow_writes: false,
             clear_dialog: None,
             clearing: false,
@@ -375,6 +392,16 @@ impl App {
             trip: None,
             trip_ms: 1000,
             trip_note: None,
+            modules: None,
+            modules_busy: false,
+            modules_progress: None,
+            modules_profile: AUTO_PROFILE.to_string(),
+            modules_sort: modules::Sort::Address,
+            modules_view_kind: ModulesView::List,
+            modules_note: None,
+            module_open: None,
+            module_detail: None,
+            module_detail_busy: false,
             tuning: tuning_view::Tuning::default(),
             flash: FlashState::default(),
             devices,
@@ -777,6 +804,9 @@ impl App {
                 if self.live_on_connect {
                     self.start_live();
                 }
+                if self.scan_on_connect {
+                    self.scan_modules();
+                }
             }
             Event::ConnectFailed(p) => {
                 self.link = Link::Failed(p);
@@ -826,6 +856,13 @@ impl App {
                 }
             }
             Event::Saved(r) => self.saved_note = Some(r),
+            Event::ScanProgress(p) => self.modules_progress = Some(p),
+            Event::Modules(s) => {
+                self.modules = Some(*s);
+                self.modules_busy = false;
+                self.modules_progress = None;
+            }
+            Event::ModuleDetail(d) => self.take_module_detail(*d),
             Event::FlashStep(s) => self.take_flash_step(s),
             Event::Flashed(d) => {
                 self.take_flashed(*d);
@@ -890,15 +927,18 @@ impl App {
                         .auto_shrink([false, false])
                         .show(ui, |ui| {
                             ui.spacing_mut().item_spacing.y = 8.0;
-                            let width =
-                                if matches!(self.tab, Tab::Battery | Tab::Tuning | Tab::Flash) {
-                                    ui.available_width()
-                                } else {
-                                    ui.available_width().min(900.0)
-                                };
+                            let width = if matches!(
+                                self.tab,
+                                Tab::Battery | Tab::Modules | Tab::Tuning | Tab::Flash
+                            ) {
+                                ui.available_width()
+                            } else {
+                                ui.available_width().min(900.0)
+                            };
                             ui.set_max_width(width);
                             match self.tab {
                                 Tab::Connect => self.connect_view(ui),
+                                Tab::Modules => self.modules_view(ui),
                                 Tab::Codes => self.codes_view(ui),
                                 Tab::Readiness => self.readiness_view(ui),
                                 Tab::Tests => self.tests_view(ui),
@@ -914,6 +954,7 @@ impl App {
                 });
         });
         self.clear_dialog_view(ui.ctx());
+        self.module_dialog(ui.ctx());
         self.tuning.save_modal(ui.ctx(), &self.dir.clone());
         self.flash_dialog_view(ui.ctx());
         self.browser_view(ui.ctx());
@@ -1228,7 +1269,7 @@ impl App {
                 match pick {
                     Pick::Network => self.target.sim_network = path.display().to_string(),
                     Pick::Recording => self.target.replay_path = path.display().to_string(),
-                    Pick::ExportFolder => {}
+                    Pick::ExportFolder | Pick::ModuleExport => {}
                     Pick::Definition => self.tuning.take(tuning_view::Want::Definition, &path),
                     Pick::Image => self.tuning.take(tuning_view::Want::Image, &path),
                 }
@@ -1237,6 +1278,9 @@ impl App {
             Picked::Folder(dir) => {
                 if pick == Pick::ExportFolder {
                     self.export_csv(&dir);
+                }
+                if pick == Pick::ModuleExport {
+                    self.export_modules(&dir);
                 }
                 self.browser = None;
             }

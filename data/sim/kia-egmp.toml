@@ -21,6 +21,14 @@ pid = 0x0D
 value = 0
 
 [[module.did]]
+id = "F187"
+text = "SIM-EGMP-BMS-01"
+
+[[module.did]]
+id = "F195"
+text = "1.4.0"
+
+[[module.did]]
 id = "0101"
 hex = "00 A0 00 00 00 00 00 00 C8 0E 10 1C 18 1A 1B 1B 1C 1A 00 00 C9 2A C7 07 00 00 7D 00 00 01 40 00 00 01 2C 00 00 00 20 00 00 00 1E"
 

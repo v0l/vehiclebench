@@ -93,6 +93,14 @@ id = "F187"
 text = "SIM-ENG-PART-01"
 
 [[module.did]]
+id = "F18A"
+text = "SIM-SUPPLIER-A"
+
+[[module.did]]
+id = "F191"
+text = "SIM-ENG-HW-03"
+
+[[module.did]]
 id = "F18C"
 text = "SIMENG0000001"
 
@@ -228,6 +236,18 @@ offset = -40
 [[module.did]]
 id = "F187"
 text = "SIM-TCU-PART-01"
+
+[[module.did]]
+id = "F18A"
+text = "SIM-SUPPLIER-B"
+
+[[module.did]]
+id = "F18C"
+text = "SIMTCU0000042"
+
+[[module.did]]
+id = "F197"
+text = "TCU-Gearbox"
 
 [[module.did]]
 id = "F195"

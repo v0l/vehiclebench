@@ -2905,6 +2905,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "modules"
+version = "0.1.0"
+dependencies = [
+ "can-net-sim",
+ "elm",
+ "elm-sim",
+ "isotp",
+ "link",
+ "obd",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "toml",
+ "uds",
+]
+
+[[package]]
 name = "moxcms"
 version = "0.8.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4542,7 +4559,9 @@ dependencies = [
  "kline-sim",
  "kwp",
  "link",
+ "modules",
  "obd",
+ "serde_json",
  "serialport",
  "tempfile",
  "uds",
@@ -4574,6 +4593,7 @@ dependencies = [
  "j2534-sim",
  "link",
  "log",
+ "modules",
  "obd",
  "serde",
  "serialport",
