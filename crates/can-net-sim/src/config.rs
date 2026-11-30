@@ -357,6 +357,7 @@ pub enum SignalKind {
     Sine,
     RandomWalk,
     Follows,
+    Points,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -374,6 +375,7 @@ pub struct SignalConfig {
     pub source: Option<String>,
     pub factor: f64,
     pub offset: f64,
+    pub points: Vec<[f64; 2]>,
 }
 
 impl Default for SignalConfig {
@@ -391,6 +393,7 @@ impl Default for SignalConfig {
             source: None,
             factor: 1.0,
             offset: 0.0,
+            points: Vec::new(),
         }
     }
 }
@@ -1538,6 +1541,20 @@ fn check_signals(
                     l,
                     format!(
                         "{label}: signal {:?} needs every_ms above 0 and min at most max",
+                        s.name
+                    ),
+                );
+            }
+            SignalKind::Points
+                if s.period_ms <= 0.0
+                    || s.points.len() < 2
+                    || s.points.windows(2).any(|w| w[1][0] <= w[0][0]) =>
+            {
+                let l = c.loc.sub(m, "signal", n, Some("points"));
+                c.err(
+                    l,
+                    format!(
+                        "{label}: signal {:?} needs period_ms above 0 and at least two points with rising times",
                         s.name
                     ),
                 );
