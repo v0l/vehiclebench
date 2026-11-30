@@ -1,0 +1,84 @@
+[module]
+name = "sim-body"
+title = "body and lights"
+request_id = "7E2"
+software_did = "F188"
+software = ["SIMBCM-SW-0300"]
+source = "invented for the simulator network data/sim/coding.toml; no maker data"
+
+[[setting]]
+id = "drl"
+title = "daytime running lights"
+group = "lights"
+kind = "bits"
+did = "0600"
+byte = 0
+bit = 0
+length = 1
+note = "Long coding byte 0, bit 0."
+
+[[setting.option]]
+value = 0
+text = "off"
+
+[[setting.option]]
+value = 1
+text = "on"
+
+[[setting]]
+id = "cornering_fog"
+title = "fog lights as cornering lights"
+group = "lights"
+kind = "bits"
+did = "0600"
+byte = 0
+bit = 1
+length = 1
+note = "Long coding byte 0, bit 1."
+
+[[setting.option]]
+value = 0
+text = "off"
+
+[[setting.option]]
+value = 1
+text = "on"
+
+[[setting]]
+id = "coming_home"
+title = "coming home lights"
+group = "lights"
+kind = "bits"
+did = "0600"
+byte = 1
+bit = 0
+length = 3
+note = "Long coding byte 1, bits 0 to 2: how long the low beam stays on after locking."
+
+[[setting.option]]
+value = 0
+text = "off"
+
+[[setting.option]]
+value = 2
+text = "20 s"
+
+[[setting.option]]
+value = 4
+text = "40 s"
+
+[[setting.option]]
+value = 6
+text = "60 s"
+
+[[setting]]
+id = "drl_brightness"
+title = "daytime light brightness"
+group = "lights"
+kind = "number"
+did = "0601"
+bytes = 1
+units = "%"
+min = 30
+max = 100
+step = 10

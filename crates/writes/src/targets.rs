@@ -261,6 +261,19 @@ impl<'a, T: Transport> UdsTarget<'a, T> {
     }
 }
 
+impl<T: Transport> crate::coding::CodingTarget for UdsTarget<'_, T> {
+    fn read(&mut self, did: u16) -> Result<Vec<u8>, String> {
+        self.client.read_did(did).map_err(|e| e.to_string())
+    }
+
+    fn enter_session(&mut self, session: u8) -> Result<(), String> {
+        self.client
+            .session_control(session)
+            .map(|_| ())
+            .map_err(|e| e.to_string())
+    }
+}
+
 impl<T: Transport> WriteTarget for UdsTarget<'_, T> {
     fn ecu(&self) -> CanId {
         self.client.target()

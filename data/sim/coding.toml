@@ -1,0 +1,102 @@
+[network]
+name = "coding"
+description = "An invented car for coding and adaptations: an engine with idle, rev and speed limits and a service reset, and a body module with a long coding block for the lights"
+seed = 41
+
+[[bus]]
+name = "main"
+bitrate = 500000
+
+[[module]]
+name = "engine"
+kind = "engine"
+request_id = "7E0"
+response_id = "7E8"
+protocols = ["obd", "uds"]
+vin = "SIMCODE0000000001"
+answer_delay_ms = 2
+calibration_ids = ["SIMENG0101"]
+
+[[module.signal]]
+name = "rpm"
+kind = "random_walk"
+value = 800
+min = 760
+max = 840
+step = 5
+every_ms = 100
+
+[[module.pid]]
+pid = 0x0C
+signal = "rpm"
+bytes = 2
+scale = 0.25
+
+[[module.pid]]
+pid = 0x0D
+value = 0
+
+[[module.pid]]
+pid = 0x05
+value = 88
+offset = -40
+
+[[module.did]]
+id = "F187"
+text = "SIM-ENG-0001"
+
+[[module.did]]
+id = "F188"
+text = "SIMENG-SW-0101"
+
+[[module.did]]
+id = "0110"
+hex = "0320"
+
+[[module.did]]
+id = "0111"
+hex = "1964"
+
+[[module.did]]
+id = "0112"
+hex = "B4"
+refuse_write = true
+
+[[module.did]]
+id = "0113"
+hex = "01"
+write_in_default = true
+
+[[module.did]]
+id = "0120"
+hex = "0032"
+
+[[module.routine]]
+id = "0201"
+session = 3
+did = "0120"
+hex = "05DC"
+
+[[module]]
+name = "body"
+kind = "body"
+request_id = "7E2"
+response_id = "7EA"
+protocols = ["uds"]
+answer_delay_ms = 3
+
+[[module.did]]
+id = "F187"
+text = "SIM-BCM-0001"
+
+[[module.did]]
+id = "F188"
+text = "SIMBCM-SW-0300"
+
+[[module.did]]
+id = "0600"
+hex = "01 04 00 00"
+
+[[module.did]]
+id = "0601"
+hex = "50"

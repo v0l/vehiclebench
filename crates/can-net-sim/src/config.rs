@@ -155,6 +155,8 @@ pub struct ModuleConfig {
     pub signals: Vec<SignalConfig>,
     #[serde(rename = "did")]
     pub dids: Vec<DidConfig>,
+    #[serde(rename = "routine")]
+    pub routines: Vec<RoutineConfig>,
     #[serde(rename = "dtc")]
     pub dtcs: Vec<DtcConfig>,
     #[serde(rename = "pid")]
@@ -204,6 +206,7 @@ impl Default for ModuleConfig {
             cvns: Vec::new(),
             signals: Vec::new(),
             dids: Vec::new(),
+            routines: Vec::new(),
             dtcs: Vec::new(),
             pids: Vec::new(),
             broadcasts: Vec::new(),
@@ -356,6 +359,19 @@ pub struct DidConfig {
     pub offset: f64,
     pub extended_only: bool,
     pub pending: u32,
+    pub write_in_default: bool,
+    pub refuse_write: bool,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct RoutineConfig {
+    pub id: String,
+    pub session: u8,
+    pub result: Option<String>,
+    pub did: Option<String>,
+    pub hex: Option<String>,
+    pub refuse: bool,
 }
 
 impl Default for DidConfig {
@@ -370,6 +386,8 @@ impl Default for DidConfig {
             offset: 0.0,
             extended_only: false,
             pending: 0,
+            write_in_default: false,
+            refuse_write: false,
         }
     }
 }
@@ -1046,6 +1064,55 @@ fn check_module(
                     ),
                 );
             }
+        }
+    }
+    let mut routines = BTreeSet::new();
+    for (n, r) in module.routines.iter().enumerate() {
+        let l = c.loc.sub(m, "routine", n, Some("id"));
+        match u16::from_str_radix(r.id.trim_start_matches("0x"), 16) {
+            Ok(id) if r.id.len() <= 6 => {
+                if !routines.insert(id) {
+                    c.err(l, format!("{label}: routine {id:04X} is listed twice"));
+                }
+            }
+            _ => c.err(
+                l,
+                format!("{label}: routine {:?} is not a 16 bit hex id", r.id),
+            ),
+        }
+        for (key, text) in [("result", &r.result), ("hex", &r.hex)] {
+            if let Some(h) = text
+                && parse_hex(h).is_none()
+            {
+                let l = c.loc.sub(m, "routine", n, Some(key));
+                c.err(
+                    l,
+                    format!("{label}: routine {} {key} {h:?} is not hex bytes", r.id),
+                );
+            }
+        }
+        if r.did.is_some() != r.hex.is_some() {
+            let l = c.loc.sub(m, "routine", n, None);
+            c.err(
+                l,
+                format!(
+                    "{label}: routine {} needs both did and hex to reset a value, or neither",
+                    r.id
+                ),
+            );
+        }
+        if let Some(d) = &r.did
+            && !u16::from_str_radix(d.trim_start_matches("0x"), 16)
+                .is_ok_and(|id| dids.contains(&id))
+        {
+            let l = c.loc.sub(m, "routine", n, Some("did"));
+            c.err(
+                l,
+                format!(
+                    "{label}: routine {} resets DID {d:?}, which this module does not list",
+                    r.id
+                ),
+            );
         }
     }
     let mut codes = BTreeSet::new();

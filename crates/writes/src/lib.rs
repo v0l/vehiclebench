@@ -1,3 +1,4 @@
+pub mod coding;
 mod function;
 mod gate;
 mod targets;

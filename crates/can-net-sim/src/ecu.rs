@@ -76,6 +76,17 @@ struct Did {
     value: DidValue,
     extended_only: bool,
     pending: u32,
+    write_in_default: bool,
+    refuse_write: bool,
+}
+
+#[derive(Clone, Debug)]
+struct Routine {
+    id: u16,
+    session: u8,
+    result: Vec<u8>,
+    resets: Option<(u16, Vec<u8>)>,
+    refuse: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -90,6 +101,7 @@ pub struct Ecu {
     pub signals: Signals,
     pub dtcs: Vec<EcuDtc>,
     dids: Vec<Did>,
+    routines: Vec<Routine>,
     pub session: u8,
     pub unlocked: bool,
     seed_sent: bool,
@@ -145,6 +157,25 @@ impl Ecu {
                     value,
                     extended_only: d.extended_only,
                     pending: d.pending,
+                    write_in_default: d.write_in_default,
+                    refuse_write: d.refuse_write,
+                })
+            })
+            .collect();
+        let hex16 = |t: &str| u16::from_str_radix(t.trim_start_matches("0x"), 16).ok();
+        let routines = cfg
+            .routines
+            .iter()
+            .filter_map(|r| {
+                Some(Routine {
+                    id: hex16(&r.id)?,
+                    session: r.session,
+                    result: r.result.as_deref().and_then(parse_hex).unwrap_or_default(),
+                    resets: match (&r.did, &r.hex) {
+                        (Some(d), Some(h)) => Some((hex16(d)?, parse_hex(h)?)),
+                        _ => None,
+                    },
+                    refuse: r.refuse,
                 })
             })
             .collect();
@@ -156,6 +187,8 @@ impl Ecu {
                 value: DidValue::Fixed(vin.as_bytes().to_vec()),
                 extended_only: false,
                 pending: 0,
+                write_in_default: false,
+                refuse_write: false,
             });
         }
         let dtcs = cfg
@@ -186,6 +219,7 @@ impl Ecu {
             signals: Signals::new(&cfg.signals, seed),
             dtcs,
             dids,
+            routines,
             session: 1,
             unlocked: false,
             seed_sent: false,
@@ -549,6 +583,7 @@ impl Ecu {
             },
             0x22 => self.read_dids(rest, now),
             0x2E => self.write_did(rest),
+            0x31 => self.routine(rest),
             0x19 => self.read_dtc_info(rest),
             0x14 => self.clear(rest),
             0x27 => self.security(rest),
@@ -610,18 +645,62 @@ impl Ecu {
             return negative(0x2E, NRC_BAD_LENGTH);
         }
         let id = u16::from_be_bytes([rest[0], rest[1]]);
+        let session = self.session;
+        let locked = self.cfg.security.is_some() && !self.unlocked;
         let Some(d) = self.dids.iter_mut().find(|d| d.id == id) else {
             return negative(0x2E, NRC_OUT_OF_RANGE);
         };
-        if self.session == 1 {
+        if session == 1 && !d.write_in_default {
             return negative(0x2E, NRC_NOT_IN_SESSION);
         }
-        if self.cfg.security.is_some() && !self.unlocked {
+        if locked {
             return negative(0x2E, NRC_SECURITY_DENIED);
         }
-        d.value = DidValue::Fixed(rest[2..].to_vec());
-        self.written.push((id, rest[2..].to_vec()));
+        let data = &rest[2..];
+        let length = match &d.value {
+            DidValue::Fixed(v) => v.len(),
+            DidValue::Signal { bytes, .. } => *bytes,
+        };
+        if data.len() != length {
+            return negative(0x2E, NRC_BAD_LENGTH);
+        }
+        if d.refuse_write {
+            return negative(0x2E, NRC_CONDITIONS_NOT_CORRECT);
+        }
+        d.value = DidValue::Fixed(data.to_vec());
+        self.written.push((id, data.to_vec()));
         positive(vec![0x6E, rest[0], rest[1]])
+    }
+
+    fn routine(&mut self, rest: &[u8]) -> Option<Answer> {
+        let [sub, hi, lo, ..] = rest else {
+            return negative(0x31, NRC_BAD_LENGTH);
+        };
+        let id = u16::from_be_bytes([*hi, *lo]);
+        let Some(r) = self.routines.iter().find(|r| r.id == id).cloned() else {
+            return negative(0x31, NRC_OUT_OF_RANGE);
+        };
+        if *sub != 0x01 {
+            return negative(0x31, NRC_SUB_FUNCTION_NOT_SUPPORTED);
+        }
+        if r.session != 0 && self.session != r.session {
+            return negative(0x31, NRC_NOT_IN_SESSION);
+        }
+        if self.cfg.security.is_some() && !self.unlocked {
+            return negative(0x31, NRC_SECURITY_DENIED);
+        }
+        if r.refuse {
+            return negative(0x31, NRC_CONDITIONS_NOT_CORRECT);
+        }
+        if let Some((did, value)) = &r.resets
+            && let Some(d) = self.dids.iter_mut().find(|d| d.id == *did)
+        {
+            d.value = DidValue::Fixed(value.clone());
+            self.written.push((*did, value.clone()));
+        }
+        let mut out = vec![0x71, 0x01, *hi, *lo];
+        out.extend(r.result);
+        positive(out)
     }
 
     fn find_dtc(&self, b: &[u8]) -> Option<&EcuDtc> {
