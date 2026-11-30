@@ -200,6 +200,7 @@ pub struct App {
     pub live: Live,
     pub details: bool,
     pub live_on_connect: bool,
+    pub scan_on_connect: bool,
     pub allow_writes: bool,
     pub clear_dialog: Option<ClearDialog>,
     pub clearing: bool,
@@ -364,6 +365,7 @@ impl App {
             live,
             details: false,
             live_on_connect: false,
+            scan_on_connect: false,
             allow_writes: false,
             clear_dialog: None,
             clearing: false,
@@ -786,6 +788,9 @@ impl App {
                 self.read_tests();
                 if self.live_on_connect {
                     self.start_live();
+                }
+                if self.scan_on_connect {
+                    self.scan_modules();
                 }
             }
             Event::ConnectFailed(p) => {

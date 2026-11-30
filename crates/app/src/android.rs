@@ -36,6 +36,7 @@ fn from_extras(app: &mut App) {
         ("usb", &mut app.target.usb),
         ("xtool", &mut app.target.xtool),
         ("sim", &mut app.target.sim_profile),
+        ("network", &mut app.target.sim_network),
     ] {
         let v = extra(key);
         if !v.is_empty() {
@@ -46,6 +47,7 @@ fn from_extras(app: &mut App) {
     if let Some((t, _)) = TABS.iter().find(|(_, l)| *l == tab) {
         app.tab = *t;
     }
+    app.scan_on_connect = extra("scan") == "1";
     if extra("connect") == "1" {
         app.connect();
     }

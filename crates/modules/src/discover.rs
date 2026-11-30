@@ -612,15 +612,12 @@ pub fn discover(
         modules.push(run.identify(f, entry));
     }
     let total = modules.len();
-    for i in 0..total {
+    for (i, m) in modules.iter_mut().enumerate() {
         if run.stopped() {
             break;
         }
-        let at = modules[i].request.hex();
-        run.report(Stage::Faults, i, total, at, total);
-        let mut m = modules[i].clone();
-        run.count_faults(&mut m);
-        modules[i] = m;
+        run.report(Stage::Faults, i, total, m.request.hex(), total);
+        run.count_faults(m);
     }
     let cancelled = run.stopped();
     let mut vin = None;
@@ -829,10 +826,7 @@ pub fn read_live(
     };
     let mut supported = Vec::new();
     let mut base = 0u8;
-    loop {
-        let Some(r) = ask(probe, [0x01, base])? else {
-            break;
-        };
+    while let Some(r) = ask(probe, [0x01, base])? {
         let Ok(data) = obd::pid_data(0x01, base, &r) else {
             break;
         };
