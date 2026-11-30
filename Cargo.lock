@@ -4578,6 +4578,7 @@ dependencies = [
  "j2534-sim",
  "link",
  "log",
+ "modules",
  "obd",
  "serde",
  "serialport",
