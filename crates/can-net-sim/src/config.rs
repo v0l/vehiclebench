@@ -1324,7 +1324,10 @@ fn check_flash(m: usize, label: &str, module: &ModuleConfig, f: &FlashConfig, c:
         ));
     }
     if s.level == 0 || s.level.is_multiple_of(2) || s.level >= 0x7F {
-        bad(format!("security level {} must be odd and below 7F", s.level));
+        bad(format!(
+            "security level {} must be odd and below 7F",
+            s.level
+        ));
     }
     if s.session != f.session {
         bad(format!(

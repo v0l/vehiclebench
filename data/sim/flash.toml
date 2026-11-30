@@ -19,6 +19,7 @@ calibration_ids = ["SIMFLASH-CAL-01"]
 answer_delay_ms = 1
 p2_ms = 50
 p2_star_ms = 2000
+pending_interval_ms = 100
 s3_ms = 5000
 sessions = [1, 2, 3]
 

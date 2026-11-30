@@ -564,10 +564,10 @@ impl Ecu {
             0x2E => self.write_did(rest),
             0x19 => self.read_dtc_info(rest),
             0x14 => self.clear(rest),
-            0x27 if self
-                .flash
-                .as_ref()
-                .is_some_and(|f| rest.first().is_some_and(|l| f.security_levels().contains(l))) =>
+            0x27 if self.flash.as_ref().is_some_and(|f| {
+                rest.first()
+                    .is_some_and(|l| f.security_levels().contains(l))
+            }) =>
             {
                 let session = self.session;
                 self.flash.as_mut()?.security(rest, session)

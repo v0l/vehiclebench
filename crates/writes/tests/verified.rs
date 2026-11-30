@@ -48,6 +48,7 @@ fn a_matching_record_is_shown_and_others_are_not() {
         ecu: Some(CanId::standard(0x7E0)),
         make: Some("example"),
         model: Some("Bench"),
+        ..VerifiedCar::default()
     };
     assert_eq!(
         v.status(OBD_CLEAR, &full),
@@ -87,7 +88,7 @@ fn bad_records_are_refused() {
         ("function = \"flash\"\nrecords = []", "not one of"),
         (
             "function = \"obd_clear\"\n[[records]]\nadapter = \"x\"\ndate = \"2027-01-02\"\nwho = \"me\"",
-            "names an ECU address or a make",
+            "names an ECU address, a make or a control unit family",
         ),
         (
             "function = \"obd_clear\"\n[[records]]\necu = \"7E0\"\nadapter = \"x\"\ndate = \"Jan 2\"\nwho = \"me\"",

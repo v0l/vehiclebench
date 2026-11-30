@@ -5284,12 +5284,14 @@ dependencies = [
 name = "writes"
 version = "0.1.0"
 dependencies = [
+ "calib",
  "can-net-sim",
  "elm",
  "elm-sim",
  "isotp",
  "link",
  "serde",
+ "tempfile",
  "toml",
  "uds",
 ]

@@ -20,7 +20,12 @@ fn unlock(net: &mut Network, t: NodeId) {
     let s = u32::from_be_bytes([seed[2], seed[3], seed[4], seed[5]]);
     let key = s.wrapping_add(0x1357_9BDF).to_be_bytes();
     assert_eq!(
-        ask(net, t, "engine", &[0x27, 0x12, key[0], key[1], key[2], key[3]]),
+        ask(
+            net,
+            t,
+            "engine",
+            &[0x27, 0x12, key[0], key[1], key[2], key[3]]
+        ),
         vec![0x67, 0x12]
     );
 }
@@ -36,7 +41,9 @@ fn erase(net: &mut Network, t: NodeId, at: u32, size: u16) -> Vec<u8> {
     final_answer(
         net,
         t,
-        &[0x31, 0x01, r[0], r[1], 0x24, a[0], a[1], a[2], a[3], s[0], s[1]],
+        &[
+            0x31, 0x01, r[0], r[1], 0x24, a[0], a[1], a[2], a[3], s[0], s[1],
+        ],
     )
 }
 
@@ -165,7 +172,9 @@ fn erase_download_and_check_write_a_sealed_image() {
         final_answer(
             &mut net,
             t,
-            &[0x31, 0x01, r[0], r[1], 0x24, a[0], a[1], a[2], a[3], 0x10, 0x00]
+            &[
+                0x31, 0x01, r[0], r[1], 0x24, a[0], a[1], a[2], a[3], 0x10, 0x00
+            ]
         ),
         vec![0x71, 0x01, 0xFF, 0x00, 0x00]
     );
@@ -242,7 +251,10 @@ fn an_invalid_application_stops_answering_obd_but_the_bootloader_still_talks() {
 #[test]
 fn a_power_loss_mid_download_leaves_a_half_written_invalid_flash_and_the_module_comes_back() {
     let (mut net, t) = flash_net();
-    net.flash_mut("engine").unwrap().faults_mut().power_loss_block = Some(3);
+    net.flash_mut("engine")
+        .unwrap()
+        .faults_mut()
+        .power_loss_block = Some(3);
     unlock(&mut net, t);
     erase(&mut net, t, START, 0x1000);
     net.run_for(100 * MS);
@@ -315,10 +327,7 @@ fn a_refused_routine_answers_conditions_not_correct() {
     let (mut net, t) = flash_net();
     net.flash_mut("engine").unwrap().faults_mut().refuse_routine = Some(ROUTINE_ERASE);
     unlock(&mut net, t);
-    assert_eq!(
-        erase(&mut net, t, START, 0x1000),
-        vec![0x7F, 0x31, 0x22]
-    );
+    assert_eq!(erase(&mut net, t, START, 0x1000), vec![0x7F, 0x31, 0x22]);
     assert!(net.flash("engine").unwrap().valid);
 }
 
@@ -337,7 +346,8 @@ fn flash_settings_are_checked_with_line_numbers() {
         "{all:?}"
     );
     assert!(
-        all.iter().any(|e| e.contains("\"maker\" is not one of the simulator algorithms")),
+        all.iter()
+            .any(|e| e.contains("\"maker\" is not one of the simulator algorithms")),
         "{all:?}"
     );
     assert!(errors.iter().all(|e| e.line.is_some()), "{all:?}");

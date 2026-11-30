@@ -1975,7 +1975,7 @@ impl App {
         let car = VerifiedCar {
             ecu,
             make,
-            model: None,
+            ..VerifiedCar::default()
         };
         self.verified.status(function, &car)
     }

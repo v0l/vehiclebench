@@ -219,7 +219,11 @@ impl Flash {
             return negative(service, NRC_CONDITIONS_NOT_CORRECT);
         }
         let upload = service == 0x35;
-        if !upload && !self.erased[offset..offset + size as usize].iter().all(|e| *e) {
+        if !upload
+            && !self.erased[offset..offset + size as usize]
+                .iter()
+                .all(|e| *e)
+        {
             return negative(service, NRC_UPLOAD_DOWNLOAD_NOT_ACCEPTED);
         }
         self.transfer = Some(Transfer {
