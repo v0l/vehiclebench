@@ -176,9 +176,10 @@ fn journey(size: egui::Vec2, name: &str) {
     assert_eq!(pulls.len(), 2);
     assert_eq!(pulls[0].knock.len(), 1);
     rig.shot(&format!("logging-charts-{name}"));
+    rig.shot(&format!("logging-pulls-{name}"));
     rig.h.get_by_label("export log csv").click();
     rig.frames(3);
-    rig.shot(&format!("logging-pulls-{name}"));
+    rig.shot(&format!("logging-export-{name}"));
     if let Some(o) = rig.overflow() {
         panic!("text runs off the screen: {o:?}");
     }

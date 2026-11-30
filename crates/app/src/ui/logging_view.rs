@@ -286,8 +286,8 @@ impl App {
     pub(super) fn logging_view(&mut self, ui: &mut Ui) {
         if self.logging.log.is_some() {
             self.logging_run_section(ui);
-            self.logging_charts(ui);
             self.logging_pulls(ui);
+            self.logging_charts(ui);
             self.logging_profile_section(ui);
             self.logging_threshold_section(ui);
             return;
@@ -586,36 +586,22 @@ impl App {
                             Line::new().legend(&title).elided(ui);
                         },
                         |ui| {
-                            let half = if wide {
-                                ui.available_width() / 2.0
-                            } else {
-                                0.0
+                            let cols = if wide { 3 } else { 1 };
+                            let per = pull.stats.len().div_ceil(cols);
+                            let stat_line = |ui: &mut Ui, s: &datalog::Stat| {
+                                let text =
+                                    format!("{} to {} {}", number(s.min), number(s.max), s.unit);
+                                Line::new().note(s.name.as_str()).hanging(
+                                    ui,
+                                    100.0_f32.min(ui.available_width() * 0.45),
+                                    Line::new().value(text).size(12.0),
+                                );
                             };
-                            ui.horizontal_wrapped(|ui| {
-                                for s in &pull.stats {
-                                    let text = format!(
-                                        "{} to {} {}",
-                                        number(s.min),
-                                        number(s.max),
-                                        s.unit
-                                    );
-                                    ui.allocate_ui(
-                                        vec2(
-                                            if wide {
-                                                half - 8.0
-                                            } else {
-                                                ui.available_width()
-                                            },
-                                            16.0,
-                                        ),
-                                        |ui| {
-                                            Line::new().note(s.name.as_str()).hanging(
-                                                ui,
-                                                110.0_f32.min(ui.available_width() * 0.45),
-                                                Line::new().value(text),
-                                            );
-                                        },
-                                    );
+                            ui.columns(cols, |columns| {
+                                for (c, chunk) in pull.stats.chunks(per.max(1)).enumerate() {
+                                    for s in chunk {
+                                        stat_line(&mut columns[c], s);
+                                    }
                                 }
                             });
                             if pull.knock.is_empty() {
