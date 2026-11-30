@@ -31,6 +31,7 @@ use crate::wmi;
 use crate::worker::{Codes, Command, Connected, Event, STAGES, Timing, Vehicle, Worker};
 
 mod battery_view;
+pub mod coding_view;
 mod flash_view;
 mod logging_view;
 mod modes_view;
@@ -49,10 +50,11 @@ pub enum Tab {
     Readiness,
     Tests,
     Live,
+    Logging,
     Battery,
     Tuning,
-    Logging,
     Flash,
+    Coding,
     Log,
     Vehicle,
     Settings,
@@ -65,10 +67,11 @@ pub const TABS: &[(Tab, &str)] = &[
     (Tab::Readiness, "readiness"),
     (Tab::Tests, "tests"),
     (Tab::Live, "live data"),
+    (Tab::Logging, "logging"),
     (Tab::Battery, "battery"),
     (Tab::Tuning, "tuning"),
-    (Tab::Logging, "logging"),
     (Tab::Flash, "flash"),
+    (Tab::Coding, "coding"),
     (Tab::Log, "export"),
     (Tab::Vehicle, "vehicle"),
     (Tab::Settings, "settings"),
@@ -96,6 +99,7 @@ enum Pick {
     LogProfile,
     Definition,
     Image,
+    Coding,
 }
 
 pub struct Trip {
@@ -246,6 +250,7 @@ pub struct App {
     pub module_detail_busy: bool,
     pub tuning: tuning_view::Tuning,
     pub logging: Logging,
+    pub coding: coding_view::Coding,
     pub flash: FlashState,
 }
 
@@ -411,6 +416,7 @@ impl App {
             module_detail_busy: false,
             tuning: tuning_view::Tuning::default(),
             logging: Logging::default(),
+            coding: coding_view::Coding::default(),
             flash: FlashState::default(),
             devices,
             phone: PhoneDevices::default(),
@@ -633,6 +639,7 @@ impl App {
         self.worker.send(Command::AllowWrites(on));
         if !on {
             self.clear_dialog = None;
+            self.coding.dialog = None;
             self.flash.dialog = None;
         }
     }
@@ -714,6 +721,7 @@ impl App {
             || self.codes_busy
             || self.vehicle_busy
             || self.clearing
+            || self.coding.busy
             || self.flash.running.is_some()
     }
 
@@ -730,6 +738,7 @@ impl App {
         self.samples.clear();
         self.clear_dialog = None;
         self.clear_report = None;
+        self.coding.reset();
         self.worker
             .send(Command::Connect(Box::new(self.target.clone()), self.timing));
     }
@@ -739,6 +748,7 @@ impl App {
         self.link = Link::Idle;
         self.live.running = false;
         self.clear_dialog = None;
+        self.coding.reset();
     }
 
     pub fn read_codes(&mut self) {
@@ -866,6 +876,8 @@ impl App {
                 }
             }
             Event::Saved(r) => self.saved_note = Some(r),
+            Event::CodingRead(r) => self.take_coding_read(*r),
+            Event::CodingWritten(r) => self.take_coding_report(*r),
             Event::ScanProgress(p) => self.modules_progress = Some(p),
             Event::Modules(s) => {
                 self.modules = Some(*s);
@@ -944,6 +956,7 @@ impl App {
                                     | Tab::Tuning
                                     | Tab::Logging
                                     | Tab::Flash
+                                    | Tab::Coding
                             ) {
                                 ui.available_width()
                             } else {
@@ -960,6 +973,7 @@ impl App {
                                 Tab::Battery => self.battery_view(ui),
                                 Tab::Tuning => self.tuning_tab(ui),
                                 Tab::Logging => self.logging_view(ui),
+                                Tab::Coding => self.coding_view(ui),
                                 Tab::Flash => self.flash_view(ui),
                                 Tab::Log => self.log_view(ui),
                                 Tab::Vehicle => self.vehicle_view(ui),
@@ -969,6 +983,7 @@ impl App {
                 });
         });
         self.clear_dialog_view(ui.ctx());
+        self.coding_dialog_view(ui.ctx());
         self.module_dialog(ui.ctx());
         self.tuning.save_modal(ui.ctx(), &self.dir.clone());
         self.flash_dialog_view(ui.ctx());
@@ -1288,6 +1303,7 @@ impl App {
                     Pick::LogProfile => self.logging.import(&path),
                     Pick::Definition => self.tuning.take(tuning_view::Want::Definition, &path),
                     Pick::Image => self.tuning.take(tuning_view::Want::Image, &path),
+                    Pick::Coding => self.coding.import(&path),
                 }
                 self.browser = None;
             }

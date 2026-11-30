@@ -20,7 +20,8 @@ use link::{Link, Recording, RecordingLink, log_text};
 use obd::Reading;
 #[cfg(not(target_os = "android"))]
 use writes::ObdCanTarget;
-use writes::{Function, Gate, ObdTarget, Refusal, Report};
+use writes::coding::{self, Ask, CodingReport, CodingTarget, Module, ModuleRead};
+use writes::{Function, Gate, ObdTarget, Refusal, Report, UdsTarget};
 
 use crate::devices::SharedDevices;
 use crate::explain::{Problem, explain, open_problem};
@@ -75,6 +76,8 @@ pub enum Command {
     SetLiveInterval(u64),
     AllowWrites(bool),
     Clear { ecu: CanId, typed: String },
+    CodingRead(Box<Module>),
+    CodingWrite(Box<Module>, Box<Ask>),
     Record { on: bool, scrub: bool, dir: PathBuf },
     ScanModules { profile: Option<String> },
     ModuleDetail(Box<modules::Module>),
@@ -185,6 +188,8 @@ pub enum Event {
     LogRow(u64, Vec<Option<f64>>),
     LogStopped,
     Cleared(Box<Report>),
+    CodingRead(Box<Result<ModuleRead, String>>),
+    CodingWritten(Box<Result<CodingReport, String>>),
     Sample(Sample),
     Saved(Result<(PathBuf, usize), String>),
     ScanProgress(modules::Progress),
@@ -370,6 +375,78 @@ impl battery::DidReader for BackendDids<'_> {
 
 fn problem_or<T>(r: Result<T, ElmError>) -> Result<T, Problem> {
     r.map_err(|e| explain(&e))
+}
+
+fn obd_headers(twenty_nine: bool) -> &'static [&'static str] {
+    if twenty_nine {
+        &["ATCAF1", "ATFCSM0", "ATCRA", "ATCP18", "ATSHDB33F1"]
+    } else {
+        &["ATCAF1", "ATFCSM0", "ATCRA", "ATSH7DF"]
+    }
+}
+
+fn can_coding<T: isotp::Retarget, R>(
+    obd: &mut elm::CanObd<T>,
+    tx: CanId,
+    rx: CanId,
+    work: impl FnOnce(&mut dyn CodingTarget) -> R,
+) -> Result<R, String> {
+    let volts = obd.battery_volts().map_err(|e| e.to_string());
+    obd.physical(tx, rx, |t| {
+        let mut client = uds::UdsClient::new(t);
+        let mut target = match volts {
+            Ok(v) => UdsTarget::with_volts(&mut client, Ok(v)),
+            Err(_) => UdsTarget::reading_voltage_from_the_ecu(&mut client),
+        };
+        work(&mut target)
+    })
+    .map_err(|e| e.to_string())
+}
+
+fn with_coding<R>(
+    slot: &mut Option<Backend>,
+    tx: CanId,
+    rx: CanId,
+    work: impl FnOnce(&mut dyn CodingTarget) -> R,
+) -> Result<R, String> {
+    match slot.take() {
+        None => Err("not connected".into()),
+        Some(Backend::Elm(elm)) => {
+            let twenty_nine = elm.header_format() == elm::HeaderFormat::Can29;
+            let config = isotp::IsoTpConfig::physical(tx, rx);
+            match elm::ElmTransport::new(*elm, config) {
+                Err(setup) => {
+                    let mut elm = setup.elm;
+                    for cmd in obd_headers(twenty_nine) {
+                        let _ = elm.command(cmd);
+                    }
+                    *slot = Some(Backend::Elm(Box::new(elm)));
+                    Err(setup.error.to_string())
+                }
+                Ok(t) => {
+                    let mut client = uds::UdsClient::new(t);
+                    let out = work(&mut UdsTarget::through_elm(&mut client));
+                    let mut elm = client.into_transport().into_elm();
+                    for cmd in obd_headers(twenty_nine) {
+                        let _ = elm.command(cmd);
+                    }
+                    *slot = Some(Backend::Elm(Box::new(elm)));
+                    Ok(out)
+                }
+            }
+        }
+        Some(mut backend) => {
+            let out = match &mut backend {
+                Backend::Elm(_) => unreachable!(),
+                #[cfg(not(target_os = "android"))]
+                Backend::J2534(o) => can_coding(o, tx, rx, work),
+                Backend::Xtool(o, _) => can_coding(o.as_mut(), tx, rx, work),
+                Backend::Can(o) => can_coding(o.as_mut(), tx, rx, work),
+            };
+            *slot = Some(backend);
+            out
+        }
+    }
 }
 
 fn flash_timing() -> uds::Timing {
@@ -600,6 +677,19 @@ impl Session {
             }
             Command::AllowWrites(on) => self.gate.set_enabled(on),
             Command::Clear { ecu, typed } => self.clear(ecu, &typed),
+            Command::CodingRead(module) => {
+                let r = with_coding(&mut self.elm, module.ecu, module.answers, |t| {
+                    coding::read_module(t, &module)
+                });
+                self.emit(Event::CodingRead(Box::new(r)));
+            }
+            Command::CodingWrite(module, ask) => {
+                let gate = &mut self.gate;
+                let r = with_coding(&mut self.elm, module.ecu, module.answers, |t| {
+                    coding::write(gate, t, &module, &ask)
+                });
+                self.emit(Event::CodingWritten(Box::new(r)));
+            }
             Command::Record { on, scrub, dir } => self.set_record(on, scrub, dir),
             Command::ScanModules { profile } => self.scan_modules(profile.as_deref()),
             Command::ModuleDetail(m) => self.module_detail(&m),

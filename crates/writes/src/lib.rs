@@ -1,3 +1,4 @@
+pub mod coding;
 mod flash;
 mod function;
 mod gate;

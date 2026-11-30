@@ -320,6 +320,19 @@ impl App {
             return;
         };
         let (mut close, mut again) = (false, false);
+        let mut to_coding = None;
+        let coding_file = self
+            .coding
+            .modules
+            .iter()
+            .position(|c| c.ecu == m.request)
+            .map(|i| {
+                (
+                    i,
+                    self.coding.modules[i].title.clone(),
+                    self.coding.modules[i].settings.len(),
+                )
+            });
         let width = (ctx.content_rect().width() - 32.0).clamp(300.0, 600.0);
         let detail = self.module_detail.clone();
         let busy = self.module_detail_busy;
@@ -340,8 +353,25 @@ impl App {
                         ui.add_space(8.0);
                         module_live(ui, &m, detail.as_ref(), busy);
                         ui.add_space(8.0);
-                        section(ui, "coding", "adaptations and coding", |ui| {
-                            hint(ui, "Coding and adaptations for this module come in a later release. Nothing is written from here.");
+                        section(ui, "coding", "adaptations and coding", |ui| match &coding_file {
+                            Some((i, title, n)) => {
+                                hint(
+                                    ui,
+                                    &format!(
+                                        "The coding file {title} has {n} settings for this module. Read and change them in the coding tab."
+                                    ),
+                                );
+                                if ui
+                                    .add(Key::new("open in coding").outline(READOUT).min_width(120.0))
+                                    .clicked()
+                                {
+                                    to_coding = Some(*i);
+                                }
+                            }
+                            None => hint(
+                                ui,
+                                "No coding file covers this module. Import one in the coding tab to read and change its settings.",
+                            ),
                         });
                     });
                 footer(ui, |ui| {
@@ -369,6 +399,14 @@ impl App {
         }
         if again {
             self.open_module(&m);
+        }
+        if let Some(i) = to_coding {
+            if i != self.coding.picked {
+                self.coding.picked = i;
+                self.coding.reset();
+            }
+            self.tab = super::Tab::Coding;
+            close = true;
         }
         if close {
             self.module_open = None;

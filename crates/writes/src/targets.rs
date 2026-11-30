@@ -214,9 +214,14 @@ impl<T: Retarget> WriteTarget for ObdCanTarget<'_, T> {
     }
 }
 
+enum Volts<T: Transport> {
+    Read(Battery<T>),
+    Known(Result<f32, String>),
+}
+
 pub struct UdsTarget<'a, T: Transport> {
     client: &'a mut UdsClient<T>,
-    battery: Battery<T>,
+    battery: Volts<T>,
 }
 
 pub fn ecu_battery<T: Transport>(client: &mut UdsClient<T>) -> Result<f32, String> {
@@ -243,21 +248,44 @@ impl<'a, L: Link> UdsTarget<'a, elm::ElmTransport<L>> {
     pub fn through_elm(client: &'a mut UdsClient<elm::ElmTransport<L>>) -> Self {
         UdsTarget {
             client,
-            battery: adapter_battery::<L>,
+            battery: Volts::Read(adapter_battery::<L>),
         }
     }
 }
 
 impl<'a, T: Transport> UdsTarget<'a, T> {
     pub fn new(client: &'a mut UdsClient<T>, battery: Battery<T>) -> Self {
-        UdsTarget { client, battery }
+        UdsTarget {
+            client,
+            battery: Volts::Read(battery),
+        }
+    }
+
+    pub fn with_volts(client: &'a mut UdsClient<T>, volts: Result<f32, String>) -> Self {
+        UdsTarget {
+            client,
+            battery: Volts::Known(volts),
+        }
     }
 
     pub fn reading_voltage_from_the_ecu(client: &'a mut UdsClient<T>) -> Self {
         UdsTarget {
             client,
-            battery: ecu_battery::<T>,
+            battery: Volts::Read(ecu_battery::<T>),
         }
+    }
+}
+
+impl<T: Transport> crate::coding::CodingTarget for UdsTarget<'_, T> {
+    fn read(&mut self, did: u16) -> Result<Vec<u8>, String> {
+        self.client.read_did(did).map_err(|e| e.to_string())
+    }
+
+    fn enter_session(&mut self, session: u8) -> Result<(), String> {
+        self.client
+            .session_control(session)
+            .map(|_| ())
+            .map_err(|e| e.to_string())
     }
 }
 
@@ -267,7 +295,10 @@ impl<T: Transport> WriteTarget for UdsTarget<'_, T> {
     }
 
     fn battery_volts(&mut self) -> Result<f32, String> {
-        (self.battery)(self.client)
+        match &self.battery {
+            Volts::Read(read) => read(self.client),
+            Volts::Known(v) => v.clone(),
+        }
     }
 
     fn active_session(&mut self) -> Result<u8, String> {

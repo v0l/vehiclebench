@@ -8,10 +8,15 @@ pub struct Shell(pub App, Demo);
 struct Demo {
     on: bool,
     stage: u8,
+    coding: bool,
 }
 
 impl Demo {
     fn step(&mut self, app: &mut App) {
+        if self.coding && app.connected().is_some() && !app.coding.busy {
+            self.coding = false;
+            app.read_coding();
+        }
         if !self.on {
             return;
         }
@@ -94,6 +99,7 @@ pub fn run() -> eframe::Result<()> {
             let demo = Demo {
                 on: crate::legacy::env_var_os("VEHICLEBENCH_DEMO").is_some(),
                 stage: 0,
+                coding: crate::legacy::env_var("VEHICLEBENCH_CODING").as_deref() == Some("read"),
             };
             if crate::legacy::env_var_os("VEHICLEBENCH_CONNECT").is_some() {
                 app.connect();

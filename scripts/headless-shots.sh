@@ -24,7 +24,7 @@ pids+=($!)
 $E WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 sway -c "$rt/config" >"$rt/sway.log" 2>&1 &
 pids+=($!)
 sleep 2
-$E WAYLAND_DISPLAY=wayland-1 VEHICLEBENCH_WIFI="127.0.0.1:$PORT" VEHICLEBENCH_CONNECT=1 VEHICLEBENCH_LIVE=1 VEHICLEBENCH_TAB="$TAB" \
+$E WAYLAND_DISPLAY=wayland-1 VEHICLEBENCH_WIFI="127.0.0.1:$PORT" VEHICLEBENCH_CONNECT=1 VEHICLEBENCH_LIVE=1 VEHICLEBENCH_TAB="$TAB" VEHICLEBENCH_CODING="${CODING:-}" \
     target/release/vehiclebench-app >"$rt/app.log" 2>&1 &
 app=$!
 pids+=("$app")

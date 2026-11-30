@@ -278,7 +278,7 @@ fn the_scan_can_be_stopped_from_the_app() {
 }
 
 #[test]
-fn twelve_tabs_fit_the_header_at_both_sizes() {
+fn fourteen_tabs_fit_the_header_at_both_sizes() {
     for (size, name) in [(TABLET, "tablet"), (PHONE, "phone")] {
         let mut rig = Rig::new("petrol", size);
         rig.tab(Tab::Modules);
@@ -289,9 +289,11 @@ fn twelve_tabs_fit_the_header_at_both_sizes() {
             "READINESS",
             "TESTS",
             "LIVE DATA",
+            "LOGGING",
             "BATTERY",
             "TUNING",
             "FLASH",
+            "CODING",
             "EXPORT",
             "VEHICLE",
             "SETTINGS",
@@ -316,6 +318,45 @@ fn twelve_tabs_fit_the_header_at_both_sizes() {
         assert!(rows.len() <= most, "{name}: tabs in {} rows", rows.len());
         assert_eq!(rig.overflow(), None, "{name}");
         rig.shot(&format!("tabs-{name}"));
+    }
+}
+
+#[test]
+fn the_coding_network_scans_and_a_module_opens_in_the_coding_tab() {
+    for (size, name) in [(TABLET, "tablet"), (PHONE, "phone")] {
+        let mut rig = Rig::new("coding", size);
+        rig.connect();
+        rig.scan();
+        let t = rig.text();
+        assert!(t.contains("ENGINE-SIM"), "{t}");
+        assert!(t.contains("BODY-SIM"), "{t}");
+        rig.h.get_by_label("open 7E2").click();
+        rig.frames(2);
+        rig.until("the module detail", 20, |a| {
+            a.module_detail.is_some() && !a.module_detail_busy
+        });
+        let t = rig.text();
+        for needle in [
+            "SIMSUPPLIER",
+            "SIM-BCM-HW-01",
+            "SIM-BCM-0001",
+            "0300",
+            "body and lights has 4 settings",
+        ] {
+            assert!(t.contains(needle), "{needle} missing at {name}:\n{t}");
+        }
+        assert_eq!(
+            rig.overflow(),
+            None,
+            "the module dialog overflows at {name}"
+        );
+        rig.shot(&format!("modules-coding-link-{name}"));
+        rig.h.get_by_label("open in coding").click();
+        rig.frames(3);
+        let a = rig.h.state();
+        assert_eq!(a.tab, Tab::Coding);
+        assert!(a.module_open.is_none());
+        assert_eq!(a.coding.module().unwrap().name, "sim-body");
     }
 }
 
