@@ -19,6 +19,7 @@ pub struct Logging {
     pub running: bool,
     pub audible: bool,
     pub alerts_sounded: usize,
+    pub silent_noted: bool,
     pub pending: PendingThreshold,
     pub note: Option<Result<String, String>>,
 }
@@ -40,6 +41,7 @@ impl Default for Logging {
             running: false,
             audible: false,
             alerts_sounded: 0,
+            silent_noted: false,
             pending: PendingThreshold {
                 channel: 0,
                 limit: Limit::Above,
@@ -123,7 +125,10 @@ impl Logging {
         let found = log.push(t_ms, values);
         if !found.is_empty() && self.audible {
             self.alerts_sounded += found.len();
-            datalog::beep();
+            if !datalog::beep().played() && !self.silent_noted {
+                self.silent_noted = true;
+                self.note = Some(Err(datalog::NO_SOUND_NOTICE.into()));
+            }
         }
     }
 

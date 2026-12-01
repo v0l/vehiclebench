@@ -93,6 +93,19 @@ pub fn extra(key: &str) -> String {
     .unwrap_or_default()
 }
 
+pub fn tone(ms: u32) -> bool {
+    with_activity(|env, activity| {
+        env.call_method(
+            activity,
+            jni_str!("tone"),
+            jni_sig!("(I)Z"),
+            &[(ms as i32).into()],
+        )?
+        .z()
+    })
+    .unwrap_or(false)
+}
+
 pub fn bluetooth_state() -> BluetoothState {
     call_text("bluetoothState")
         .map(|s| BluetoothState::from_code(&s))

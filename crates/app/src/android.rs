@@ -62,6 +62,7 @@ fn android_main(app: android_activity::AndroidApp) {
         android_logger::Config::default().with_max_level(log::LevelFilter::Info),
     );
     link::android::set_activity(app.activity_as_ptr());
+    datalog::set_tone_player(|_, ms| link::android::tone(ms));
     let dir = app
         .internal_data_path()
         .unwrap_or_else(|| std::path::PathBuf::from("/data/local/tmp"));

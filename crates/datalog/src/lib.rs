@@ -5,7 +5,9 @@ mod profile;
 mod pulls;
 mod sample;
 
-pub use alert::beep;
+#[cfg(not(windows))]
+pub use alert::set_tone_player;
+pub use alert::{NO_SOUND_NOTICE, Tone, beep, tone_wav};
 pub use log::{ChannelInfo, Log};
 pub use monitor::{Crossing, Monitor};
 pub use profile::{

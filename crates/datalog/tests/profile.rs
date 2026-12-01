@@ -31,8 +31,22 @@ window_ms = 400
 "#;
 
 #[test]
-fn the_audible_alert_returns_on_a_host_without_a_sound_device() {
-    let _played = datalog::beep();
+fn the_audible_alert_reports_whether_a_tone_played() {
+    match datalog::beep() {
+        datalog::Tone::Played => {}
+        datalog::Tone::NoDevice(why) => assert_eq!(why, datalog::NO_SOUND_NOTICE),
+    }
+}
+
+#[test]
+fn the_tone_is_a_valid_short_wav() {
+    let wav = datalog::tone_wav(1200, 150);
+    assert_eq!(&wav[..4], b"RIFF");
+    assert_eq!(&wav[8..12], b"WAVE");
+    let data = u32::from_le_bytes(wav[40..44].try_into().unwrap()) as usize;
+    assert_eq!(wav.len(), 44 + data);
+    assert_eq!(data, 22050 * 150 / 1000 * 2);
+    assert!(wav[44..].chunks(2).any(|s| s != [0, 0]));
 }
 
 #[test]

@@ -13,7 +13,11 @@ import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.hardware.usb.UsbManager
+import android.media.AudioManager
+import android.media.ToneGenerator
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import java.io.IOException
 import java.util.UUID
@@ -36,6 +40,21 @@ class MainActivity : NativeActivity() {
     }
 
     fun extra(key: String): String = intent?.getStringExtra(key) ?: ""
+
+    fun tone(ms: Int): Boolean {
+        val audio = getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return false
+        if (audio.getStreamVolume(AudioManager.STREAM_MUSIC) == 0) return false
+        return try {
+            val generator = ToneGenerator(AudioManager.STREAM_MUSIC, 100)
+            val started = generator.startTone(ToneGenerator.TONE_PROP_BEEP, ms)
+            Log.i(TAG, "alert tone started=$started")
+            Handler(Looper.getMainLooper()).postDelayed({ generator.release() }, ms.toLong() + 200)
+            started
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "cannot play the alert tone", e)
+            false
+        }
+    }
 
     private fun adapter(): BluetoothAdapter? =
         (getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter
