@@ -39,9 +39,10 @@ VERSION=$(cargo pkgid -p vehiclebench-app | sed 's/.*[#@]//')
 IFS=. read -r MAJOR MINOR PATCH <<<"${VERSION%%[-+]*}"
 CODE=$((MAJOR * 10000 + MINOR * 100 + PATCH))
 sed "s/@DEBUGGABLE@/$DEBUGGABLE/" packaging/android/AndroidManifest.xml > "$OUT/AndroidManifest.xml"
+"$BT/aapt2" compile --dir packaging/android/res -o "$OUT/res.zip"
 "$BT/aapt2" link -o "$OUT/base.apk" -I "$JAR" --manifest "$OUT/AndroidManifest.xml" \
     --min-sdk-version 26 --target-sdk-version 34 \
-    --version-code "$CODE" --version-name "$VERSION"
+    --version-code "$CODE" --version-name "$VERSION" "$OUT/res.zip"
 cp "$LIB" "$OUT/stage/lib/$ABI/"
 cp "$OUT/dex/classes.dex" "$OUT/stage/classes.dex"
 (cd "$OUT/stage" && zip -q -9 "$OUT/base.apk" classes.dex && zip -q -0 "$OUT/base.apk" "lib/$ABI/libvehiclebench_app.so")
