@@ -206,7 +206,11 @@ jobs:
           SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
         run: |
           if [ -z "$SIGNING_KEYSTORE_BASE64" ] || [ -z "$SIGNING_STORE_PASSWORD" ]; then
-            echo "::warning title=APK not signed::SIGNING_KEYSTORE_BASE64 or SIGNING_STORE_PASSWORD is not set in this repository. The APK is built unsigned and will not install until it is signed."
+            if [ "${{ github.event_name }}" = push ]; then
+              echo "::error title=Android signing::SIGNING_KEYSTORE_BASE64 or SIGNING_STORE_PASSWORD is not set, so a release cannot ship a signed APK and AAB."
+              exit 1
+            fi
+            echo "::warning title=APK not signed::SIGNING_KEYSTORE_BASE64 or SIGNING_STORE_PASSWORD is not set in this repository. The dry run builds an unsigned APK."
             echo "signed=false" >> "$GITHUB_OUTPUT"
           else
             echo "$SIGNING_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
@@ -225,6 +229,9 @@ jobs:
           if [ "$SIGNED" = true ]; then
             export KEYSTORE="$RUNNER_TEMP/release.keystore" KEYSTORE_PASS="$SIGNING_STORE_PASSWORD"
             export KEY_PASS="${SIGNING_KEY_PASSWORD:-$SIGNING_STORE_PASSWORD}" KEY_ALIAS="$SIGNING_KEY_ALIAS"
+            export BUNDLE=1 BUNDLETOOL="$RUNNER_TEMP/bundletool.jar"
+            curl -fsSL -o "$BUNDLETOOL" https://github.com/google/bundletool/releases/download/1.18.1/bundletool-all-1.18.1.jar
+            echo "675786493983787ffa11550bdb7c0715679a44e1643f3ff980a529e9c822595c  $BUNDLETOOL" | sha256sum -c -
           else
             export ALLOW_UNSIGNED=1
           fi
@@ -237,6 +244,7 @@ jobs:
           if [ "$SIGNED" = true ]; then
             "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs target/android/vehiclebench.apk
             cp target/android/vehiclebench.apk "dist/vehiclebench-$TAG-android-arm64.apk"
+            cp target/android/vehiclebench.aab "dist/vehiclebench-$TAG-android-arm64.aab"
           else
             cp target/android/vehiclebench-unsigned.apk "dist/vehiclebench-$TAG-android-arm64-unsigned.apk"
           fi
@@ -244,7 +252,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: android
-          path: dist/*.apk
+          path: |
+            dist/*.apk
+            dist/*.aab
           if-no-files-found: error
 
   release:

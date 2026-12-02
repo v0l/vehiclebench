@@ -78,3 +78,25 @@ if [ -n "${RELEASE:-}" ]; then
     ! "$BT/aapt2" dump badging "$APK" | grep -q application-debuggable || { echo "release APK is debuggable" >&2; exit 1; }
 fi
 echo "built $APK"
+
+if [ -n "${BUNDLE:-}" ]; then
+    BUNDLETOOL=${BUNDLETOOL:-$HOME/.cache/agentbench-android/bundletool.jar}
+    [ -f "$BUNDLETOOL" ] || { echo "BUNDLE needs BUNDLETOOL pointing at bundletool-all.jar" >&2; exit 1; }
+    [ -n "${KEYSTORE:-}" ] || { echo "BUNDLE needs KEYSTORE" >&2; exit 1; }
+    "$BT/aapt2" link --proto-format -o "$OUT/base-proto.apk" -I "$JAR" --manifest "$OUT/AndroidManifest.xml" \
+        --min-sdk-version 26 --target-sdk-version 34 \
+        --version-code "$CODE" --version-name "$VERSION" "$OUT/res.zip"
+    rm -rf "$OUT/module"; mkdir -p "$OUT/module/manifest" "$OUT/module/dex" "$OUT/module/lib/$ABI"
+    unzip -q -o "$OUT/base-proto.apk" -d "$OUT/module"
+    mv "$OUT/module/AndroidManifest.xml" "$OUT/module/manifest/AndroidManifest.xml"
+    cp "$OUT/stage/classes.dex" "$OUT/module/dex/classes.dex"
+    cp "$LIB" "$OUT/module/lib/$ABI/"
+    rm -f "$OUT/base-module.zip" "$OUT/vehiclebench.aab"
+    (cd "$OUT/module" && zip -q -r -X "$OUT/base-module.zip" .)
+    java -jar "$BUNDLETOOL" build-bundle --modules="$OUT/base-module.zip" --output="$OUT/vehiclebench.aab"
+    ALIAS=${KEY_ALIAS:-$(keytool -list -keystore "$KEYSTORE" -storepass "$KEYSTORE_PASS" | awk -F, '/PrivateKeyEntry/{print $1; exit}')}
+    jarsigner -keystore "$KEYSTORE" -storepass "$KEYSTORE_PASS" -keypass "${KEY_PASS:-$KEYSTORE_PASS}" \
+        -sigalg SHA256withRSA -digestalg SHA-256 "$OUT/vehiclebench.aab" "$ALIAS"
+    jarsigner -verify "$OUT/vehiclebench.aab" | grep -q "jar verified" || { echo "AAB signature did not verify" >&2; exit 1; }
+    echo "built $OUT/vehiclebench.aab"
+fi
