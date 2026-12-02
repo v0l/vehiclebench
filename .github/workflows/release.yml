@@ -118,7 +118,8 @@ jobs:
               "target/i686-pc-windows-msvc/release/j2534-helper.exe" README.md LICENSE "dist/${name}/"
             (cd dist && 7z a "${name}.zip" "${name}" && rm -rf "${name}")
           else
-            cp "$bin_dir/vehiclebench" "$bin_dir/vehiclebench-app" "$bin_dir/elm-sim" "$bin_dir/libj2534_sim.so" README.md LICENSE "dist/${name}/"
+            if [ "${{ runner.os }}" = "macOS" ]; then sim_lib=libj2534_sim.dylib; else sim_lib=libj2534_sim.so; fi
+            cp "$bin_dir/vehiclebench" "$bin_dir/vehiclebench-app" "$bin_dir/elm-sim" "$bin_dir/$sim_lib" README.md LICENSE "dist/${name}/"
             (cd dist && tar czf "${name}.tar.gz" "${name}" && rm -rf "${name}")
           fi
 
