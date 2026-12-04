@@ -1,0 +1,28 @@
+[package]
+name = "linkopen"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[features]
+default = []
+ble = ["link/ble"]
+socketcan = ["isotp/socketcan", "can-net-sim/socketcan"]
+kline = ["kwp/kline"]
+
+[dependencies]
+link.workspace = true
+elm.workspace = true
+elm-sim.workspace = true
+isotp.workspace = true
+kwp.workspace = true
+kline-sim.workspace = true
+can-net-sim.workspace = true
+canif.workspace = true
+j2534.workspace = true
+xtool.workspace = true
+xtool-sim.workspace = true
+doip.workspace = true
+doip-sim.workspace = true

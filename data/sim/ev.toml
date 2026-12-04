@@ -1,0 +1,241 @@
+[network]
+name = "ev"
+description = "An invented electric car: a gateway joins the diagnostic bus to a powertrain bus with four modules"
+tester_bus = "diag"
+seed = 2
+
+[[bus]]
+name = "diag"
+bitrate = 500000
+
+[[bus]]
+name = "powertrain"
+bitrate = 500000
+
+[[module]]
+name = "gateway"
+kind = "gateway"
+[module.gateway]
+buses = ["diag", "powertrain"]
+forward = ["101", "3A0"]
+delay_ms = 0.3
+diagnostics = true
+
+[[module]]
+name = "vcu"
+kind = "engine"
+bus = "powertrain"
+request_id = "7E0"
+response_id = "7E8"
+vin = "SIMEVCAR000000001"
+ecu_name = "VCU-VehicleControl"
+calibration_ids = ["SIMEV-VCU-01"]
+answer_delay_ms = 1.5
+sessions = [1, 3]
+
+[module.security]
+level = 1
+algorithm = "add"
+constant = 0x01020304
+seed = 0xCAFE0001
+session = 3
+
+[[module.signal]]
+name = "speed"
+kind = "sine"
+min = 0
+max = 110
+period_ms = 30000
+
+[[module.signal]]
+name = "soc"
+kind = "ramp"
+min = 80
+max = 79
+period_ms = 600000
+
+[[module.pid]]
+pid = 0x0D
+signal = "speed"
+
+[[module.pid]]
+pid = 0x5B
+signal = "soc"
+scale = 0.392156862745098
+
+[[module.did]]
+id = "F187"
+text = "SIM-VCU-PART-01"
+
+[[module.did]]
+id = "F18A"
+text = "SIM-SUPPLIER-A"
+
+[[module.did]]
+id = "F18C"
+text = "SIMVCU0000007"
+
+[[module.did]]
+id = "F191"
+text = "SIM-VCU-HW-02"
+
+[[module.did]]
+id = "F195"
+text = "4.2.0"
+
+[[module.dtc]]
+code = "P0A80"
+status = 0x2C
+freeze = [{ pid = 0x0D, value = 72 }, { pid = 0x5B, value = 41 }]
+
+[module.readiness]
+supported = ["components"]
+incomplete = []
+
+[[module.broadcast]]
+id = "101"
+period_ms = 20
+[[module.broadcast.signal]]
+signal = "speed"
+start_bit = 0
+length = 16
+scale = 0.01
+
+[[module]]
+name = "bms"
+kind = "other"
+bus = "powertrain"
+request_id = "7E4"
+response_id = "7EC"
+answer_delay_ms = 3
+pending_count = 1
+pending_interval_ms = 200
+
+[[module.signal]]
+name = "pack_volts"
+kind = "random_walk"
+value = 380
+min = 360
+max = 400
+step = 0.5
+every_ms = 100
+
+[[module.signal]]
+name = "cell_temp"
+kind = "constant"
+value = 28
+
+[[module.pid]]
+pid = 0x42
+signal = "pack_volts"
+bytes = 2
+scale = 0.001
+
+[[module.did]]
+id = "F187"
+text = "SIM-BMS-PART-01"
+
+[[module.did]]
+id = "F195"
+text = "7.0.3"
+
+[[module.did]]
+id = "F197"
+text = "BMS-Battery"
+
+[[module.did]]
+id = "0200"
+signal = "pack_volts"
+bytes = 2
+scale = 0.1
+
+[[module.dtc]]
+code = "P0AFA"
+status = 0x24
+
+[[module.broadcast]]
+id = "3A0"
+period_ms = 100
+[[module.broadcast.signal]]
+signal = "pack_volts"
+start_bit = 0
+length = 16
+scale = 0.1
+[[module.broadcast.signal]]
+signal = "cell_temp"
+start_bit = 16
+length = 8
+offset = -40
+
+[[module]]
+name = "inverter"
+kind = "other"
+bus = "powertrain"
+request_id = "7E2"
+response_id = "7EA"
+protocols = ["uds"]
+answer_delay_ms = 2
+
+[[module.did]]
+id = "F187"
+text = "SIM-INV-PART-01"
+
+[[module.did]]
+id = "F191"
+text = "SIM-INV-HW-01"
+
+[[module.did]]
+id = "F195"
+text = "3.3.1"
+
+[[module.dtc]]
+code = "P0C00"
+status = 0x08
+
+[[module]]
+name = "abs"
+kind = "abs"
+bus = "powertrain"
+request_id = "7E3"
+response_id = "7EB"
+protocols = ["uds"]
+answer_delay_ms = 4
+refuse_clear = true
+
+[[module.did]]
+id = "F187"
+text = "SIM-ABS-PART-01"
+
+[[module.did]]
+id = "F18A"
+text = "SIM-SUPPLIER-C"
+
+[[module.did]]
+id = "F195"
+text = "12.4"
+
+[[module.did]]
+id = "F197"
+text = "ABS-Brakes"
+
+[[module.dtc]]
+code = "C0035"
+status = 0x09
+
+[[module]]
+name = "charger"
+kind = "body"
+bus = "powertrain"
+request_id = "7E5"
+response_id = "7ED"
+protocols = ["obd"]
+answer_delay_ms = 2.5
+
+[[module.pid]]
+pid = 0x46
+value = 22
+offset = -40
+
+[[module.dtc]]
+code = "P0562"
+status = 0x08

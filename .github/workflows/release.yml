@@ -1,0 +1,293 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag to build as a dry run (nothing is published)"
+        required: false
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+  TAG: ${{ github.event.inputs.tag || github.ref_name }}
+
+jobs:
+  check:
+    name: check the tag
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tag, workspace version and changelog
+        run: |
+          if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+'; then
+            echo "::error::'$TAG' is not a version tag like v0.1.0."
+            exit 1
+          fi
+          version=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          if [ "$TAG" != "v$version" ]; then
+            echo "::error::tag $TAG does not match the workspace version $version in Cargo.toml."
+            exit 1
+          fi
+          awk -v v="$version" '/^## \[/{p=index($0,"[" v "]")>0;next} /^\[[^]]*\]: /{p=0} p' CHANGELOG.md > notes.md
+          if ! grep -q '[^[:space:]]' notes.md; then
+            echo "::error::CHANGELOG.md has no entry for $version."
+            exit 1
+          fi
+
+  build:
+    needs: check
+    name: ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            archive: tar.gz
+          - os: ubuntu-22.04-arm
+            target: aarch64-unknown-linux-gnu
+            archive: tar.gz
+          - os: macos-15
+            target: aarch64-apple-darwin
+            archive: tar.gz
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            archive: zip
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config \
+            libudev-dev \
+            libdbus-1-dev \
+            libgl1-mesa-dev \
+            libx11-dev \
+            libxcursor-dev \
+            libxrandr-dev \
+            libxi-dev \
+            libxkbcommon-dev \
+            libwayland-dev
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release-${{ matrix.target }}
+
+      - name: Build
+        run: cargo build --release --locked -p vehiclebench -p vehiclebench-app -p elm-sim -p j2534-sim --target ${{ matrix.target }} --features vehiclebench/ble,vehiclebench-app/ble
+
+      - name: Build the 32 bit J2534 helper
+        if: runner.os == 'Windows'
+        run: cargo build --release --locked --target i686-pc-windows-msvc -p j2534 --bin j2534-helper
+
+      - name: Install cargo-deb
+        if: runner.os == 'Linux'
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deb
+
+      - name: Install WiX
+        if: runner.os == 'Windows'
+        run: dotnet tool install --global wix --version 5.0.2
+
+      - name: Package
+        shell: bash
+        run: |
+          set -euo pipefail
+          name="vehiclebench-${TAG}-${{ matrix.target }}"
+          mkdir -p "dist/${name}"
+          bin_dir="target/${{ matrix.target }}/release"
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            cp "$bin_dir/vehiclebench.exe" "$bin_dir/vehiclebench-app.exe" "$bin_dir/elm-sim.exe" "$bin_dir/j2534_sim.dll" \
+              "target/i686-pc-windows-msvc/release/j2534-helper.exe" README.md LICENSE "dist/${name}/"
+            (cd dist && 7z a "${name}.zip" "${name}" && rm -rf "${name}")
+          else
+            if [ "${{ runner.os }}" = "macOS" ]; then sim_lib=libj2534_sim.dylib; else sim_lib=libj2534_sim.so; fi
+            cp "$bin_dir/vehiclebench" "$bin_dir/vehiclebench-app" "$bin_dir/elm-sim" "$bin_dir/$sim_lib" README.md LICENSE "dist/${name}/"
+            (cd dist && tar czf "${name}.tar.gz" "${name}" && rm -rf "${name}")
+          fi
+
+      - name: Build .deb
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          cargo deb -p vehiclebench \
+            --target ${{ matrix.target }} \
+            --no-build \
+            --deb-version "${TAG#v}" \
+            --output "dist/vehiclebench-${TAG}-${{ matrix.target }}.deb"
+
+      - name: Build .dmg
+        if: runner.os == 'macOS'
+        run: |
+          set -euo pipefail
+          bin_dir="target/${{ matrix.target }}/release"
+          app="dmg/Vehiclebench.app"
+          mkdir -p "${app}/Contents/MacOS" "${app}/Contents/Resources"
+          sed "s/__VERSION__/${TAG#v}/g" packaging/macos/Info.plist > "${app}/Contents/Info.plist"
+          cp packaging/macos/icon.icns "${app}/Contents/Resources/icon.icns"
+          cp "$bin_dir/vehiclebench-app" "${app}/Contents/MacOS/"
+          codesign --force --sign - "${app}"
+          ln -s /Applications dmg/Applications
+          cp README.md LICENSE dmg/
+          hdiutil create \
+            -volname Vehiclebench \
+            -srcfolder dmg \
+            -fs HFS+ \
+            -format UDZO \
+            -ov "dist/vehiclebench-${TAG}-${{ matrix.target }}.dmg"
+
+      - name: Build .msi
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          msi_version="$(printf '%s' "${TAG#v}" | sed -E 's/[-+].*$//')"
+          wix build \
+            -arch x64 \
+            -pdbtype none \
+            -d "Version=${msi_version}" \
+            -d "BinDir=target/${{ matrix.target }}/release" \
+            -d "HelperDir=target/i686-pc-windows-msvc/release" \
+            -o "dist/vehiclebench-${TAG}-${{ matrix.target }}.msi" \
+            packaging/windows/vehiclebench.wxs
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.target }}
+          path: dist/*
+          if-no-files-found: error
+
+  android:
+    name: android
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release-android
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: SDK, build tools and NDK
+        run: |
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$sdkmanager" --licenses >/dev/null || true
+          "$sdkmanager" "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+      - run: cargo install cargo-ndk --locked
+      - name: Signing keystore
+        id: keystore
+        env:
+          SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+        run: |
+          if [ -z "$SIGNING_KEYSTORE_BASE64" ] || [ -z "$SIGNING_STORE_PASSWORD" ]; then
+            if [ "${{ github.event_name }}" = push ]; then
+              echo "::error title=Android signing::SIGNING_KEYSTORE_BASE64 or SIGNING_STORE_PASSWORD is not set, so a release cannot ship a signed APK and AAB."
+              exit 1
+            fi
+            echo "::warning title=APK not signed::SIGNING_KEYSTORE_BASE64 or SIGNING_STORE_PASSWORD is not set in this repository. The dry run builds an unsigned APK."
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "$SIGNING_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+            [ -s "$RUNNER_TEMP/release.keystore" ] || { echo "the decoded keystore is empty" >&2; exit 1; }
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Build the arm64 APK
+        env:
+          RELEASE: "1"
+          ABI: arm64-v8a
+          SIGNED: ${{ steps.keystore.outputs.signed }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+        run: |
+          if [ "$SIGNED" = true ]; then
+            export KEYSTORE="$RUNNER_TEMP/release.keystore" KEYSTORE_PASS="$SIGNING_STORE_PASSWORD"
+            export KEY_PASS="${SIGNING_KEY_PASSWORD:-$SIGNING_STORE_PASSWORD}" KEY_ALIAS="$SIGNING_KEY_ALIAS"
+            export BUNDLE=1 BUNDLETOOL="$RUNNER_TEMP/bundletool.jar"
+            curl -fsSL -o "$BUNDLETOOL" https://github.com/google/bundletool/releases/download/1.18.1/bundletool-all-1.18.1.jar
+            echo "675786493983787ffa11550bdb7c0715679a44e1643f3ff980a529e9c822595c  $BUNDLETOOL" | sha256sum -c -
+          else
+            export ALLOW_UNSIGNED=1
+          fi
+          packaging/android/build.sh
+      - name: Name the artifact
+        env:
+          SIGNED: ${{ steps.keystore.outputs.signed }}
+        run: |
+          mkdir -p dist
+          if [ "$SIGNED" = true ]; then
+            "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs target/android/vehiclebench.apk
+            cp target/android/vehiclebench.apk "dist/vehiclebench-$TAG-android-arm64.apk"
+            cp target/android/vehiclebench.aab "dist/vehiclebench-$TAG-android-arm64.aab"
+          else
+            cp target/android/vehiclebench-unsigned.apk "dist/vehiclebench-$TAG-android-arm64-unsigned.apk"
+          fi
+          rm -f "$RUNNER_TEMP/release.keystore"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: |
+            dist/*.apk
+            dist/*.aab
+          if-no-files-found: error
+
+  release:
+    needs: [build, android]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+      - name: Release notes
+        run: |
+          awk -v v="${TAG#v}" '/^## \[/{p=index($0,"[" v "]")>0;next} /^\[[^]]*\]: /{p=0} p' CHANGELOG.md > notes.md
+          grep -q '[^[:space:]]' notes.md || { echo "CHANGELOG.md has no entry for ${TAG#v}"; exit 1; }
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Source archive
+        run: |
+          mkdir -p dist
+          name=vehiclebench-${TAG}-source.tar.gz
+          git ls-files --recurse-submodules -z | tar --null -T - --transform "s,^,vehiclebench-${TAG}/," -czf "dist/$name"
+          (cd dist && sha256sum "$name" > "$name.sha256")
+      - name: Checksums
+        run: |
+          cd dist
+          sha256sum * > SHA256SUMS
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.tag || github.ref_name }}
+          body_path: notes.md
+          files: dist/*

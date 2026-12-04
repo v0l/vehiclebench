@@ -1,0 +1,12 @@
+[package]
+name = "vehiclebench-db"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+thiserror.workspace = true
+zstd = { version = "0.13", default-features = false }
+crc32fast = "1"

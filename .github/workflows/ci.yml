@@ -1,0 +1,152 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
+      CARGO_INCREMENTAL: 0
+    steps:
+      - uses: actions/checkout@v4
+      - name: Free unused runner space
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android
+      - name: System libraries for the ble feature and the app
+        run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev pkg-config libudev-dev mesa-vulkan-drivers libxkbcommon-dev libwayland-dev
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+      - name: Disk before Format
+        run: df -h
+      - name: Format
+        run: cargo fmt --all --check
+      - name: Disk after Format
+        run: df -h
+      - name: Disk before Clippy
+        run: df -h
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Disk after Clippy
+        run: df -h
+      - name: Disk before Clippy with all features
+        run: df -h
+      - name: Clippy with all features
+        run: cargo clippy --workspace --all-targets --all-features -- -D warnings
+      - name: Disk after Clippy with all features
+        run: df -h
+      - name: Disk before Test with all features
+        run: df -h
+      - name: Test with all features
+        run: cargo test --locked --workspace --all-features
+      - name: Disk after Test with all features
+        run: df -h
+      - name: Disk before Test app and cli with default features
+        run: df -h
+      - name: Test app and cli with default features
+        run: cargo test --locked -p vehiclebench -p vehiclebench-app
+      - name: Disk after Test app and cli with default features
+        run: df -h
+      - name: Kernel module for vcan
+        id: vcan
+        run: |
+          if sudo modprobe vcan 2>/dev/null; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          elif sudo apt-get install -y "linux-modules-extra-$(uname -r)" && sudo modprobe vcan; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning title=vcan skipped::no vcan kernel module for $(uname -r); scripts/vcan-test.sh was not run"
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: ISO-TP and UDS over vcan0
+        if: steps.vcan.outputs.ok == 'true'
+        run: scripts/vcan-test.sh --sudo
+      - name: Our UDS client against the iso14229 reference server on vcan0
+        if: steps.vcan.outputs.ok == 'true'
+        run: scripts/uds-reference.sh --sudo
+      - name: Disk after vcan tests
+        if: steps.vcan.outputs.ok == 'true'
+        run: df -h
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+          targets: i686-pc-windows-msvc
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: windows
+      - name: Clippy with all features
+        run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+      - name: Build the simulator DLL
+        run: cargo build --locked -p j2534-sim
+      - name: Test
+        run: cargo test --locked --workspace --exclude vehiclebench-app
+      - name: Test with the Bluetooth LE feature
+        run: cargo test --locked -p link -p vehiclebench --features ble
+      - name: Test the app library
+        run: cargo test --locked -p vehiclebench-app --lib
+      - name: CLI against elm-sim over TCP
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo build --locked -p elm-sim -p vehiclebench
+          target/debug/elm-sim.exe --listen 127.0.0.1:35000 &
+          sim=$!
+          sleep 3
+          target/debug/vehiclebench.exe --link tcp:127.0.0.1:35000 scan | tee scan.txt
+          target/debug/vehiclebench.exe --link tcp:127.0.0.1:35000 vin | tee vin.txt
+          kill $sim || true
+          grep -q "ELM327" scan.txt
+      - name: CLI against j2534_sim.dll
+        shell: bash
+        run: |
+          set -euo pipefail
+          ls target/debug/j2534_sim.dll
+          export VEHICLEBENCH_J2534_SIM_LIBRARY="$PWD/target/debug/j2534_sim.dll"
+          target/debug/vehiclebench.exe j2534 list | tee list.txt
+          grep -q "sim (vehiclebench simulator)" list.txt
+          target/debug/vehiclebench.exe --link j2534:sim vin | tee j2534-vin.txt
+      - name: 32 bit PassThru DLL through the helper process
+        shell: bash
+        run: scripts/j2534-helper-test.sh
+      - name: Screenshot Connect at 1280x800 (DX12 WARP)
+        shell: bash
+        env:
+          SCREENS_DIR: ${{ github.workspace }}/screens
+        run: cargo test --locked -p vehiclebench-app --test ui connect_to_the_simulator_shows_the_adapter -- --nocapture
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-connect-screenshot
+          path: screens/*.png
+          if-no-files-found: warn
+
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: android
+      - name: NDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;28.2.13676358"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+      - run: cargo install cargo-ndk --locked
+      - name: Clippy for Android
+        run: cargo ndk --platform 26 -t arm64-v8a clippy -p vehiclebench-app --lib -- -D warnings

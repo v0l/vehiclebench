@@ -1,0 +1,271 @@
+[network]
+name = "petrol"
+description = "A small invented petrol car: engine and automatic gearbox on one 500 kbit/s bus"
+seed = 1
+
+[[bus]]
+name = "powertrain"
+bitrate = 500000
+
+[[module]]
+name = "engine"
+kind = "engine"
+request_id = "7E0"
+response_id = "7E8"
+protocols = ["obd", "uds"]
+vin = "SIMPETROL00000001"
+ecu_name = "ECM-EngineControl"
+calibration_ids = ["SIMPET-ENG-01"]
+cvns = ["1A2B3C4D"]
+answer_delay_ms = 2
+s3_ms = 5000
+sessions = [1, 3]
+
+[module.security]
+level = 1
+algorithm = "xor"
+constant = 0x5A5A5A5A
+seed = 0x11223344
+session = 3
+
+[[module.signal]]
+name = "rpm"
+kind = "sine"
+min = 780
+max = 3200
+period_ms = 8000
+
+[[module.signal]]
+name = "speed"
+kind = "follows"
+source = "rpm"
+factor = 0.025
+offset = -19
+
+[[module.signal]]
+name = "coolant"
+kind = "ramp"
+min = 20
+max = 90
+period_ms = 600000
+
+[[module.signal]]
+name = "load"
+kind = "random_walk"
+value = 30
+min = 10
+max = 80
+step = 2
+every_ms = 200
+
+[[module.pid]]
+pid = 0x04
+signal = "load"
+scale = 0.392156862745098
+
+[[module.pid]]
+pid = 0x05
+signal = "coolant"
+offset = -40
+
+[[module.pid]]
+pid = 0x0C
+signal = "rpm"
+bytes = 2
+scale = 0.25
+
+[[module.pid]]
+pid = 0x0D
+signal = "speed"
+
+[[module.pid]]
+pid = 0x0F
+value = 25
+offset = -40
+
+[[module.pid]]
+pid = 0x11
+value = 18
+scale = 0.392156862745098
+
+[[module.did]]
+id = "F187"
+text = "SIM-ENG-PART-01"
+
+[[module.did]]
+id = "F18A"
+text = "SIM-SUPPLIER-A"
+
+[[module.did]]
+id = "F191"
+text = "SIM-ENG-HW-03"
+
+[[module.did]]
+id = "F18C"
+text = "SIMENG0000001"
+
+[[module.did]]
+id = "F195"
+text = "1.0.0"
+
+[[module.did]]
+id = "F442"
+hex = "3138"
+
+[[module.dtc]]
+code = "P0301"
+status = 0x2F
+snapshot = "0101F40C1AF8"
+freeze = [{ pid = 0x0C, value = 1726 }, { pid = 0x05, value = 85 }, { pid = 0x04, value = 62 }, { pid = 0x0D, value = 48 }]
+extended = [{ record = 1, hex = "05" }]
+
+[[module.dtc]]
+code = "P0420"
+status = 0x08
+permanent = true
+freeze = [{ pid = 0x0C, value = 2250 }, { pid = 0x05, value = 91 }, { pid = 0x11, value = 21 }]
+
+[module.readiness]
+ignition = "spark"
+supported = ["misfire", "fuel", "components", "catalyst", "evap", "oxygen sensor", "oxygen heater", "egr vvt"]
+incomplete = ["evap"]
+this_cycle = ["evap", "catalyst", "oxygen sensor"]
+
+[[module.test]]
+mid = 0x01
+tid = 0x01
+uas = 0x0A
+value = 450
+min = 400
+max = 600
+
+[[module.test]]
+mid = 0x01
+tid = 0x05
+uas = 0x10
+value = 72
+min = 0
+max = 100
+
+[[module.test]]
+mid = 0x21
+tid = 0x80
+uas = 0x01
+value = 230
+min = 300
+max = 65535
+
+[[module.test]]
+mid = 0x21
+tid = 0x81
+uas = 0x96
+value = -12.5
+min = -40
+max = 50
+
+[[module.test]]
+mid = 0xA2
+tid = 0x0B
+uas = 0x24
+value = 14
+min = 0
+max = 10
+
+[[module.test]]
+mid = 0xA3
+tid = 0x0B
+uas = 0x24
+value = 0
+min = 0
+max = 10
+
+[[module.broadcast]]
+id = "0C9"
+period_ms = 10
+[[module.broadcast.signal]]
+signal = "rpm"
+start_bit = 0
+length = 16
+scale = 0.25
+[[module.broadcast.signal]]
+signal = "coolant"
+start_bit = 16
+length = 8
+offset = -40
+
+[[module.broadcast]]
+id = "3E9"
+period_ms = 100
+jitter_ms = 1
+[[module.broadcast.signal]]
+signal = "speed"
+start_bit = 7
+length = 16
+byte_order = "big"
+scale = 0.01
+
+[[module]]
+name = "gearbox"
+kind = "transmission"
+request_id = "7E1"
+response_id = "7E9"
+protocols = ["obd", "uds"]
+calibration_ids = ["SIMPET-TCU-01"]
+answer_delay_ms = 6
+pending_count = 1
+pending_interval_ms = 400
+sessions = [1, 3]
+clear_needs_extended = true
+s3_ms = 4000
+
+[[module.signal]]
+name = "fluid"
+kind = "constant"
+value = 72
+
+[[module.signal]]
+name = "gear"
+kind = "constant"
+value = 3
+
+[[module.pid]]
+pid = 0x05
+signal = "fluid"
+offset = -40
+
+[[module.did]]
+id = "F187"
+text = "SIM-TCU-PART-01"
+
+[[module.did]]
+id = "F18A"
+text = "SIM-SUPPLIER-B"
+
+[[module.did]]
+id = "F18C"
+text = "SIMTCU0000042"
+
+[[module.did]]
+id = "F197"
+text = "TCU-Gearbox"
+
+[[module.did]]
+id = "F195"
+text = "2.1.0"
+
+[[module.did]]
+id = "0100"
+signal = "gear"
+bytes = 1
+
+[[module.dtc]]
+code = "P0700"
+status = 0x09
+
+[[module.broadcast]]
+id = "1F5"
+period_ms = 20
+[[module.broadcast.signal]]
+signal = "gear"
+start_bit = 0
+length = 4

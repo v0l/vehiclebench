@@ -1,0 +1,562 @@
+[network]
+name = "workshop"
+description = "An invented car with 29 control units: five on the OBD port bus, eight on a chassis bus and sixteen on a body bus, each far bus behind its own gateway"
+tester_bus = "diag"
+seed = 31
+
+[[bus]]
+name = "diag"
+bitrate = 500000
+
+[[bus]]
+name = "chassis"
+bitrate = 500000
+
+[[bus]]
+name = "body"
+bitrate = 125000
+
+[[module]]
+name = "chassis_gateway"
+kind = "gateway"
+[module.gateway]
+buses = ["diag", "chassis"]
+delay_ms = 0.2
+diagnostics = true
+
+[[module]]
+name = "body_gateway"
+kind = "gateway"
+[module.gateway]
+buses = ["diag", "body"]
+delay_ms = 0.3
+diagnostics = true
+
+[[module]]
+name = "engine"
+kind = "engine"
+bus = "diag"
+request_id = "7E0"
+response_id = "7E8"
+vin = "SIMWORKSHOP000001"
+ecu_name = "ECM-Engine"
+calibration_ids = ["SIMWS-ENG-01"]
+answer_delay_ms = 1.5
+
+[[module.pid]]
+pid = 0x05
+value = 90
+offset = -40
+
+[[module.did]]
+id = "F187"
+text = "WS-ENG-1001"
+
+[[module.did]]
+id = "F18A"
+text = "SIM-SUPPLIER-A"
+
+[[module.did]]
+id = "F18C"
+text = "WSENG00001"
+
+[[module.did]]
+id = "F191"
+text = "WS-ENG-HW-1"
+
+[[module.did]]
+id = "F195"
+text = "10.2.1"
+
+[[module.dtc]]
+code = "P0301"
+status = 0x2F
+
+[[module.dtc]]
+code = "P0420"
+status = 0x08
+
+[[module]]
+name = "gearbox"
+kind = "transmission"
+bus = "diag"
+request_id = "7E1"
+response_id = "7E9"
+answer_delay_ms = 2
+
+[[module.did]]
+id = "F187"
+text = "WS-TCU-1002"
+
+[[module.did]]
+id = "F195"
+text = "4.0.7"
+
+[[module.did]]
+id = "F197"
+text = "TCU-Automatic"
+
+[[module]]
+name = "inverter"
+kind = "other"
+bus = "diag"
+request_id = "7E2"
+response_id = "7EA"
+protocols = ["uds"]
+answer_delay_ms = 2
+
+[[module.did]]
+id = "F187"
+text = "WS-INV-1003"
+
+[[module.did]]
+id = "F197"
+text = "INV-Motor"
+
+[[module]]
+name = "bms"
+kind = "other"
+bus = "diag"
+request_id = "7E4"
+response_id = "7EC"
+answer_delay_ms = 3
+pending_count = 1
+pending_interval_ms = 100
+
+[[module.did]]
+id = "F187"
+text = "WS-BMS-1004"
+
+[[module.did]]
+id = "F195"
+text = "2.2.0"
+
+[[module.did]]
+id = "F197"
+text = "BMS-Battery"
+
+[[module.dtc]]
+code = "P0AFA"
+status = 0x04
+
+[[module]]
+name = "charger"
+kind = "body"
+bus = "diag"
+request_id = "7E5"
+response_id = "7ED"
+protocols = ["obd"]
+ecu_name = "OBC-Charger"
+answer_delay_ms = 2
+
+[[module.pid]]
+pid = 0x46
+value = 21
+offset = -40
+
+[[module.dtc]]
+code = "P0562"
+status = 0x08
+
+[[module]]
+name = "abs"
+kind = "abs"
+bus = "chassis"
+request_id = "730"
+response_id = "738"
+functional_id = "6FF"
+protocols = ["uds"]
+answer_delay_ms = 2
+
+[[module.did]]
+id = "F187"
+text = "WS-ABS-2001"
+
+[[module.did]]
+id = "F18A"
+text = "SIM-SUPPLIER-C"
+
+[[module.did]]
+id = "F195"
+text = "8.1"
+
+[[module.did]]
+id = "F197"
+text = "ABS-ESC"
+
+[[module.dtc]]
+code = "C0035"
+status = 0x09
+
+[[module]]
+name = "steering"
+kind = "other"
+bus = "chassis"
+request_id = "731"
+response_id = "739"
+functional_id = "6FF"
+protocols = ["uds"]
+
+[[module.did]]
+id = "F187"
+text = "WS-EPS-2002"
+
+[[module]]
+name = "airbag"
+kind = "airbag"
+bus = "chassis"
+request_id = "732"
+response_id = "73A"
+functional_id = "6FF"
+protocols = ["uds"]
+
+[[module.did]]
+id = "F187"
+text = "WS-SRS-2003"
+
+[[module.did]]
+id = "F18C"
+text = "WSSRS00077"
+extended_only = true
+
+[[module.did]]
+id = "F197"
+text = "SRS-Airbag"
+
+[[module]]
+name = "park_brake"
+kind = "other"
+bus = "chassis"
+request_id = "733"
+response_id = "73B"
+functional_id = "6FF"
+protocols = ["uds"]
+
+[[module.did]]
+id = "F195"
+text = "1.0.3"
+
+[[module]]
+name = "suspension"
+kind = "other"
+bus = "chassis"
+request_id = "734"
+response_id = "73C"
+functional_id = "6FF"
+protocols = ["uds"]
+
+[[module]]
+name = "tpms"
+kind = "other"
+bus = "chassis"
+request_id = "735"
+response_id = "73D"
+functional_id = "6FF"
+protocols = ["uds"]
+
+[[module.did]]
+id = "F187"
+text = "WS-TPM-2006"
+
+[[module.did]]
+id = "F197"
+text = "TPMS-Tyres"
+
+[[module]]
+name = "body_control"
+kind = "body"
+bus = "body"
+request_id = "740"
+response_id = "748"
+functional_id = "6FF"
+protocols = ["uds"]
+
+[[module.did]]
+id = "F187"
+text = "WS-BCM-3001"
+
+[[module.did]]
+id = "F18A"
+text = "SIM-SUPPLIER-B"
+
+[[module.did]]
+id = "F191"
+text = "WS-BCM-HW-2"
+
+[[module.did]]
+id = "F195"
+text = "5.5.0"
+
+[[module.did]]
+id = "F197"
+text = "BCM-Body"
+
+[[module]]
+name = "door_front_left"
+kind = "body"
+bus = "body"
+request_id = "741"
+response_id = "749"
+functional_id = "6FF"
+protocols = ["uds"]
+
+[[module.did]]
+id = "F187"
+text = "WS-DFL-3002"
+
+[[module]]
+name = "door_front_right"
+kind = "body"
+bus = "body"
+request_id = "742"
+response_id = "74A"
+functional_id = "6FF"
+protocols = ["uds"]
+
+[[module.did]]
+id = "F187"
+text = "WS-DFR-3003"
+
+[[module.dtc]]
+code = "B1001"
+status = 0x08
+
+[[module]]
+name = "door_rear_left"
+kind = "body"
+bus = "body"
+request_id = "743"
+response_id = "74B"
+functional_id = "6FF"
+protocols = ["kwp"]
+
+[[module.did]]
+id = "F187"
+text = "WS-DRL-3004"
+
+[[module.did]]
+id = "F197"
+text = "DRL-Door"
+
+[[module.dtc]]
+code = "B1300"
+status = 0x22
+
+[[module]]
+name = "climate"
+kind = "body"
+bus = "body"
+request_id = "744"
+response_id = "74C"
+functional_id = "6FF"
+protocols = ["uds"]
+
+[[module.did]]
+id = "F187"
+text = "WS-HVAC-3005"
+
+[[module.did]]
+id = "F195"
+text = "3.1.4"
+
+[[module.dtc]]
+code = "B1200"
+status = 0x24
+
+[[module]]
+name = "seats"
+kind = "body"
+bus = "body"
+request_id = "745"
+response_id = "74D"
+functional_id = "6FF"
+protocols = ["uds"]
+
+[[module.did]]
+id = "F197"
+text = "SEAT-Memory"
+
+[[module]]
+name = "lights"
+kind = "body"
+bus = "body"
+request_id = "746"
+response_id = "74E"
+functional_id = "6FF"
+protocols = ["uds"]
+
+[[module.did]]
+id = "F187"
+text = "WS-LGT-3008"
+
+[[module]]
+name = "instrument"
+kind = "body"
+bus = "body"
+request_id = "747"
+response_id = "74F"
+functional_id = "6FF"
+protocols = ["uds"]
+
+[[module.did]]
+id = "F187"
+text = "WS-IPC-3009"
+
+[[module.did]]
+id = "F195"
+text = "9.9.2"
+
+[[module.did]]
+id = "F197"
+text = "IPC-Cluster"
+
+[[module.dtc]]
+code = "U0100"
+status = 0x08
+
+[[module]]
+name = "radio"
+kind = "body"
+bus = "body"
+request_id = "750"
+response_id = "758"
+functional_id = "6FF"
+protocols = ["uds"]
+
+[[module.did]]
+id = "F187"
+text = "WS-RAD-3010"
+
+[[module]]
+name = "telematics"
+kind = "body"
+bus = "body"
+request_id = "751"
+response_id = "759"
+functional_id = "6FF"
+protocols = ["uds"]
+
+[[module.did]]
+id = "F187"
+text = "WS-TEL-3011"
+
+[[module.did]]
+id = "F195"
+text = "0.9.1"
+
+[[module]]
+name = "camera"
+kind = "body"
+bus = "body"
+request_id = "752"
+response_id = "75A"
+functional_id = "6FF"
+protocols = ["uds"]
+
+[[module.did]]
+id = "F197"
+text = "CAM-Rear"
+
+[[module]]
+name = "sunroof"
+kind = "body"
+bus = "body"
+request_id = "753"
+response_id = "75B"
+functional_id = "6FF"
+protocols = ["uds"]
+online = false
+
+[[module.did]]
+id = "F187"
+text = "WS-SUN-3013"
+
+[[module]]
+name = "mirrors"
+kind = "body"
+bus = "body"
+request_id = "754"
+response_id = "75C"
+functional_id = "6FF"
+protocols = ["uds"]
+
+[[module.did]]
+id = "F187"
+text = "WS-MIR-3014"
+
+[[module]]
+name = "wipers"
+kind = "body"
+bus = "body"
+request_id = "755"
+response_id = "75D"
+functional_id = "6FF"
+protocols = ["uds"]
+
+[[module.did]]
+id = "F197"
+text = "WIPER-Rain"
+
+[[module]]
+name = "alarm"
+kind = "body"
+bus = "body"
+request_id = "756"
+response_id = "75E"
+functional_id = "6FF"
+protocols = ["uds"]
+
+[[module.did]]
+id = "F187"
+text = "WS-ALM-3016"
+
+[[module.dtc]]
+code = "B1500"
+status = 0x2F
+
+[[module]]
+name = "keyless"
+kind = "body"
+bus = "body"
+request_id = "757"
+response_id = "75F"
+functional_id = "6FF"
+protocols = ["uds"]
+
+[[module.did]]
+id = "F187"
+text = "WS-KEY-3017"
+
+[[module.did]]
+id = "F195"
+text = "2.0.0"
+
+[[module]]
+name = "parking"
+kind = "other"
+bus = "chassis"
+request_id = "736"
+response_id = "73E"
+functional_id = "6FF"
+protocols = ["uds"]
+
+[[module.did]]
+id = "F187"
+text = "WS-PDC-2007"
+
+[[module]]
+name = "lane_assist"
+kind = "other"
+bus = "chassis"
+request_id = "737"
+response_id = "73F"
+functional_id = "6FF"
+protocols = ["uds"]
+
+[[module.did]]
+id = "F197"
+text = "LKA-Camera"
+
+[[module.did]]
+id = "F195"
+text = "6.0.2"

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Vehiclebench
+GenericName=Vehicle Diagnostic Tool
+Comment=Fault codes, live data and coding over ELM327, K-line, CAN, J2534 and XTOOL
+Exec=vehiclebench-app
+Icon=vehiclebench
+StartupWMClass=vehiclebench
+Terminal=false
+Categories=Utility;
+Keywords=obd;elm327;can;uds;kwp;j2534;diagnostics;

@@ -1,0 +1,65 @@
+[profile]
+name = "Simulator pull log"
+rate_ms = 100
+link = "can"
+request = "7E0"
+response = "7E8"
+
+[[channel]]
+name = "rpm"
+role = "rpm"
+pid = 0x0C
+
+[[channel]]
+name = "throttle"
+role = "throttle"
+pid = 0x11
+
+[[channel]]
+name = "boost"
+role = "boost"
+pid = 0x0B
+
+[[channel]]
+name = "lambda"
+role = "lambda"
+pid = 0x24
+
+[[channel]]
+name = "lambda target"
+role = "lambda_target"
+pid = 0x44
+
+[[channel]]
+name = "ignition"
+role = "ignition"
+pid = 0x0E
+
+[[channel]]
+name = "knock retard"
+role = "knock"
+did = "F4A0"
+scale = 0.1
+unit = "degrees"
+
+[[channel]]
+name = "injector duty"
+role = "injector_duty"
+did = "F4A1"
+scale = 0.1
+unit = "%"
+
+[[channel]]
+name = "iat"
+role = "iat"
+pid = 0x0F
+
+[[channel]]
+name = "coolant"
+role = "coolant"
+pid = 0x05
+
+[[channel]]
+name = "fuel pressure"
+role = "fuel_pressure"
+pid = 0x23

@@ -1,0 +1,21 @@
+[package]
+name = "kwp"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[features]
+default = []
+kline = ["dep:serialport", "dep:link"]
+
+[dependencies]
+obd.workspace = true
+thiserror.workspace = true
+serialport = { workspace = true, optional = true }
+link = { workspace = true, optional = true }
+
+[dev-dependencies]
+kline-sim.workspace = true
+serialport.workspace = true

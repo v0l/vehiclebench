@@ -1,0 +1,56 @@
+[package]
+name = "vehiclebench-mcp"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[features]
+default = ["http"]
+http = ["rmcp/transport-streamable-http-server", "dep:axum", "dep:tokio-util"]
+
+[dependencies]
+link.workspace = true
+linkopen.workspace = true
+xtool.workspace = true
+doip.workspace = true
+doip-sim.workspace = true
+elm.workspace = true
+obd.workspace = true
+uds.workspace = true
+isotp.workspace = true
+battery.workspace = true
+modules.workspace = true
+canif.workspace = true
+j2534.workspace = true
+elm-sim.workspace = true
+can-net-sim.workspace = true
+serialport.workspace = true
+thiserror.workspace = true
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+schemars = "1"
+rmcp = { version = "3.2", default-features = false, features = [
+    "server",
+    "schemars",
+    "transport-io",
+] }
+tokio = { workspace = true, features = ["io-std", "net"] }
+axum = { version = "0.8", default-features = false, features = [
+    "http1",
+    "tokio",
+], optional = true }
+tokio-util = { version = "0.7", optional = true }
+
+[dev-dependencies]
+vehiclebench-db.workspace = true
+tempfile = "3"
+rmcp = { version = "3.2", default-features = false, features = [
+    "server",
+    "client",
+    "schemars",
+    "transport-io",
+    "transport-streamable-http-server",
+    "transport-streamable-http-client-reqwest",
+] }

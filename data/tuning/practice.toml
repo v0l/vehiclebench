@@ -1,0 +1,169 @@
+title = "Practice ECU"
+description = "A made up petrol ECU for learning the map editor. Its image is built by the app, it comes from no car."
+
+[ident]
+address = 0x00
+text = "PRACTICE"
+
+[[axes]]
+name = "rpm"
+units = "1/min"
+count = 8
+min = 0.0
+max = 10000.0
+layout = { address = 0x60, data_type = "u16", endian = "big" }
+
+[[axes]]
+name = "load"
+units = "%"
+values = [20.0, 40.0, 60.0, 80.0, 100.0, 120.0]
+
+[[axes]]
+name = "coolant"
+units = "C"
+values = [-20.0, -10.0, 0.0, 10.0, 20.0, 40.0, 60.0, 80.0]
+
+[[axes]]
+name = "battery"
+units = "V"
+values = [9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0]
+
+[[axes]]
+name = "gear"
+values = [1.0, 2.0, 3.0, 4.0]
+
+[[axes]]
+name = "mode"
+labels = ["normal", "sport"]
+
+[[parameters]]
+name = "Rev limit"
+description = "Engine speed where the fuel is cut"
+categories = ["Limits"]
+units = "1/min"
+min = 3000.0
+max = 9000.0
+soft_max = 7200.0
+layout = { address = 0x10, data_type = "u16", endian = "big" }
+
+[[parameters]]
+name = "Idle target"
+description = "Engine speed the idle control holds when warm"
+categories = ["Idle"]
+units = "1/min"
+scaling = { factor = 10.0 }
+min = 500.0
+max = 1500.0
+layout = { address = 0x12, data_type = "u8", endian = "big" }
+
+[[parameters]]
+name = "Overtemp threshold"
+description = "Coolant temperature where power is pulled back"
+categories = ["Protection"]
+units = "C"
+min = 80.0
+max = 130.0
+layout = { address = 0x14, data_type = "i16", endian = "big" }
+
+[[parameters]]
+name = "Injector dead time"
+description = "Time the injector takes to open, by battery voltage"
+categories = ["Fuel"]
+units = "ms"
+scaling = { factor = 0.001 }
+min = 0.0
+max = 3.0
+layout = { address = 0x20, data_type = "u16", endian = "big" }
+axes = ["battery"]
+
+[[parameters]]
+name = "Warm up enrichment"
+description = "Extra fuel while the engine is cold"
+categories = ["Fuel"]
+units = "%"
+scaling = { factor = 0.5 }
+min = 0.0
+max = 100.0
+layout = { address = 0x40, data_type = "u8", endian = "big" }
+axes = ["coolant"]
+
+[[parameters]]
+name = "Fuel map"
+description = "Base injection time by engine speed and load"
+categories = ["Fuel"]
+units = "ms"
+scaling = { factor = 0.01 }
+min = 0.0
+max = 25.0
+soft_max = 18.0
+layout = { address = 0x80, data_type = "u16", endian = "big" }
+axes = ["rpm", "load"]
+
+[[parameters]]
+name = "Ignition map"
+description = "Spark advance by engine speed and load"
+categories = ["Ignition"]
+units = "deg"
+scaling = { factor = 0.5 }
+min = -10.0
+max = 45.0
+soft_max = 40.0
+layout = { address = 0x100, data_type = "i8", endian = "big" }
+axes = ["rpm", "load"]
+
+[[parameters]]
+name = "Knock retard map"
+description = "Spark taken away when knock is heard"
+categories = ["Ignition", "Protection"]
+units = "deg"
+scaling = { factor = 0.25 }
+min = 0.0
+max = 15.0
+layout = { address = 0x140, data_type = "u8", endian = "big" }
+axes = ["rpm", "load"]
+
+[[parameters]]
+name = "Boost target"
+description = "Manifold pressure the turbo control aims for, by speed, gear and drive mode"
+categories = ["Boost"]
+units = "kPa"
+min = 90.0
+max = 250.0
+soft_max = 220.0
+layout = { address = 0x180, data_type = "u8", endian = "big" }
+axes = ["rpm", "gear", "mode"]
+
+[[parameters]]
+name = "Wastegate duty"
+description = "Base wastegate duty by engine speed"
+categories = ["Boost"]
+units = "%"
+scaling = { factor = 0.5 }
+min = 0.0
+max = 100.0
+layout = { address = 0x1D0, data_type = "u8", endian = "big" }
+axes = ["rpm"]
+
+[[switches]]
+name = "Lambda protection"
+description = "Adds fuel when the exhaust runs hot"
+categories = ["Protection"]
+address = 0x1F0
+on = [0x01]
+off = [0x00]
+
+[[checksums]]
+name = "Main sum"
+family = "sum16"
+start = 0x00
+end = 0x3F0
+address = 0x3F0
+width = 2
+complement = 0x3F2
+
+[[checksums]]
+name = "Main CRC"
+family = "crc32"
+start = 0x00
+end = 0x3F0
+address = 0x3F4

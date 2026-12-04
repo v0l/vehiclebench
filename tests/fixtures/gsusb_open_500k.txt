@@ -1,0 +1,7 @@
+# gs_usb open sequence at 500 kbit/s on a 170 MHz device, produced by the canif-sim recorder and checked by hand against the Linux gs_usb driver structs, not captured from real hardware
+ctrl-out 00 0001 efbe0000
+ctrl-in 05 0001 000000000200000001000000
+ctrl-in 04 0000 0305000080fe210a0100000000010000010000008000000080000000010000000002000001000000
+ctrl-out 01 0000 000000003a000000090000000900000005000000
+ctrl-out 02 0000 0100000000000000
+ctrl-out 02 0000 0000000000000000

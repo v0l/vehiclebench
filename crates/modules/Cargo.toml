@@ -1,0 +1,23 @@
+[package]
+name = "modules"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+link.workspace = true
+elm.workspace = true
+obd.workspace = true
+isotp.workspace = true
+uds.workspace = true
+thiserror.workspace = true
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = { version = "1", default-features = false, features = ["parse", "serde"] }
+
+[dev-dependencies]
+elm-sim.workspace = true
+can-net-sim.workspace = true
+serde_json = "1"

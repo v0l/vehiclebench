@@ -1,0 +1,8 @@
+kind = "lambda_protection"
+title = "Lambda protection"
+protection = true
+match = ["lambda protection", "lambda limit", "enrichment protection", "lambda bauteilschutz"]
+
+[[physical]]
+units = ["lambda", "λ"]
+min = 0.0

@@ -1,0 +1,21 @@
+[package]
+name = "writes"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+isotp.workspace = true
+uds.workspace = true
+elm.workspace = true
+link.workspace = true
+calib.workspace = true
+serde = { version = "1", features = ["derive"] }
+toml = { version = "1", default-features = false, features = ["parse", "display", "serde"] }
+
+[dev-dependencies]
+elm-sim.workspace = true
+can-net-sim.workspace = true
+tempfile = "3"

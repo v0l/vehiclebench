@@ -1,0 +1,208 @@
+[profile]
+id = "workshop-example"
+name = "Example: three buses and 30 modules"
+description = "An invented layout to show a large car: the OBD port bus with the legislated range, and a chassis and a body bus each behind a gateway on 7xx ids outside 7E0 to 7EF. Matches the shipped workshop simulator network. No maker data."
+network = "workshop"
+
+[[bus]]
+name = "diagnostic"
+note = "the OBD port"
+
+[[bus]]
+name = "chassis"
+note = "behind the chassis gateway"
+
+[[bus]]
+name = "body"
+note = "behind the body gateway, 125 kbit/s"
+
+[[gateway]]
+name = "chassis gateway"
+from = "diagnostic"
+to = "chassis"
+
+[[gateway]]
+name = "body gateway"
+from = "diagnostic"
+to = "body"
+
+[[module]]
+name = "engine"
+request = "7E0"
+response = "7E8"
+bus = "diagnostic"
+
+[[module]]
+name = "gearbox"
+request = "7E1"
+response = "7E9"
+bus = "diagnostic"
+
+[[module]]
+name = "inverter"
+request = "7E2"
+response = "7EA"
+bus = "diagnostic"
+
+[[module]]
+name = "battery"
+request = "7E4"
+response = "7EC"
+bus = "diagnostic"
+
+[[module]]
+name = "charger"
+request = "7E5"
+response = "7ED"
+bus = "diagnostic"
+
+[[module]]
+name = "brakes"
+request = "730"
+response = "738"
+bus = "chassis"
+
+[[module]]
+name = "steering"
+request = "731"
+response = "739"
+bus = "chassis"
+
+[[module]]
+name = "airbag"
+request = "732"
+response = "73A"
+bus = "chassis"
+session = "extended"
+
+[[module]]
+name = "park brake"
+request = "733"
+response = "73B"
+bus = "chassis"
+
+[[module]]
+name = "suspension"
+request = "734"
+response = "73C"
+bus = "chassis"
+
+[[module]]
+name = "tyre pressure"
+request = "735"
+response = "73D"
+bus = "chassis"
+
+[[module]]
+name = "parking aid"
+request = "736"
+response = "73E"
+bus = "chassis"
+
+[[module]]
+name = "lane assist"
+request = "737"
+response = "73F"
+bus = "chassis"
+
+[[module]]
+name = "body control"
+request = "740"
+response = "748"
+bus = "body"
+
+[[module]]
+name = "front left door"
+request = "741"
+response = "749"
+bus = "body"
+
+[[module]]
+name = "front right door"
+request = "742"
+response = "74A"
+bus = "body"
+
+[[module]]
+name = "rear left door"
+request = "743"
+response = "74B"
+bus = "body"
+
+[[module]]
+name = "climate"
+request = "744"
+response = "74C"
+bus = "body"
+
+[[module]]
+name = "seats"
+request = "745"
+response = "74D"
+bus = "body"
+
+[[module]]
+name = "lights"
+request = "746"
+response = "74E"
+bus = "body"
+
+[[module]]
+name = "instruments"
+request = "747"
+response = "74F"
+bus = "body"
+
+[[module]]
+name = "radio"
+request = "750"
+response = "758"
+bus = "body"
+
+[[module]]
+name = "telematics"
+request = "751"
+response = "759"
+bus = "body"
+
+[[module]]
+name = "camera"
+request = "752"
+response = "75A"
+bus = "body"
+
+[[module]]
+name = "sunroof"
+request = "753"
+response = "75B"
+bus = "body"
+
+[[module]]
+name = "mirrors"
+request = "754"
+response = "75C"
+bus = "body"
+
+[[module]]
+name = "wipers"
+request = "755"
+response = "75D"
+bus = "body"
+
+[[module]]
+name = "alarm"
+request = "756"
+response = "75E"
+bus = "body"
+
+[[module]]
+name = "keyless entry"
+request = "757"
+response = "75F"
+bus = "body"
+
+[[module]]
+name = "head up display"
+request = "760"
+response = "768"
+bus = "body"

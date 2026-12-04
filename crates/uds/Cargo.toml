@@ -1,0 +1,17 @@
+[package]
+name = "uds"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+isotp.workspace = true
+obd.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+elm.workspace = true
+elm-sim.workspace = true
+link.workspace = true

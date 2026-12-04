@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Hand written for the calib tests. Synthetic, not from any car. -->
+<roms>
+  <rom>
+    <romid>
+      <xmlid>TESTBASE</xmlid>
+      <make>Test</make>
+      <model>Bench</model>
+    </romid>
+    <table type="3D" name="Boost target" category="Boost" storagetype="uint8" endian="big" sizex="3" sizey="2" userlevel="1">
+      <scaling units="kPa" expression="(x*.5)-10" to_byte="(x+10)/.5" format="0.0" fineincrement=".5" coarseincrement="1" />
+      <table type="X Axis" name="Throttle" storagetype="uint16" endian="little">
+        <scaling units="%" expression="x/10" to_byte="x*10" format="0.0" />
+      </table>
+      <table type="Y Axis" name="Engine speed" storagetype="uint16" endian="big">
+        <scaling units="RPM" expression="x" to_byte="x" format="#" />
+      </table>
+      <description>Target boost by throttle and speed</description>
+    </table>
+    <table type="2D" name="Coolant comp" category="Fuel" storagetype="int8" endian="big" sizey="3" userlevel="2">
+      <scaling units="%" expression="x" to_byte="x" format="0" />
+      <table type="Static Y Axis" name="Coolant (C)" sizey="3">
+        <data>-20</data>
+        <data>20</data>
+        <data>90</data>
+      </table>
+    </table>
+    <table type="1D" name="Injector size" category="Fuel" storagetype="float" endian="little" userlevel="1">
+      <scaling units="cc/min" expression="x" to_byte="x" format="0.0" />
+    </table>
+    <table type="2D" name="Idle by gear" category="Idle" storagetype="uint16" endian="big" sizey="2">
+      <scaling units="RPM" expression="x" to_byte="x" format="#" />
+      <table type="Static Y Axis" name="Gear" sizey="2">
+        <data>neutral</data>
+        <data>drive</data>
+      </table>
+    </table>
+    <table type="Switch" name="Limiter off" category="Limits" sizey="1">
+      <description>Disables the speed limiter</description>
+      <state name="on" data="28" />
+      <state name="off" data="29" />
+    </table>
+    <table type="Switch" name="DTC fix" category="OBD-II" sizey="2">
+      <state name="on" data="27 4C" />
+      <state name="off" data="27 4C" />
+    </table>
+    <table type="3D" name="Flipped" storagetype="uint8" sizex="2" sizey="2" flipx="true">
+      <scaling expression="x" to_byte="x" />
+      <table type="X Axis" name="a" storagetype="uint8"><scaling expression="x" to_byte="x" /></table>
+      <table type="Y Axis" name="b" storagetype="uint8"><scaling expression="x" to_byte="x" /></table>
+    </table>
+  </rom>
+  <rom base="TESTBASE">
+    <romid>
+      <xmlid>TEST0001</xmlid>
+      <internalidaddress>0</internalidaddress>
+      <internalidstring>TEST0001</internalidstring>
+      <year>2024</year>
+    </romid>
+    <table name="Boost target" storageaddress="0x20">
+      <table type="X Axis" storageaddress="0x10" />
+      <table type="Y Axis" storageaddress="0x16" />
+    </table>
+    <table name="Coolant comp" storageaddress="0x30" />
+    <table name="Injector size" storageaddress="0x34" />
+    <table name="Idle by gear" storageaddress="0x44" />
+    <table name="Limiter off" storageaddress="0x3C" />
+    <table name="Flipped" storageaddress="0x40" />
+    <table name="DTC fix" storageaddress="0x48">
+      <state name="off" data="FA 00" />
+    </table>
+  </rom>
+</roms>

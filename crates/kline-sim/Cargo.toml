@@ -1,0 +1,11 @@
+[package]
+name = "kline-sim"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+kwp.workspace = true
+obd.workspace = true

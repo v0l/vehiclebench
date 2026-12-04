@@ -1,0 +1,49 @@
+[profile]
+name = "Generic OBD-II tuning log"
+rate_ms = 250
+link = "elm"
+
+[[channel]]
+name = "rpm"
+role = "rpm"
+pid = 0x0C
+
+[[channel]]
+name = "load"
+role = "load"
+pid = 0x04
+
+[[channel]]
+name = "throttle"
+role = "throttle"
+pid = 0x11
+
+[[channel]]
+name = "boost"
+role = "boost"
+pid = 0x0B
+
+[[channel]]
+name = "lambda"
+role = "lambda"
+pid = 0x24
+
+[[channel]]
+name = "ignition"
+role = "ignition"
+pid = 0x0E
+
+[[channel]]
+name = "iat"
+role = "iat"
+pid = 0x0F
+
+[[channel]]
+name = "coolant"
+role = "coolant"
+pid = 0x05
+
+[[channel]]
+name = "fuel pressure"
+role = "fuel_pressure"
+pid = 0x23

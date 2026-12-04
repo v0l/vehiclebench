@@ -1,0 +1,162 @@
+[network]
+name = "pull"
+description = "An invented turbo petrol engine that repeats a 20 second loop with two wide open pulls: the first has a knock event, the second runs lean with a fuel pressure drop"
+seed = 5
+
+[[bus]]
+name = "powertrain"
+bitrate = 500000
+
+[[module]]
+name = "engine"
+kind = "engine"
+request_id = "7E0"
+response_id = "7E8"
+protocols = ["obd", "uds"]
+vin = "SIMPULL0000000001"
+ecu_name = "ECM-EngineControl"
+calibration_ids = ["SIMPULL-ENG-01"]
+answer_delay_ms = 2
+s3_ms = 5000
+sessions = [1, 3]
+
+[[module.signal]]
+name = "throttle"
+kind = "points"
+period_ms = 20000
+points = [[0, 5], [1900, 5], [2000, 100], [8000, 100], [8100, 5], [11900, 5], [12000, 100], [18000, 100], [18100, 5], [19999, 5]]
+
+[[module.signal]]
+name = "rpm"
+kind = "points"
+period_ms = 20000
+points = [[0, 900], [1900, 900], [2000, 2500], [8000, 6500], [8500, 1500], [11900, 1500], [12000, 2500], [18000, 6500], [18500, 1500], [19999, 900]]
+
+[[module.signal]]
+name = "load"
+kind = "follows"
+source = "throttle"
+factor = 0.85
+offset = 10
+
+[[module.signal]]
+name = "boost"
+kind = "follows"
+source = "throttle"
+factor = 1.3
+offset = 95
+
+[[module.signal]]
+name = "lambda"
+kind = "points"
+period_ms = 20000
+points = [[0, 1.0], [1900, 1.0], [2000, 0.86], [8000, 0.86], [8100, 1.0], [11900, 1.0], [12000, 0.86], [13500, 0.86], [14000, 1.12], [16000, 1.12], [16500, 0.86], [18000, 0.86], [18100, 1.0], [19999, 1.0]]
+
+[[module.signal]]
+name = "ignition"
+kind = "points"
+period_ms = 20000
+points = [[0, 15], [2000, 15], [2100, 32], [8000, 20], [8100, 15], [12000, 15], [12100, 32], [18000, 20], [18100, 15], [19999, 15]]
+
+[[module.signal]]
+name = "knock"
+kind = "points"
+period_ms = 20000
+points = [[0, 0], [4999, 0], [5000, 3], [6500, 3], [6501, 0], [12999, 0], [13000, 1.5], [14000, 1.5], [14001, 0], [19999, 0]]
+
+[[module.signal]]
+name = "iat"
+kind = "ramp"
+min = 30
+max = 48
+period_ms = 20000
+
+[[module.signal]]
+name = "coolant"
+kind = "sine"
+min = 86
+max = 90
+period_ms = 20000
+
+[[module.signal]]
+name = "fuel_pressure"
+kind = "points"
+period_ms = 20000
+points = [[0, 350], [13999, 350], [14500, 280], [16000, 280], [16500, 350], [19999, 350]]
+
+[[module.signal]]
+name = "duty"
+kind = "follows"
+source = "throttle"
+factor = 0.8
+offset = 1
+
+[[module.pid]]
+pid = 0x04
+signal = "load"
+scale = 0.392156862745098
+
+[[module.pid]]
+pid = 0x05
+signal = "coolant"
+offset = -40
+
+[[module.pid]]
+pid = 0x0B
+signal = "boost"
+
+[[module.pid]]
+pid = 0x0C
+signal = "rpm"
+bytes = 2
+scale = 0.25
+
+[[module.pid]]
+pid = 0x0E
+signal = "ignition"
+scale = 0.5
+offset = -64
+
+[[module.pid]]
+pid = 0x0F
+signal = "iat"
+offset = -40
+
+[[module.pid]]
+pid = 0x11
+signal = "throttle"
+scale = 0.392156862745098
+
+[[module.pid]]
+pid = 0x23
+signal = "fuel_pressure"
+bytes = 2
+scale = 10
+
+[[module.pid]]
+pid = 0x24
+signal = "lambda"
+bytes = 2
+scale = 0.000030517578125
+
+[[module.pid]]
+pid = 0x44
+value = 0.85
+bytes = 2
+scale = 0.000030517578125
+
+[[module.did]]
+id = "F187"
+text = "SIM-PULL-0001"
+
+[[module.did]]
+id = "F4A0"
+signal = "knock"
+bytes = 2
+scale = 0.1
+
+[[module.did]]
+id = "F4A1"
+signal = "duty"
+bytes = 2
+scale = 0.1

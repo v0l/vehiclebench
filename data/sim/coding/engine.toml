@@ -1,0 +1,78 @@
+[module]
+name = "sim-engine"
+title = "engine"
+request_id = "7E0"
+software_did = "F188"
+software = ["SIMENG-SW-0101"]
+source = "invented for the simulator network data/sim/coding.toml; no maker data"
+
+[[setting]]
+id = "idle_speed"
+title = "idle speed"
+group = "engine"
+kind = "number"
+did = "0110"
+bytes = 2
+units = "rpm"
+min = 650
+max = 1000
+step = 10
+note = "Target idle speed with the engine warm."
+
+[[setting]]
+id = "rev_limit"
+title = "rev limit"
+group = "limits"
+kind = "number"
+did = "0111"
+bytes = 2
+units = "rpm"
+min = 4000
+max = 6500
+step = 100
+protection = true
+note = "Fuel cut speed. The file allows no more than the stock 6500 rpm."
+
+[[setting]]
+id = "speed_limiter"
+title = "speed limiter"
+group = "limits"
+kind = "number"
+did = "0112"
+bytes = 1
+units = "km/h"
+min = 80
+max = 250
+step = 5
+protection = true
+note = "Top speed the engine control allows. The simulator refuses this write."
+
+[[setting]]
+id = "start_stop"
+title = "start stop at key on"
+group = "engine"
+kind = "choice"
+did = "0113"
+bytes = 1
+session = 1
+note = "Whether automatic engine stop is armed when the car starts. Written in the default session."
+
+[[setting.option]]
+value = 0
+text = "off"
+
+[[setting.option]]
+value = 1
+text = "on"
+
+[[setting]]
+id = "service_reset"
+title = "service reset"
+group = "service"
+kind = "routine"
+routine = "0201"
+did = "0120"
+bytes = 2
+scale = 10
+units = "km"
+note = "Starts the service interval again. The distance to the next service is read back after it."

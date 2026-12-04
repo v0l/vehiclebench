@@ -1,0 +1,76 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/link",
+    "crates/elm",
+    "crates/obd",
+    "crates/elm-sim",
+    "crates/cli",
+    "crates/isotp",
+    "crates/uds",
+    "crates/battery",
+    "crates/kwp",
+    "crates/kline-sim",
+    "crates/writes",
+    "crates/can-net-sim",
+    "crates/j2534",
+    "crates/j2534-sim",
+    "crates/xtool",
+    "crates/xtool-sim",
+    "crates/canif",
+    "crates/canif-sim",
+    "crates/calib",
+    "crates/datalog",
+    "crates/modules",
+    "crates/doip",
+    "crates/doip-sim",
+    "crates/app",
+    "crates/db",
+    "crates/mcp",
+    "crates/linkopen",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+rust-version = "1.88"
+
+[workspace.dependencies]
+link = { path = "crates/link" }
+elm = { path = "crates/elm" }
+obd = { path = "crates/obd" }
+vehiclebench-db = { path = "crates/db" }
+elm-sim = { path = "crates/elm-sim" }
+isotp = { path = "crates/isotp" }
+uds = { path = "crates/uds" }
+battery = { path = "crates/battery" }
+kwp = { path = "crates/kwp" }
+kline-sim = { path = "crates/kline-sim" }
+writes = { path = "crates/writes" }
+can-net-sim = { path = "crates/can-net-sim" }
+j2534 = { path = "crates/j2534" }
+j2534-sim = { path = "crates/j2534-sim" }
+xtool = { path = "crates/xtool" }
+xtool-sim = { path = "crates/xtool-sim" }
+canif = { path = "crates/canif" }
+canif-sim = { path = "crates/canif-sim" }
+modules = { path = "crates/modules" }
+calib = { path = "crates/calib" }
+doip = { path = "crates/doip" }
+doip-sim = { path = "crates/doip-sim" }
+datalog = { path = "crates/datalog" }
+linkopen = { path = "crates/linkopen" }
+vehiclebench-mcp = { path = "crates/mcp", default-features = false }
+socketcan = { version = "3.6", default-features = false }
+thiserror = "2"
+uuid = "1"
+serialport = { version = "4", default-features = false }
+clap = { version = "4", features = ["derive"] }
+btleplug = "0.13"
+tokio = { version = "1", features = ["rt-multi-thread", "time", "sync", "macros"] }
+futures = "0.3"
+
+[profile.release]
+lto = "thin"

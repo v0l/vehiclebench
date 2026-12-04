@@ -1,0 +1,78 @@
+[package]
+name = "vehiclebench"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "vehiclebench"
+path = "src/main.rs"
+
+[features]
+default = ["mcp"]
+mcp = ["dep:vehiclebench-mcp", "dep:tokio"]
+ble = ["linkopen/ble"]
+socketcan = ["linkopen/socketcan", "isotp/socketcan", "can-net-sim/socketcan"]
+reference-uds = ["socketcan"]
+kline = ["linkopen/kline", "kwp/kline"]
+
+[package.metadata.deb]
+name = "vehiclebench"
+maintainer = "v0l <kieran@harkin.me>"
+copyright = "v0l"
+license-file = ["../../LICENSE", "0"]
+section = "utils"
+priority = "optional"
+extended-description = """\
+Vehiclebench talks to vehicle diagnostic adapters over Bluetooth, BLE, Wi-Fi, \
+USB and Ethernet and reads fault codes, live data and control unit identity \
+over OBD-II, UDS, KWP2000 and DoIP. Writes are off by default and every write \
+is confirmed by the control unit's reply. Ships the vehiclebench command line \
+tool and the vehiclebench-app desktop application."""
+assets = [
+    ["target/release/vehiclebench", "usr/bin/", "755"],
+    ["target/release/vehiclebench-app", "usr/bin/", "755"],
+    ["target/release/elm-sim", "usr/bin/", "755"],
+    ["target/release/libj2534_sim.so", "usr/lib/vehiclebench/", "644"],
+    ["../../packaging/linux/vehiclebench.desktop", "usr/share/applications/", "644"],
+    ["../../README.md", "usr/share/doc/vehiclebench/README.md", "644"],
+    ["../../skills/vehiclebench/SKILL.md", "usr/share/doc/vehiclebench/SKILL.md", "644"],
+    ["../../docs/mcp.md", "usr/share/doc/vehiclebench/mcp.md", "644"],
+    ["../../LICENSE", "usr/share/doc/vehiclebench/copyright", "644"],
+]
+
+[dependencies]
+link.workspace = true
+elm.workspace = true
+obd.workspace = true
+vehiclebench-db.workspace = true
+elm-sim.workspace = true
+isotp.workspace = true
+uds.workspace = true
+battery.workspace = true
+kwp.workspace = true
+kline-sim.workspace = true
+writes.workspace = true
+calib.workspace = true
+can-net-sim.workspace = true
+modules.workspace = true
+canif.workspace = true
+j2534.workspace = true
+xtool.workspace = true
+xtool-sim.workspace = true
+doip.workspace = true
+doip-sim.workspace = true
+clap.workspace = true
+linkopen.workspace = true
+serialport.workspace = true
+vehiclebench-mcp = { workspace = true, features = ["http"], optional = true }
+tokio = { workspace = true, optional = true }
+
+[dev-dependencies]
+canif-sim.workspace = true
+serde_json = "1"
+j2534-sim.workspace = true
+xtool-sim.workspace = true
+tempfile = "3"

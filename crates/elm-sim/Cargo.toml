@@ -1,0 +1,20 @@
+[package]
+name = "elm-sim"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+link.workspace = true
+obd.workspace = true
+isotp.workspace = true
+kwp.workspace = true
+kline-sim.workspace = true
+clap.workspace = true
+can-net-sim.workspace = true
+
+[features]
+default = []
+socketcan = ["can-net-sim/socketcan"]

@@ -1,0 +1,19 @@
+# UDS answers, one per line as hex bytes after the ISO-TP layer.
+# Format: name, then the request, then each answer in order.
+# These are made with the elm-sim UDS ECU and checked by hand against the
+# service layout in docs/sources.md (ISO 14229 section). No maker data.
+
+session_extended: 10 03 => 50 03 00 32 01 F4
+session_default_short: 10 01 => 50 01
+tester_present: 3E 00 => 7E 00
+read_vin: 22 F1 90 => 62 F1 90 31 44 34 47 50 30 30 52 35 35 42 31 32 33 34 35 36
+read_two_dids: 22 F1 87 F1 95 => 62 F1 87 53 49 4D 2D 50 41 52 54 2D 30 30 30 31 F1 95 30 2E 31 2E 30
+read_serial_pending: 22 F1 8C => 7F 22 78 | 62 F1 8C 53 49 4D 30 30 30 30 30 30 30 30 34 32
+read_unknown_did: 22 12 34 => 7F 22 31
+dtc_count: 19 01 FF => 59 01 FF 01 00 06
+dtc_by_mask: 19 02 08 => 59 02 FF 01 33 00 09 04 20 00 08 03 00 00 2F 90 00 2F 08 F0 00 08 08
+dtc_supported: 19 0A => 59 0A FF 01 33 00 09 04 20 00 08 03 00 00 2F C1 00 87 50 90 00 2F 08 F0 00 08 08
+dtc_snapshot: 19 04 03 00 00 01 => 59 04 03 00 00 2F 01 01 01 F4 0C 1A F8
+dtc_extended: 19 06 03 00 00 FF => 7F 19 78 | 7F 19 78 | 59 06 03 00 00 2F 01 05 02 10 00
+clear_refused: 14 FF FF FF => 7F 14 22
+security_wrong_session: 27 01 => 7F 27 7F

@@ -1,0 +1,8 @@
+kind = "rev_limit"
+title = "Rev limit"
+protection = true
+match = ["rev limit", "rpm limit", "engine speed limit", "overrev", "drehzahlbegrenz"]
+
+[[physical]]
+units = ["1/min", "rpm", "min-1"]
+min = 0.0
