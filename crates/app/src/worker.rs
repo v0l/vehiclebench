@@ -1013,8 +1013,20 @@ impl Session {
             return;
         }
         self.emit(Event::Stage(2));
+        let mut no_car = None;
         let protocol = match elm.detect_protocol() {
             Ok(p) => p.clone(),
+            Err(e @ ElmError::NoVehicle { .. }) => match elm.select_protocol(0) {
+                Ok(p) => {
+                    no_car = Some(explain(&e));
+                    p.clone()
+                }
+                Err(e) => {
+                    let _ = elm.close();
+                    self.emit(Event::ConnectFailed(explain(&e)));
+                    return;
+                }
+            },
             Err(e) => {
                 let _ = elm.close();
                 self.emit(Event::ConnectFailed(explain(&e)));
@@ -1022,9 +1034,14 @@ impl Session {
             }
         };
         self.emit(Event::Stage(3));
-        elm.check_multi_frame();
+        if no_car.is_none() {
+            elm.check_multi_frame();
+        }
         self.emit(Event::Stage(4));
-        let supported = elm.supported_pids();
+        let supported = match no_car {
+            Some(p) => Err(p),
+            None => elm.supported_pids().map_err(|e| explain(&e)),
+        };
         let connected = Connected {
             link: elm.link().describe(),
             adapter: elm.adapter().cloned().expect("initialized"),
@@ -1039,8 +1056,8 @@ impl Session {
         self.sim = opened.sim;
         self.network = opened.network;
         self.emit(Event::Connected(Box::new(connected)));
-        if let Err(e) = supported {
-            self.emit(Event::SupportedFailed(explain(&e)));
+        if let Err(p) = supported {
+            self.emit(Event::SupportedFailed(p));
         }
     }
 

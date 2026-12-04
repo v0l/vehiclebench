@@ -156,6 +156,25 @@ fn connected(profile: &str, size: egui::Vec2) -> Rig {
 }
 
 #[test]
+fn connect_with_no_car_answering_still_connects_and_says_why() {
+    let mut rig = Rig::new("genuine", fast(), DESKTOP);
+    rig.h.state_mut().target.sim_bus = "none".into();
+    rig.connect();
+    assert!(
+        rig.h.state().connected().is_some(),
+        "the app should stay connected to the adapter:\n{}",
+        rig.text()
+    );
+    let problem = rig
+        .h
+        .state()
+        .supported_problem
+        .clone()
+        .expect("the app says why nothing was read");
+    assert!(problem.summary.contains("no car answered"), "{problem:?}");
+}
+
+#[test]
 fn connect_to_the_simulator_shows_the_adapter() {
     let mut rig = connected("genuine", DESKTOP);
     assert!(rig.sees("ELM327 v2.1"), "{}", rig.text());
