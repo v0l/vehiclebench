@@ -148,6 +148,15 @@ fn vin_on_the_clone_reports_an_incomplete_answer() {
 fn no_car_says_check_the_ignition() {
     let o = vehiclebench(&["--link", "sim:genuine:none", "scan"]);
     assert!(!o.status.success());
+    let out = String::from_utf8_lossy(&o.stdout).to_string();
+    assert!(out.contains("UNABLE TO CONNECT"), "{out}");
+    assert!(out.contains("ignition"), "{out}");
+}
+
+#[test]
+fn read_dtc_with_no_car_still_fails_with_the_ignition_hint() {
+    let o = vehiclebench(&["--link", "sim:genuine:none", "read-dtc"]);
+    assert!(!o.status.success());
     assert!(stderr(&o).contains("UNABLE TO CONNECT"), "{}", stderr(&o));
     assert!(stderr(&o).contains("ignition"));
 }

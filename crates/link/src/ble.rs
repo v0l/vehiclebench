@@ -61,6 +61,10 @@ fn select_adapter(infos: &[String], wanted: Option<&str>) -> Result<usize, Strin
         })
 }
 
+fn is_classic_profile_refusal(message: &str) -> bool {
+    message.contains("br-connection-profile-unavailable")
+}
+
 async fn find_peripheral(target: &str, scan: Duration) -> Result<Peripheral, LinkError> {
     let manager = Manager::new().await.map_err(ble_err)?;
     let mut adapters = manager.adapters().await.map_err(ble_err)?;
@@ -149,7 +153,12 @@ pub fn open_ble(target: &str, scan: Duration) -> Result<BleLink, LinkError> {
         .map_err(LinkError::Io)?;
     let (peripheral, layout, write_char, notify_char) = runtime.block_on(async {
         let p = find_peripheral(target, scan).await?;
-        p.connect().await.map_err(ble_err)?;
+        if let Err(e) = p.connect().await {
+            let up = p.is_connected().await.unwrap_or(false);
+            if !(up && is_classic_profile_refusal(&e.to_string())) {
+                return Err(ble_err(e));
+            }
+        }
         p.discover_services().await.map_err(ble_err)?;
         let services: Vec<GattService> = p
             .services()
@@ -249,7 +258,15 @@ impl ByteStream for BleByteStream {
 
 #[cfg(test)]
 mod tests {
-    use super::select_adapter;
+    use super::{is_classic_profile_refusal, select_adapter};
+
+    #[test]
+    fn the_classic_profile_refusal_of_a_dual_mode_dongle_is_recognised() {
+        assert!(is_classic_profile_refusal(
+            "org.bluez.Error.Failed: br-connection-profile-unavailable"
+        ));
+        assert!(!is_classic_profile_refusal("Timeout waiting for reply"));
+    }
 
     fn infos() -> Vec<String> {
         vec![

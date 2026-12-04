@@ -149,7 +149,7 @@ pub fn parse_reply(raw: &[u8], command: &str) -> Reply {
             }
             continue;
         }
-        if let Some(fault) = line_fault(line) {
+        if let Some(fault) = line_fault(line.trim_start_matches('.').trim_start()) {
             if fault == Fault::RxError || fault == Fault::DataError {
                 let kept = line.split('<').next().unwrap_or("").trim();
                 if !kept.is_empty() {

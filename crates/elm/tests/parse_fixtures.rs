@@ -128,6 +128,16 @@ fn unable_to_connect_after_searching() {
 }
 
 #[test]
+fn a_clone_that_dots_its_fault_lines_is_still_a_fault() {
+    let reply = parse_reply(b"0100\rSEARCHING...\r..UNABLE TO CONNECT\r\r", "0100");
+    assert_eq!(reply.fault, Some(Fault::UnableToConnect));
+    assert!(reply.lines.is_empty());
+    let reply = parse_reply(b"0100\r..NO DATA\r\r", "0100");
+    assert_eq!(reply.fault, Some(Fault::NoData));
+    assert!(reply.lines.is_empty());
+}
+
+#[test]
 fn can_header_single_frames() {
     let r = reply("can_headers_single_frame");
     let m = parse_messages(&r.lines, HeaderFormat::Can11).unwrap();

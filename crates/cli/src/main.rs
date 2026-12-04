@@ -241,12 +241,20 @@ fn print_dtcs(out: &mut Out, title: &str, groups: &[EcuDtcs]) {
     }
 }
 
-fn connect<L: Link>(elm: &mut Elm<L>, out: &mut Out) -> Result<(), ElmError> {
+fn connect<L: Link>(elm: &mut Elm<L>, out: &mut Out) -> Result<bool, ElmError> {
     let report = elm.initialize()?.clone();
     print_adapter(out, &report);
-    let protocol = elm.detect_protocol()?.clone();
-    say!(out, "protocol: {protocol}");
-    Ok(())
+    match elm.detect_protocol() {
+        Ok(protocol) => {
+            say!(out, "protocol: {protocol}");
+            Ok(true)
+        }
+        Err(ElmError::NoVehicle { fault }) => {
+            say!(out, "vehicle: not found ({fault})");
+            Ok(false)
+        }
+        Err(e) => Err(e),
+    }
 }
 
 fn print_modules(out: &mut Out, found: &[elm::FoundModule], expected: &[can_net_sim::ModuleInfo]) {
@@ -276,6 +284,25 @@ fn print_modules(out: &mut Out, found: &[elm::FoundModule], expected: &[can_net_
     }
 }
 
+fn print_pids(out: &mut Out, pids: Vec<u8>) {
+    say!(out, "supported PIDs ({}):", pids.len());
+    for pid in pids {
+        match (pid % 0x20 == 0, pid_info(pid)) {
+            (true, _) => say!(
+                out,
+                "  {pid:02X} supported PIDs {:02X} to {:02X}",
+                pid + 1,
+                pid + 0x20
+            ),
+            (false, Some(info)) => say!(out, "  {pid:02X} {} ({})", info.name, info.unit),
+            (false, None) if pid == 0x01 => {
+                say!(out, "  01 Monitor status since DTCs cleared")
+            }
+            (false, None) => say!(out, "  {pid:02X} (no formula in this build)"),
+        }
+    }
+}
+
 fn run<L: Link>(
     elm: &mut Elm<L>,
     command: &Command,
@@ -284,7 +311,19 @@ fn run<L: Link>(
     out: &mut Out,
 ) -> Result<bool, ElmError> {
     say!(out, "link: {}", elm.link().describe());
-    connect(elm, out)?;
+    let vehicle = connect(elm, out)?;
+    if !vehicle && matches!(command, Command::Scan) {
+        say!(
+            out,
+            "no ECU answered the OBD request: with the ignition on, a car that talks only UDS (such as an EV6) needs `uds` or `battery`"
+        );
+        return Ok(false);
+    }
+    if !vehicle {
+        return Err(ElmError::NoVehicle {
+            fault: elm::Fault::UnableToConnect,
+        });
+    }
     if let Command::Modules(args) = command {
         let vin = elm.read_vin().ok();
         let profile =
@@ -351,23 +390,28 @@ fn obd_commands<O: ObdReads>(
     let mut all_ok = true;
     match command {
         Command::Scan => {
-            let pids = elm.supported_pids()?;
-            let found = elm.find_modules()?;
-            print_modules(out, &found, expected);
-            say!(out, "supported PIDs ({}):", pids.len());
-            for pid in pids {
-                match (pid % 0x20 == 0, pid_info(pid)) {
-                    (true, _) => say!(
-                        out,
-                        "  {pid:02X} supported PIDs {:02X} to {:02X}",
-                        pid + 1,
-                        pid + 0x20
-                    ),
-                    (false, Some(info)) => say!(out, "  {pid:02X} {} ({})", info.name, info.unit),
-                    (false, None) if pid == 0x01 => {
-                        say!(out, "  01 Monitor status since DTCs cleared")
-                    }
-                    (false, None) => say!(out, "  {pid:02X} (no formula in this build)"),
+            match elm.supported_pids() {
+                Ok(pids) => print_pids(out, pids),
+                Err(e) => {
+                    all_ok = false;
+                    say!(out, "supported PIDs: not read ({e})");
+                }
+            }
+            match elm.find_modules() {
+                Ok(found) => print_modules(out, &found, expected),
+                Err(e) => {
+                    all_ok = false;
+                    say!(out, "control units: not listed ({e})");
+                }
+            }
+            match elm.read_dtcs() {
+                Ok(DtcReport { stored, pending }) => {
+                    print_dtcs(out, "stored codes (mode 03)", &stored);
+                    print_dtcs(out, "pending codes (mode 07)", &pending);
+                }
+                Err(e) => {
+                    all_ok = false;
+                    say!(out, "trouble codes: not read ({e})");
                 }
             }
         }
