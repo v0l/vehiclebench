@@ -1016,7 +1016,7 @@ impl Session {
         let mut no_car = None;
         let protocol = match elm.detect_protocol() {
             Ok(p) => p.clone(),
-            Err(e @ ElmError::NoVehicle { .. }) => match elm.select_protocol(0) {
+            Err(e @ ElmError::NoVehicle { .. }) => match elm.select_protocol(6) {
                 Ok(p) => {
                     no_car = Some(explain(&e));
                     p.clone()

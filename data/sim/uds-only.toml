@@ -1,0 +1,41 @@
+[network]
+name = "uds-only"
+description = "An invented car whose modules answer addressed UDS on 7E0 to 7E7 and ignore the functional OBD request, like an EV behind a gateway"
+seed = 5
+
+[[bus]]
+name = "main"
+bitrate = 500000
+
+[[module]]
+name = "bms"
+kind = "other"
+request_id = "7E4"
+response_id = "7EC"
+protocols = ["uds"]
+vin = "SIMUDSCAR00000001"
+answer_delay_ms = 3
+
+[[module.did]]
+id = "F187"
+text = "SIM-UDS-BMS-01"
+
+[[module.did]]
+id = "F190"
+text = "SIMUDSCAR00000001"
+
+[[module.dtc]]
+code = "P0A80"
+status = 0x08
+
+[[module]]
+name = "vcu"
+kind = "engine"
+request_id = "7E0"
+response_id = "7E8"
+protocols = ["uds"]
+answer_delay_ms = 2
+
+[[module.did]]
+id = "F187"
+text = "SIM-UDS-VCU-01"

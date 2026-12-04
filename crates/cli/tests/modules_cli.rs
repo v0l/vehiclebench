@@ -157,6 +157,17 @@ fn modules_on_a_raw_can_link_and_an_xtool_find_the_same_modules() {
 }
 
 #[test]
+fn scan_of_a_car_that_ignores_the_functional_request_still_finds_and_reads_its_modules() {
+    let o = vehiclebench(&["--sim-net", "data/sim/uds-only.toml", "scan"]);
+    let out = String::from_utf8_lossy(&o.stdout).into_owned();
+    assert!(o.status.success(), "{out}");
+    assert!(out.contains("7E4"), "{out}");
+    assert!(out.contains("7E0"), "{out}");
+    assert!(out.contains("P0A80"), "{out}");
+    assert!(out.contains("SIM-UDS-BMS-01"), "{out}");
+}
+
+#[test]
 fn a_bad_scan_profile_is_refused_with_its_reason() {
     let path = scratch("bad.toml");
     std::fs::write(

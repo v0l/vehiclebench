@@ -303,6 +303,52 @@ fn print_pids(out: &mut Out, pids: Vec<u8>) {
     }
 }
 
+fn addressed_scan<L: Link>(elm: &mut Elm<L>, out: &mut Out) -> Result<bool, ElmError> {
+    say!(
+        out,
+        "no ECU answered the functional OBD request, asking each control unit by its own address (7E0 to 7E7)"
+    );
+    if elm.select_protocol(6).is_err() {
+        say!(out, "could not select CAN 11 bit at 500 kbit/s");
+        return Ok(false);
+    }
+    let opts = modules::Options {
+        sweep_29: false,
+        ..modules::Options::default()
+    };
+    let cancel = std::sync::atomic::AtomicBool::new(false);
+    let mut probe = modules::ElmProbe::new(elm);
+    let scan = modules::discover(&mut probe, None, opts, &cancel, &mut |_| {});
+    let _ = std::io::Write::write_all(
+        out.w,
+        modules::table(&scan, modules::Sort::Address).as_bytes(),
+    );
+    say!(out, "{}", modules::summary(&scan));
+    for note in &scan.notes {
+        say!(out, "note: {note}");
+    }
+    for m in scan.modules.iter().filter(|m| m.answered()) {
+        match modules::read_codes(&mut probe, m, Duration::from_millis(1000)) {
+            Ok(codes) if codes.is_empty() => say!(out, "  {} {}: no codes", m.request, m.name),
+            Ok(codes) => {
+                say!(out, "  {} {}:", m.request, m.name);
+                for c in codes {
+                    say!(out, "    {} {}", c.code, c.meaning);
+                }
+            }
+            Err(e) => say!(out, "  {} {}: codes not read ({e})", m.request, m.name),
+        }
+    }
+    let answered = scan.answered() > 0;
+    if !answered {
+        say!(
+            out,
+            "no control unit answered: check that the ignition is on and the adapter is fully in the OBD socket"
+        );
+    }
+    Ok(answered)
+}
+
 fn run<L: Link>(
     elm: &mut Elm<L>,
     command: &Command,
@@ -313,11 +359,7 @@ fn run<L: Link>(
     say!(out, "link: {}", elm.link().describe());
     let vehicle = connect(elm, out)?;
     if !vehicle && matches!(command, Command::Scan) {
-        say!(
-            out,
-            "no ECU answered the OBD request: with the ignition on, a car that talks only UDS (such as an EV6) needs `uds` or `battery`"
-        );
-        return Ok(false);
+        return addressed_scan(elm, out);
     }
     if !vehicle {
         return Err(ElmError::NoVehicle {

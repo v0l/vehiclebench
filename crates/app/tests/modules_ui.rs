@@ -131,6 +131,37 @@ impl Rig {
     }
 }
 
+fn uds_only_car(size: egui::Vec2, name: &str) {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../data/sim/uds-only.toml");
+    let mut rig = Rig::new(path, size);
+    rig.h.get_by_label("connect").click();
+    rig.frames(2);
+    rig.until("connect", 20, |a| {
+        matches!(a.link, Link::Connected(_) | Link::Failed(_))
+    });
+    assert!(rig.h.state().connected().is_some(), "{}", rig.text());
+    rig.until("the module scan to run by itself", 60, |a| {
+        a.modules.is_some() && !a.modules_busy
+    });
+    let scan = rig.h.state().modules.clone().unwrap();
+    assert_eq!(scan.answered(), 2, "{:?}", scan.notes);
+    rig.tab(Tab::Modules);
+    let t = rig.text();
+    assert!(t.contains("7E4"), "{t}");
+    assert_eq!(rig.overflow(), None, "the module list overflows {name}");
+    rig.shot(&format!("uds-only-modules-{name}"));
+}
+
+#[test]
+fn a_car_that_ignores_the_functional_request_lists_its_modules_by_itself_on_a_tablet() {
+    uds_only_car(TABLET, "tablet");
+}
+
+#[test]
+fn a_car_that_ignores_the_functional_request_lists_its_modules_by_itself_on_a_phone() {
+    uds_only_car(PHONE, "phone");
+}
+
 fn workshop(size: egui::Vec2, name: &str) {
     let mut rig = Rig::new("workshop", size);
     rig.connect();

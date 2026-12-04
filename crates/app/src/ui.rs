@@ -952,7 +952,12 @@ impl App {
             Event::ConnectFailed(p) => {
                 self.link = Link::Failed(p);
             }
-            Event::SupportedFailed(p) => self.supported_problem = Some(p),
+            Event::SupportedFailed(p) => {
+                self.supported_problem = Some(p);
+                if self.modules.is_none() && !self.modules_busy {
+                    self.scan_modules();
+                }
+            }
             Event::Disconnected => {
                 if !matches!(self.link, Link::Connecting(_)) {
                     self.link = Link::Idle;
