@@ -39,15 +39,38 @@ fn props(flags: CharPropFlags) -> CharProps {
     }
 }
 
+pub const ADAPTER_ENV: &str = "VEHICLEBENCH_BLE_ADAPTER";
+
+fn select_adapter(infos: &[String], wanted: Option<&str>) -> Result<usize, String> {
+    if infos.is_empty() {
+        return Err("no Bluetooth adapter found".into());
+    }
+    let wanted = wanted.map(str::trim).filter(|w| !w.is_empty());
+    let Some(wanted) = wanted else {
+        return Ok(0);
+    };
+    let wanted = wanted.to_ascii_lowercase();
+    infos
+        .iter()
+        .position(|i| i.to_ascii_lowercase().contains(&wanted))
+        .ok_or_else(|| {
+            format!(
+                "no Bluetooth adapter matches {wanted:?}; the adapters are [{}]",
+                infos.join(", ")
+            )
+        })
+}
+
 async fn find_peripheral(target: &str, scan: Duration) -> Result<Peripheral, LinkError> {
     let manager = Manager::new().await.map_err(ble_err)?;
-    let adapter = manager
-        .adapters()
-        .await
-        .map_err(ble_err)?
-        .into_iter()
-        .next()
-        .ok_or_else(|| LinkError::Ble("no Bluetooth adapter found".into()))?;
+    let mut adapters = manager.adapters().await.map_err(ble_err)?;
+    let mut infos = Vec::new();
+    for a in &adapters {
+        infos.push(a.adapter_info().await.map_err(ble_err)?);
+    }
+    let wanted = std::env::var(ADAPTER_ENV).ok();
+    let index = select_adapter(&infos, wanted.as_deref()).map_err(LinkError::Ble)?;
+    let adapter = adapters.swap_remove(index);
     adapter
         .start_scan(ScanFilter::default())
         .await
@@ -221,5 +244,42 @@ impl ByteStream for BleByteStream {
         self.runtime
             .block_on(self.peripheral.disconnect())
             .map_err(io::Error::other)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::select_adapter;
+
+    fn infos() -> Vec<String> {
+        vec![
+            "hci0 (usb:v1D6Bp0246d0540)".to_string(),
+            "hci1 (usb:v1D6Bp0246d0540)".to_string(),
+        ]
+    }
+
+    #[test]
+    fn no_choice_takes_the_first_adapter() {
+        assert_eq!(select_adapter(&infos(), None), Ok(0));
+        assert_eq!(select_adapter(&infos(), Some("")), Ok(0));
+    }
+
+    #[test]
+    fn a_name_picks_that_adapter() {
+        assert_eq!(select_adapter(&infos(), Some("hci1")), Ok(1));
+        assert_eq!(select_adapter(&infos(), Some("HCI0")), Ok(0));
+    }
+
+    #[test]
+    fn an_unknown_name_is_refused_and_lists_the_adapters() {
+        let e = select_adapter(&infos(), Some("hci7")).unwrap_err();
+        assert!(e.contains("hci7"));
+        assert!(e.contains("hci0"));
+        assert!(e.contains("hci1"));
+    }
+
+    #[test]
+    fn no_adapters_is_an_error() {
+        assert!(select_adapter(&[], None).is_err());
     }
 }

@@ -28,7 +28,7 @@ sim-kline (the simulated KWP2000 ECU on an in-process K-line with no ELM327 betw
 tcp[:HOST[:PORT]] (Wi-Fi, default 192.168.0.10:35000), \
 serial:PATH[@BAUD] or a bare /dev path (USB, or Bluetooth classic bound to /dev/rfcommN; default 38400 baud), \
 kline:PATH (a dumb KKL cable on a USB serial port, kwp commands only, needs a build with --features kline), \
-ble:ADDRESS_OR_NAME (Bluetooth LE, needs a build with --features ble), \
+ble:ADDRESS_OR_NAME (Bluetooth LE, needs a build with --features ble; with several radios set VEHICLEBENCH_BLE_ADAPTER to part of the adapter name such as hci1, the default is the first), \
 slcan:PORT[@BAUD][?bitrate=500000&listen] (a CANable or WiCAN with slcan firmware on a serial port such as COM5 or /dev/ttyACM0; listen only never transmits; uds, scan and monitor commands), \
 gsusb:[SERIAL][?bitrate=500000&fd=2000000&listen&loopback] (a CANable or candleLight board with gs_usb firmware over USB, first device or the one with that serial, no driver on Linux or Windows with WinUSB; see `vehiclebench can list`), \
 socketcan:IFACE (Linux SocketCAN such as can0 or vcan0, uds commands only, needs a build with --features socketcan), \
