@@ -89,7 +89,7 @@ Coverage is generic OBD-II and standard UDS only. No maker data is used, no seed
 Verified on real devices, 7 Dec, Linux 6.12 desktop, no car and no bus (details in `docs/hardware/adapters.md`):
 
 - vLinker FS (STN1170 v4.3.2, USB 0403:6015): `vehiclebench --link serial:PATH@115200 scan` ran ATZ, ATI, STI, STDI, STMFR, AT@1, ATRV and ATSP0, then `0100` gave UNABLE TO CONNECT. This proves serial access and the identification path only, not any OBD protocol.
-- CANable2 (`16e7497-dirty github.com/normaldotcom/canable2.git`, slcan, CDC ACM): the `V` command answers. Nothing else did: C, S, l and a loopback frame got no reply, so slcan loopback is NOT verified.
+- CANable2 (`16e7497-dirty github.com/normaldotcom/canable2.git`, slcan, CDC ACM): `V` and `E` answer. This firmware never acknowledges commands and has no loopback mode (only `M1` silent), so slcan loopback is NOT verified and `open_loopback` cannot work on it. Details and bytes in docs/hardware/adapters.md.
 
 Everything above runs in the tests against `elm-sim`, over the in-memory pipe, a loopback TCP socket and a pseudo terminal. ISO-TP and the `uds` commands also run over a real Linux `vcan0` with SocketCAN (`scripts/vcan-test.sh`, which makes the interface in a user and network namespace, so it needs no root; in CI it uses `sudo`). Nothing has run against a real adapter, a real CAN bus or a real car yet. In particular these are unverified on hardware:
 
