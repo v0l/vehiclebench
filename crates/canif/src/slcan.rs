@@ -70,6 +70,45 @@ impl<L: Link> SlcanBus<L> {
         Ok(bus)
     }
 
+    pub fn open_loopback(link: L, bitrate: u32) -> Result<Self, TransportError> {
+        let mut bus = SlcanBus {
+            link,
+            config: SlcanConfig {
+                bitrate,
+                listen_only: false,
+            },
+            partial: Vec::new(),
+            frames: VecDeque::new(),
+            replies: VecDeque::new(),
+            status: None,
+            closed: false,
+        };
+        bus.link.discard_input().map_err(link_err)?;
+        bus.command(Command::Close, false)?;
+        bus.command(Command::Bitrate(bitrate), true)?;
+        bus.command(Command::Loopback, true)?;
+        Ok(bus)
+    }
+
+    pub fn firmware_version(&mut self) -> Option<String> {
+        self.link.discard_input().ok();
+        self.partial.clear();
+        self.write(Command::FirmwareVersion).ok()?;
+        let deadline = Instant::now() + SETUP_WAIT;
+        while Instant::now() < deadline {
+            self.pump(Duration::from_millis(20)).ok()?;
+            if let Some(i) = self
+                .replies
+                .iter()
+                .position(|r| matches!(r, Reply::Text(_)))
+                && let Some(Reply::Text(t)) = self.replies.remove(i)
+            {
+                return Some(t);
+            }
+        }
+        None
+    }
+
     pub fn config(&self) -> SlcanConfig {
         self.config
     }

@@ -86,6 +86,11 @@ Coverage is generic OBD-II and standard UDS only. No maker data is used, no seed
 
 ## What is simulator only so far
 
+Verified on real devices, 7 Dec, Linux 6.12 desktop, no car and no bus (details in `docs/hardware/adapters.md`):
+
+- vLinker FS (STN1170 v4.3.2, USB 0403:6015): `vehiclebench --link serial:PATH@115200 scan` ran ATZ, ATI, STI, STDI, STMFR, AT@1, ATRV and ATSP0, then `0100` gave UNABLE TO CONNECT. This proves serial access and the identification path only, not any OBD protocol.
+- CANable2 (`16e7497-dirty github.com/normaldotcom/canable2.git`, slcan, CDC ACM): the `V` command answers. Nothing else did: C, S, l and a loopback frame got no reply, so slcan loopback is NOT verified.
+
 Everything above runs in the tests against `elm-sim`, over the in-memory pipe, a loopback TCP socket and a pseudo terminal. ISO-TP and the `uds` commands also run over a real Linux `vcan0` with SocketCAN (`scripts/vcan-test.sh`, which makes the interface in a user and network namespace, so it needs no root; in CI it uses `sudo`). Nothing has run against a real adapter, a real CAN bus or a real car yet. In particular these are unverified on hardware:
 
 - Reading and flashing ECU memory: only the `flash` simulator network (`data/sim/flash.toml`, `--sim-flash-fault` puts in a dropped block, a power loss mid write, a refused erase or check, or a stuck byte) has been read and flashed. No real control unit, bootloader, block length or erase timing has been tried.
