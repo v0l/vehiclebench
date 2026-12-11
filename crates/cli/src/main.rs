@@ -452,7 +452,6 @@ fn obd_commands<O: ObdReads>(
                     print_dtcs(out, "pending codes (mode 07)", &pending);
                 }
                 Err(e) => {
-                    all_ok = false;
                     say!(out, "trouble codes: not read ({e})");
                 }
             }
