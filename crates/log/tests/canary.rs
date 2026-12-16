@@ -75,11 +75,27 @@ fn the_rotated_files_are_listed_oldest_first() {
     let dir = sandbox("rotated");
     let log = dir.path().join("rotated").join("vehiclebench.log");
     std::fs::write(&log, b"current").unwrap();
-    std::fs::write(dir.path().join("rotated").join("vehiclebench.log.1"), b"one").unwrap();
+    std::fs::write(
+        dir.path().join("rotated").join("vehiclebench_rCURRENT.log"),
+        b"open now",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.path().join("rotated").join("vehiclebench_r2025-12-16_10-00-00.log"),
+        b"rotated",
+    )
+    .unwrap();
     std::fs::write(dir.path().join("rotated").join("notes.txt"), b"not a log").unwrap();
     let files: Vec<String> = log_files_in(&log)
         .iter()
         .map(|p| p.file_name().unwrap().to_string_lossy().to_string())
         .collect();
-    assert_eq!(files, vec!["vehiclebench.log", "vehiclebench.log.1"]);
+    assert_eq!(
+        files,
+        vec![
+            "vehiclebench.log",
+            "vehiclebench_r2025-12-16_10-00-00.log",
+            "vehiclebench_rCURRENT.log"
+        ]
+    );
 }
