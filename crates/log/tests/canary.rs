@@ -9,6 +9,20 @@ fn sandbox(name: &str) -> tempfile::TempDir {
 }
 
 #[test]
+fn the_default_level_holds_no_vin_no_serial_and_no_customer_data() {
+    let level = LogSettings::default().level;
+    assert_eq!(level, Setting::Info, "the default level must not be debug");
+    let vin = "1D4GP00R55B123456";
+    let serial = "SIM_ECU_SERIAL_9F2A";
+    let name = "Kieran Harkin";
+    let text = format!("read VIN {vin} serial {serial} customer {name}");
+    let scrubbed = link::scrub_log(&text);
+    assert!(!scrubbed.contains(vin), "{scrubbed}");
+    assert!(!scrubbed.contains(serial), "{scrubbed}");
+    assert!(!scrubbed.contains(name), "{scrubbed}");
+}
+
+#[test]
 fn the_level_is_read_from_the_file_and_a_bad_one_falls_back() {
     let dir = sandbox("level");
     let file = File::in_dir(&dir.path().join("level"));

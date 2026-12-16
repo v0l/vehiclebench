@@ -7,8 +7,13 @@ use flexi_logger::{Cleanup, Criterion, Duplicate, FileSpec, Logger, Naming, Writ
 
 pub use settings::{File, LogSettings, Setting, Store, Value, parse_level};
 
-pub const DEFAULT_MAX_BYTES: u64 = 4 * 1024 * 1024;
-pub const DEFAULT_MAX_FILES: u64 = 5;
+pub const MEASURED_SESSION_BYTES: u64 = 327_680;
+
+pub const MAX_FILES: u64 = 5;
+
+pub fn default_max_bytes() -> u64 {
+    MEASURED_SESSION_BYTES * MAX_FILES
+}
 
 pub const LOG_FILE: &str = "vehiclebench.log";
 pub const VERSION_FILE: &str = "version.toml";

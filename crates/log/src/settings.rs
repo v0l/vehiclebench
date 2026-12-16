@@ -219,8 +219,8 @@ impl Default for LogSettings {
     fn default() -> Self {
         LogSettings {
             level: Setting::Info,
-            max_bytes: crate::DEFAULT_MAX_BYTES,
-            max_files: crate::DEFAULT_MAX_FILES,
+            max_bytes: crate::default_max_bytes(),
+            max_files: crate::MAX_FILES,
             path: crate::data_dir().join(crate::LOG_FILE),
         }
     }
