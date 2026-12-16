@@ -54,6 +54,15 @@ pub fn open(spec: &J2534Spec, sim_options: Option<String>) -> Result<Opened, J25
     } else {
         lib.open(spec.options.as_deref())?
     };
+    let describe = entry.label();
+    elm::logged::opened(&format!("j2534 {}", spec.device), &describe);
+    if let Ok(version) = device.version() {
+        elm::logged::adapter(
+            &format!("j2534 {}", spec.device),
+            &describe,
+            &format!("firmware {}, DLL {}, API {}", version.firmware, version.dll, version.api),
+        );
+    }
     Ok(Opened {
         device,
         entry,

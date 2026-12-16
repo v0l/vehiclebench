@@ -11,6 +11,7 @@ link.workspace = true
 obd.workspace = true
 isotp.workspace = true
 kwp.workspace = true
+log.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]

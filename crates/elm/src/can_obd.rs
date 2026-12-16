@@ -130,6 +130,7 @@ impl<T: Retarget> CanObd<T> {
                 deadline = Instant::now() + self.timing.pending;
                 continue;
             }
+            crate::logged::response(&self.transport.describe(), &m.payload);
             out.push(m);
             if physical {
                 break;
@@ -146,6 +147,8 @@ impl<T: Retarget> CanObd<T> {
         bytes: &[u8],
     ) -> Result<Option<Received>, ElmError> {
         let command = hex_command(bytes);
+        let describe = self.transport.describe();
+        crate::logged::request(&describe, bytes);
         self.transport
             .retarget(tx, rx)
             .map_err(|e| carrier(&command, e))?;
@@ -190,6 +193,8 @@ fn default_rx(tx: CanId) -> CanId {
 impl<T: Retarget> ObdReads for CanObd<T> {
     fn obd_request_write(&mut self, bytes: &[u8]) -> Result<Vec<Message>, ElmError> {
         let command = hex_command(bytes);
+        let describe = self.transport.describe();
+        crate::logged::request(&describe, bytes);
         self.transport
             .send_functional(bytes)
             .map_err(|e| carrier(&command, e))?;

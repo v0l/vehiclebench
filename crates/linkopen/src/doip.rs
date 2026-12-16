@@ -86,32 +86,38 @@ fn open_error(target: &str, e: impl ToString) -> link::LinkError {
     }
 }
 
+fn open_at(
+    channel: Result<DoipChannel, link::LinkError>,
+    vehicle: Option<Vehicle>,
+    found: usize,
+    sim: Option<doip_sim::SimHandle>,
+) -> Result<Opened, link::LinkError> {
+    Ok(Opened {
+        channel: channel?,
+        vehicle,
+        found,
+        sim,
+    })
+}
+
 pub fn open(spec: &DoipSpec) -> Result<Opened, link::LinkError> {
     let opts = Options {
         tester: spec.tester,
         activation: spec.activation,
         ..Options::default()
     };
-    let connect = |addr: SocketAddr| DoipChannel::connect(addr, opts);
-    match &spec.at {
+    let connect = |addr: SocketAddr| -> Result<DoipChannel, link::LinkError> {
+        DoipChannel::connect(addr, opts).map_err(|e| open_error("connect", e))
+    };
+    let opened = match &spec.at {
         Where::Address(a) => {
             let addr = doip::resolve(a, doip::DEFAULT_PORT).map_err(|e| open_error(a, e))?;
-            Ok(Opened {
-                channel: connect(addr).map_err(|e| open_error(a, e))?,
-                vehicle: None,
-                found: 0,
-                sim: None,
-            })
+            open_at(connect(addr), None, 0, None)
         }
         Where::Auto { on } => {
             let found = doip::discover(on, doip::A_DOIP_CTRL).map_err(|e| open_error("auto", e))?;
             let first = found[0].clone();
-            Ok(Opened {
-                channel: connect(first.addr).map_err(|e| open_error("auto", e))?,
-                vehicle: Some(first),
-                found: found.len(),
-                sim: None,
-            })
+            open_at(connect(first.addr), Some(first), found.len(), None)
         }
         Where::Sim { network } => {
             let sim = doip_sim::start_network(
@@ -125,15 +131,16 @@ pub fn open(spec: &DoipSpec) -> Result<Opened, link::LinkError> {
                 },
             )
             .map_err(|e| open_error("sim", e))?;
-            let channel = connect(sim.tcp_addr()).map_err(|e| open_error("sim", e))?;
-            Ok(Opened {
-                channel,
-                vehicle: None,
-                found: 0,
-                sim: Some(sim),
-            })
+            open_at(connect(sim.tcp_addr()), None, 0, Some(sim))
         }
-    }
+    }?;
+    let target = match &spec.at {
+        Where::Address(a) => format!("doip {a}"),
+        Where::Auto { .. } => "doip auto".to_string(),
+        Where::Sim { network } => format!("doip sim:{network}"),
+    };
+    elm::logged::opened(&target, "connected");
+    Ok(opened)
 }
 
 pub fn open_obd(

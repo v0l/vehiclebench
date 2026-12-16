@@ -110,13 +110,9 @@ pub fn open(
     volts: Option<f32>,
     record: bool,
 ) -> Result<(Opened, Option<link::Recording>), LinkError> {
-    let (link, sim, name): (Box<dyn link::Link>, Option<SimHandle>, String) = match &spec.target {
-        XtoolTarget::Serial { path, baud } => (
-            Box::new(link::open_serial(path, *baud)?),
-            None,
-            path.clone(),
-        ),
-        XtoolTarget::Ble { target } => (open_ble(target, ble_scan)?, None, target.clone()),
+    let (link, sim): (Box<dyn link::Link>, Option<SimHandle>) = match &spec.target {
+        XtoolTarget::Serial { path, baud } => (Box::new(link::open_serial(path, *baud)?), None),
+        XtoolTarget::Ble { target } => (open_ble(target, ble_scan)?, None),
         XtoolTarget::Sim { network } => {
             let mut config = SimConfig {
                 network: Some(network.clone()),
@@ -127,9 +123,15 @@ pub fn open(
             }
             let (link, handle) =
                 xtool_sim::spawn(config).map_err(|e| open_err(&format!("sim:{network}"), e))?;
-            (Box::new(link), Some(handle), format!("sim:{network}"))
+            (Box::new(link), Some(handle))
         }
     };
+    let name = match &spec.target {
+        XtoolTarget::Serial { path, .. } => format!("xtool {path}"),
+        XtoolTarget::Ble { target } => format!("xtool ble:{target}"),
+        XtoolTarget::Sim { network } => format!("xtool sim:{network}"),
+    };
+    elm::logged::opened(&name, &link.describe());
     let (link, recording) = if record {
         let (rec, lines) = link::RecordingLink::new(link);
         (Box::new(rec) as Box<dyn link::Link>, Some(lines))
@@ -137,11 +139,12 @@ pub fn open(
         (link, None)
     };
     let vci = xtool::connect(link, VciOptions::default()).map_err(|e| {
-        open_err(
-            &name,
-            format!("{e}. Check the A30M is powered from the OBD socket, paired, and that this is its port"),
-        )
+        let reason = format!("{e}. Check the A30M is powered from the OBD socket, paired, and that this is its port");
+        elm::logged::refused(&name, &reason);
+        open_err(&name, reason)
     })?;
+    let describe = vci.lock().unwrap_or_else(|e| e.into_inner()).describe();
+    elm::logged::opened(&name, &describe);
     Ok((
         Opened {
             vci,

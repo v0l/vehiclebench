@@ -938,6 +938,13 @@ impl<T: Transport> Flasher<'_, T> {
         let back = read_memory(self.client, family, progress, Stage::ReadBack)
             .map_err(|e| Fail::NotDone(Stage::ReadBack, e))?;
         if let Some(at) = back.iter().zip(job.image).position(|(a, b)| a != b) {
+            log::error!(
+                "read back of {} differs from the image at {:08X}: the control unit holds {:02X}, the image {:02X}",
+                ecu,
+                family.start + at as u32,
+                back[at],
+                job.image[at]
+            );
             return Err(Fail::NotDone(
                 Stage::ReadBack,
                 format!(
@@ -948,6 +955,12 @@ impl<T: Transport> Flasher<'_, T> {
                 ),
             ));
         }
+        log::info!(
+            "read back of {} matches the image: {} bytes, sha256 {}",
+            ecu,
+            back.len(),
+            sha256(&back)
+        );
         report.confirmed.push(format!(
             "read back: {} bytes match, sha256 {}",
             back.len(),

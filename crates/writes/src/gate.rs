@@ -370,6 +370,24 @@ impl Gate {
         function: &Function,
         now: Instant,
     ) -> Result<(), Refusal> {
+        let outcome = self.check_inner(ecu, allow, function, now);
+        if let Err(r) = &outcome {
+            log::warn!(
+                "write to {} refused before it was sent: {}: {r}",
+                ecu,
+                function.id()
+            );
+        }
+        outcome
+    }
+
+    fn check_inner(
+        &mut self,
+        ecu: CanId,
+        allow: Option<&Allow>,
+        function: &Function,
+        now: Instant,
+    ) -> Result<(), Refusal> {
         if !self.enabled {
             return Err(Refusal::WritesOff);
         }
@@ -432,11 +450,31 @@ impl Gate {
         }
         let request = function.request();
         report.sent = Some(request.clone());
+        log::info!(
+            "write sent to {}: {} {}",
+            ecu,
+            function.id(),
+            hex(&request)
+        );
         report.outcome = match target.send(&request) {
             Err(e) => Outcome::NotDone(NotDone::Link(e)),
             Ok(Sent::Nothing) => Outcome::NotDone(NotDone::NoReply),
             Ok(Sent::Reply { from, payload }) => interpret(function, from, payload),
         };
+        match &report.outcome {
+            Outcome::Done { reply } => log::info!(
+                "write confirmed by {}: {} {}",
+                ecu,
+                function.id(),
+                hex(reply)
+            ),
+            Outcome::NotDone(n) => {
+                log::error!("write to {} not done: {}: {n}", ecu, function.id())
+            }
+            Outcome::Refused(r) => {
+                log::warn!("write to {} refused: {}: {r}", ecu, function.id())
+            }
+        }
         report
     }
 
@@ -480,23 +518,29 @@ impl Gate {
         let volts = match target.battery_volts() {
             Ok(v) => v,
             Err(e) => {
-                out.result = Err(Refusal::BatteryUnknown(e));
+                let refusal = Refusal::BatteryUnknown(e);
+                log::warn!("write to {} refused before it was sent: {}: {refusal}", ecu, function.id());
+                out.result = Err(refusal);
                 return out;
             }
         };
         out.battery = Some(volts);
         if volts < self.battery.min {
-            out.result = Err(Refusal::BatteryLow {
+            let refusal = Refusal::BatteryLow {
                 volts,
                 min: self.battery.min,
-            });
+            };
+            log::warn!("write to {} refused before it was sent: {}: {refusal}", ecu, function.id());
+            out.result = Err(refusal);
             return out;
         }
         if volts > self.battery.max {
-            out.result = Err(Refusal::BatteryHigh {
+            let refusal = Refusal::BatteryHigh {
                 volts,
                 max: self.battery.max,
-            });
+            };
+            log::warn!("write to {} refused before it was sent: {}: {refusal}", ecu, function.id());
+            out.result = Err(refusal);
             return out;
         }
         let need = function.sessions();
@@ -504,13 +548,17 @@ impl Gate {
             let have = match target.active_session() {
                 Ok(s) => s,
                 Err(e) => {
-                    out.result = Err(Refusal::SessionUnknown(e));
+                    let refusal = Refusal::SessionUnknown(e);
+                    log::warn!("write to {} refused before it was sent: {}: {refusal}", ecu, function.id());
+                    out.result = Err(refusal);
                     return out;
                 }
             };
             out.session = Some(have);
             if !need.contains(&have) {
-                out.result = Err(Refusal::Session { have, need });
+                let refusal = Refusal::Session { have, need };
+                log::warn!("write to {} refused before it was sent: {}: {refusal}", ecu, function.id());
+                out.result = Err(refusal);
             }
         }
         out

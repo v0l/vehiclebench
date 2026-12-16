@@ -7,6 +7,8 @@ mod reply;
 mod services;
 mod session;
 
+pub mod logged;
+
 pub use can_obd::{BatteryReader, CanObd, CanObdTiming};
 pub use frames::{EcuId, FrameError, HeaderFormat, Message, parse_messages};
 pub use identify::{
@@ -15,6 +17,7 @@ pub use identify::{
 };
 pub use isotp_carrier::{ElmTransport, SetupError};
 pub use kwp_carrier::{ElmKwp, KwpInit, KwpSetupError, parse_keywords};
+pub use logged::{LoggedLink, frames, hex, hex_plain};
 pub use reply::{Fault, Notice, Reply, parse_reply};
 pub use services::{
     DtcReport, EcuDtcs, EcuInfo, EcuReadiness, EcuTests, FoundModule, FreezeFrame, ObdReads,

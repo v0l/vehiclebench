@@ -209,6 +209,8 @@ impl<L: Link> Elm<L> {
     }
 
     fn exchange(&mut self, command: &str, timeout: Duration) -> Result<Reply, ElmError> {
+        let describe = self.link.describe();
+        log::debug!("request {describe}: {command}");
         let link_err = |source| ElmError::Link {
             command: command.to_string(),
             source,
@@ -221,6 +223,10 @@ impl<L: Link> Elm<L> {
         match self.link.read_until(b'>') {
             Ok(raw) => {
                 let reply = parse_reply(&raw, command);
+                log::debug!(
+                    "response {describe}: {}",
+                    crate::logged::hex(&raw)
+                );
                 self.transcript.push(Exchange {
                     command: command.to_string(),
                     answer: answer_text(&reply),
@@ -229,6 +235,7 @@ impl<L: Link> Elm<L> {
             }
             Err(LinkError::Timeout { partial, .. }) => {
                 let partial = String::from_utf8_lossy(&partial).trim().to_string();
+                log::debug!("response {describe}: no prompt within {} ms", timeout.as_millis());
                 self.transcript.push(Exchange {
                     command: command.to_string(),
                     answer: format!("no prompt within {} ms", timeout.as_millis()),
@@ -425,6 +432,11 @@ impl<L: Link> Elm<L> {
                 self.timeouts.command.as_millis()
             ));
         }
+        let describe = self.link.describe();
+        crate::logged::adapter(&describe, &report.title(), &report.verdict_message());
+        for check in &report.checks {
+            crate::logged::adapter_check(check.name, &check.result.to_string(), &check.detail);
+        }
         self.adapter = Some(report);
         Ok(self.adapter.as_ref().expect("just set"))
     }
@@ -436,6 +448,8 @@ impl<L: Link> Elm<L> {
         if let Some(fault) = reply.fault.clone()
             && reply.lines.is_empty()
         {
+            let describe = self.link.describe();
+            crate::logged::protocol_refused(&describe, &fault.to_string());
             return Err(ElmError::NoVehicle { fault });
         }
         let dpn = self.command("ATDPN")?;
@@ -458,6 +472,8 @@ impl<L: Link> Elm<L> {
             .map(|l| l.trim_start_matches("AUTO, ").to_string())
             .unwrap_or_default();
         self.protocol = Some(Protocol { number, name, auto });
+        let describe = self.link.describe();
+        crate::logged::protocol(&describe, &self.protocol.as_ref().expect("just set").to_string());
         Ok(self.protocol.as_ref().expect("just set"))
     }
 
@@ -473,6 +489,8 @@ impl<L: Link> Elm<L> {
             name,
             auto: false,
         });
+        let describe = self.link.describe();
+        crate::logged::protocol(&describe, &self.protocol.as_ref().expect("just set").to_string());
         Ok(self.protocol.as_ref().expect("just set"))
     }
 
@@ -484,12 +502,15 @@ impl<L: Link> Elm<L> {
     }
 
     pub fn request(&mut self, bytes: &[u8]) -> Result<Vec<Message>, ElmError> {
+        let describe = self.link.describe();
         if let Some(&sid) = bytes.first()
             && OBD_WRITE_SERVICES.contains(&sid)
         {
-            return Err(ElmError::Usage(format!(
+            let reason = format!(
                 "mode {sid:02X} is a write to the car; writes go only through the write gate, which needs a confirmation for one control unit"
-            )));
+            );
+            crate::logged::refused_request(&describe, bytes, &reason);
+            return Err(ElmError::Usage(reason));
         }
         self.request_write(bytes)
     }

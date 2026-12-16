@@ -131,12 +131,15 @@ pub trait ObdReads {
     fn obd_describe(&self) -> String;
 
     fn obd_request(&mut self, bytes: &[u8]) -> Result<Vec<Message>, ElmError> {
+        let describe = self.obd_describe();
         if let Some(&sid) = bytes.first()
             && OBD_WRITE_SERVICES.contains(&sid)
         {
-            return Err(ElmError::Usage(format!(
+            let reason = format!(
                 "mode {sid:02X} is a write to the car; writes go only through the write gate, which needs a confirmation for one control unit"
-            )));
+            );
+            crate::logged::refused_request(&describe, bytes, &reason);
+            return Err(ElmError::Usage(reason));
         }
         self.obd_request_write(bytes)
     }

@@ -148,6 +148,38 @@ pub enum LinkSpec {
 }
 
 impl LinkSpec {
+    pub fn describe(&self) -> String {
+        match self {
+            LinkSpec::Sim { profile, bus } => format!("sim:{profile}:{bus}"),
+            LinkSpec::Tcp { host, port } => format!("tcp:{host}:{port}"),
+            LinkSpec::Serial { path, baud } => format!("serial:{path}@{baud}"),
+            LinkSpec::Ble { target } => format!("ble:{target}"),
+            LinkSpec::Replay { path } => format!("replay:{path}"),
+            LinkSpec::SocketCan { interface } => format!("socketcan:{interface}"),
+            LinkSpec::Slcan(s) => format!("slcan:{}", s.path),
+            LinkSpec::GsUsb(g) => format!(
+                "gsusb:{}",
+                g.serial.as_deref().unwrap_or("first device")
+            ),
+            LinkSpec::SimCan => "sim-can".into(),
+            LinkSpec::Kline { path } => format!("kline:{path}"),
+            LinkSpec::SimKline => "sim-kline".into(),
+            LinkSpec::SimNet { file, profile } => format!("sim-net:{file}:{profile}"),
+            LinkSpec::SimNetCan { file } => format!("sim-net-can:{file}"),
+            LinkSpec::J2534(j) => format!("j2534:{}", j.device),
+            LinkSpec::Xtool(x) => format!("xtool:{}", match &x.target {
+                crate::xtool::XtoolTarget::Serial { path, .. } => path.clone(),
+                crate::xtool::XtoolTarget::Ble { target } => format!("ble:{target}"),
+                crate::xtool::XtoolTarget::Sim { network } => format!("sim:{network}"),
+            }),
+            LinkSpec::Doip(d) => match &d.at {
+                crate::doip::Where::Address(a) => format!("doip:{a}"),
+                crate::doip::Where::Auto { .. } => "doip:auto".into(),
+                crate::doip::Where::Sim { network } => format!("doip:sim:{network}"),
+            },
+        }
+    }
+
     pub fn parse(spec: &str) -> Result<Self, String> {
         if spec.starts_with('/') || link::is_com_name(spec) || spec.starts_with(r"\\.\") {
             return Self::serial(spec);
@@ -339,6 +371,25 @@ pub fn flash_fault(faults: &mut can_net_sim::FlashFaults, text: &str) -> Result<
 
 pub fn open(spec: &LinkSpec, ble_scan: Duration, sim: &SimOptions) -> Result<Opened, LinkError> {
     let allow_clear = sim.allow_clear;
+    let name = spec.describe();
+    let opened = open_inner(spec, ble_scan, sim, allow_clear)?;
+    match &opened.carrier {
+        Carrier::Elm(link) => elm::logged::opened(&name, &link.describe()),
+        Carrier::Can(bus) => elm::logged::opened(&name, &bus.describe()),
+        Carrier::Kline(line) => elm::logged::opened(&name, &line.describe()),
+        Carrier::J2534(j) => elm::logged::opened(&name, &j.entry.label()),
+        Carrier::Xtool(x) => elm::logged::opened(&name, &x.vci.lock().unwrap_or_else(|e| e.into_inner()).describe()),
+        Carrier::Doip(d) => elm::logged::opened(&name, "connected"),
+    }
+    Ok(opened)
+}
+
+fn open_inner(
+    spec: &LinkSpec,
+    ble_scan: Duration,
+    sim: &SimOptions,
+    allow_clear: bool,
+) -> Result<Opened, LinkError> {
     match spec {
         LinkSpec::Sim { profile, bus } => {
             let mut profile = Profile::by_name(profile).expect("checked in parse");
