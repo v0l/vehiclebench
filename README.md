@@ -25,6 +25,20 @@ Sources for fault codes, protocols and special functions are in `docs/sources.md
 
 Licence: GPL-3.0-or-later.
 
+## Logging and settings
+
+Diagnostics go through the `log` facade, with flexi_logger as the writer. The pick and the ones weighed against it:
+
+| Candidate | Licence | Last release | Platforms | Build cost | What it adds |
+|---|---|---|---|---|---|
+| flexi_logger 0.32 (picked) | Apache-2.0 | 0.32.1, 9 Dec 2026 | Linux, Windows, Android, macOS, everything the `log` crate runs on | two deps beyond `log` (jiff for timestamps, nu-ansi-term for colours) | size and time rotation with a kept count out of the box, file plus console duplicate, per level filtering |
+| tracing-appender 0.2 | MIT | 0.2.6, 15 Dec 2026 | same | pulls all of `tracing` and its subscriber macros | rolling file appender, but it is a backend for `tracing`, not for `log`, and this repo logs through `log` everywhere |
+| fern 0.7 | MIT | 0.7.1, 15 Dec 2024 | same | one dep | a simple writer with no rotation at all; rotation would be home made, which the rules forbid |
+
+The log goes to a rotating file in the app data directory and to the console at warn and above. The level is set by `VEHICLEBENCH_LOG`, or by the `log.level` key in the settings store. Rotation size and kept count come from the same store. Every error is logged with its cause chain, a panic hook writes the backtrace, and every long operation logs start, end and duration at the transport and write layers (`crates/elm/src/logged.rs`).
+
+The settings store is the source of truth for every setting the app and the CLI change at run time. A `settings.toml` file, if it exists and the store is empty, is read once as a seed and then left in place; nothing is ever written back into it. `vehiclebench config get|set|export|import` and `vehiclebench log path|tail|export|level` read and change it without the window, in text or `--json`.
+
 ## Crates
 
 | Crate | What it does |
@@ -43,6 +57,7 @@ Licence: GPL-3.0-or-later.
 | `crates/xtool` | The XTOOL A30M vehicle interface, from our own notes in `docs/sources/xtool-a30m.md`: the `55 AA` host and `AA 55` answer frames (16 bit sequence, length and its complement, XOR check byte), the `CF 33` header with no acknowledge, the batch of sub-commands, typed sub-commands (`60 C9`, `60 20`, `60 C0`, `60 05`, `60 02`, `60 12`, `60 03`, `60 0E`, `61 17`, `61 18`, `61 05`, `61 04` with the packed 11 and 29 bit CAN layout), the acknowledge then data answer, the sequence echo check, resync on `AA 55`, the 6144 byte answer limit, and carriers for ISO 15765 (a `CanBus` under the ISO-TP channel) and KWP2000 on K-line. `60 C8`, `60 CA` and `60 FE` (boot loader, firmware block, work mode) are refused by the codec on every path |
 | `crates/xtool-sim` | An A30M simulator (`xtool-sim`) on an in-memory pipe or a pseudo terminal, with `can-net-sim` on CAN and `kline-sim` on K-line behind it, an acknowledge for each frame and the sequence echo. `--lose-ack`, `--bad-check` and `--wrong-seq` (a frame number or `all`) put faults in |
 | `crates/cli` | The `vehiclebench` command line tool |
+| `crates/log` | The logging facade setup on the `log` crate with flexi_logger behind it: file plus rotating console, size rotation with a kept count, the crash hook, the startup block, tail and export helpers, and the settings store the log level and rotation come from |
 | `crates/linkopen` | The link opener shared by the CLI and the MCP server: parses the `--link` strings and opens each one (simulators, replay, Wi-Fi, serial, BLE, SocketCAN, slcan, gs_usb, K-line, J2534, XTOOL, DoIP) and the OBD carriers built on them |
 | `crates/mcp` | The MCP server (`vehiclebench mcp serve`, rmcp 3.2): read only tools for an agent over stdio or streamable HTTP, simulator mode, no GUI dependency. See `docs/mcp.md` |
 | `crates/modules` | Module discovery, read only: who answers 7DF and 18DB33F1 (01 00 and 3E 00), a paced sweep of 7E0 to 7E7 and 18DA00F1 to 18DAFFF1 (3E 00, a short wait per address), then per module F187 F18A F18C F191 F195 F197 F190 (or KWP 1A 87 to 97, or 09 0A for OBD only modules) and the fault count (19 01, KWP 18 02, or mode 01 PID 01). A guard refuses any request that is not one of those reads; session 03 is sent only where a scan profile asks, with tester present, and the module goes back to 01. Scan profiles (`data/scan/*.toml`, generic examples only) add addresses, names, buses and gateways. Renders a table, a text map, CSV, JSON and a job sheet. Cancel and progress for the app |
