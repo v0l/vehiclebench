@@ -2,6 +2,7 @@
 resolver = "3"
 members = [
     "crates/link",
+    "crates/log",
     "crates/elm",
     "crates/obd",
     "crates/elm-sim",
@@ -39,6 +40,7 @@ rust-version = "1.88"
 
 [workspace.dependencies]
 link = { path = "crates/link" }
+vehiclebench-log = { path = "crates/log" }
 elm = { path = "crates/elm" }
 obd = { path = "crates/obd" }
 vehiclebench-db = { path = "crates/db" }
@@ -64,6 +66,7 @@ datalog = { path = "crates/datalog" }
 linkopen = { path = "crates/linkopen" }
 vehiclebench-mcp = { path = "crates/mcp", default-features = false }
 socketcan = { version = "3.6", default-features = false }
+log = "0.4"
 thiserror = "2"
 uuid = "1"
 serialport = { version = "4", default-features = false }

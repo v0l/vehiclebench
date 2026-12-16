@@ -5373,6 +5373,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "vehiclebench-log"
+version = "0.1.0"
+dependencies = [
+ "link",
+ "log",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "toml",
+]
+
+[[package]]
 name = "vehiclebench-mcp"
 version = "0.1.0"
 dependencies = [

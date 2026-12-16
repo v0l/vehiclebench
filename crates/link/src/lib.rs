@@ -8,7 +8,6 @@ mod serial;
 mod stream;
 mod tcp;
 mod usb_serial;
-
 #[cfg(feature = "ble")]
 mod ble;
 
@@ -29,7 +28,7 @@ pub use packet::{
 };
 pub use pipe::{PipeEnd, PipeLink, pipe, pipe_links};
 pub use record::{Recording, RecordingLink};
-pub use scrub::{log_text, scrub_lines};
+pub use scrub::{log_text, scrub_lines, scrub_log, scrub_text};
 pub use serial::{
     DEFAULT_BAUD, SerialByteStream, SerialLink, friendly_port_names, is_com_name, open_serial,
     parse_pnp_port_names, serial_device_path, serial_from_port, short_com_name,

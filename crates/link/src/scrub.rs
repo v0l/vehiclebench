@@ -24,10 +24,14 @@ fn is_hex(s: &str) -> bool {
     !s.is_empty() && s.chars().all(|c| c.is_ascii_hexdigit())
 }
 
-fn scrub_text(line: &str) -> String {
+pub fn scrub_text(line: &str) -> String {
     line.chars()
         .map(|c| if c.is_ascii_alphanumeric() { 'X' } else { c })
         .collect()
+}
+
+pub fn scrub_log(text: &str) -> String {
+    text.lines().map(scrub_text).collect::<Vec<_>>().join("\n")
 }
 
 fn header_and_tail(s: &str) -> (usize, usize) {
