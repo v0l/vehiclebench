@@ -67,8 +67,8 @@ linkopen = { path = "crates/linkopen" }
 vehiclebench-mcp = { path = "crates/mcp", default-features = false }
 socketcan = { version = "3.6", default-features = false }
 log = "0.4"
-thiserror = "2"
 uuid = "1"
+thiserror = "2"
 serialport = { version = "4", default-features = false }
 clap = { version = "4", features = ["derive"] }
 btleplug = "0.13"

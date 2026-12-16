@@ -7,7 +7,7 @@ use flexi_logger::{
     Cleanup, Criterion, Duplicate, FileSpec, Logger, Naming, WriteMode,
 };
 
-pub use settings::{File, LogSettings, Setting, parse_level};
+pub use settings::{File, LogSettings, Setting, Store, Value, parse_level};
 
 pub const DEFAULT_MAX_BYTES: u64 = 4 * 1024 * 1024;
 pub const DEFAULT_MAX_FILES: u64 = 5;
