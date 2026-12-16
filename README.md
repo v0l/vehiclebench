@@ -31,7 +31,7 @@ Diagnostics go through the `log` facade, with flexi_logger as the writer. The pi
 
 | Candidate | Licence | Last release | Platforms | Build cost | What it adds |
 |---|---|---|---|---|---|
-| flexi_logger 0.32 (picked) | Apache-2.0 | 0.32.1, 9 Dec 2026 | Linux, Windows, Android, macOS, everything the `log` crate runs on | two deps beyond `log` (jiff for timestamps, nu-ansi-term for colours) | size and time rotation with a kept count out of the box, file plus console duplicate, per level filtering |
+| flexi_logger 0.32 (picked) | MIT OR Apache-2.0 | 0.32.1, 9 Dec 2026 | Linux, Windows, Android, macOS, everything the `log` crate runs on | two deps beyond `log` (jiff for timestamps, nu-ansi-term for colours) | size and time rotation with a kept count out of the box, file plus console duplicate, per level filtering |
 | tracing-appender 0.2 | MIT | 0.2.6, 15 Dec 2026 | same | pulls all of `tracing` and its subscriber macros | rolling file appender, but it is a backend for `tracing`, not for `log`, and this repo logs through `log` everywhere |
 | fern 0.7 | MIT | 0.7.1, 15 Dec 2024 | same | one dep | a simple writer with no rotation at all; rotation would be home made, which the rules forbid |
 
