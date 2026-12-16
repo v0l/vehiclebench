@@ -3,9 +3,7 @@ pub mod settings;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 
-use flexi_logger::{
-    Cleanup, Criterion, Duplicate, FileSpec, Logger, Naming, WriteMode,
-};
+use flexi_logger::{Cleanup, Criterion, Duplicate, FileSpec, Logger, Naming, WriteMode};
 
 pub use settings::{File, LogSettings, Setting, Store, Value, parse_level};
 
@@ -64,7 +62,7 @@ pub fn start_with(store: Option<&File>, console: bool) {
             Cleanup::KeepLogFiles(settings.max_files as usize),
         )
         .append()
-        .write_mode(WriteMode::BufferAndFlush)
+        .write_mode(WriteMode::Direct)
         .format_for_files(|w, now, record| {
             writeln!(
                 w,

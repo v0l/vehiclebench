@@ -17,10 +17,13 @@ macro_rules! say {
 }
 
 mod can_cmd;
+mod check_cmd;
+mod config_cmd;
 mod doip_cmd;
 mod ecu_cmd;
 mod j2534_cmd;
 mod kwp_cmd;
+mod log_cmd;
 #[cfg(feature = "mcp")]
 mod mcp_cmd;
 mod modules_cmd;
@@ -187,6 +190,23 @@ enum Command {
         seconds: f64,
         #[arg(long, help = "stop after this many frames")]
         frames: Option<u64>,
+    },
+    #[command(
+        about = "the log: where it is, its last lines, an export, and the level",
+        subcommand_required = true
+    )]
+    Log(log_cmd::LogArgs),
+    #[command(
+        about = "the settings store: get, set, export and import settings without the window",
+        subcommand_required = true
+    )]
+    Config(config_cmd::ConfigArgs),
+    #[command(
+        about = "walk a recorded session log through scan, vin and read-dtc with no car and no connection, and print what the log held"
+    )]
+    Check {
+        #[arg(help = "the recorded session log, made with --record")]
+        session: std::path::PathBuf,
     },
 }
 
@@ -512,6 +532,9 @@ fn obd_commands<O: ObdReads>(
         Command::Mcp(_) => unreachable!("mcp runs through mcp_cmd"),
         Command::Can(_) => unreachable!("can runs through can_cmd"),
         Command::Doip(_) => unreachable!("doip runs through doip_cmd"),
+        Command::Log(_) => unreachable!("log runs through log_cmd"),
+        Command::Config(_) => unreachable!("config runs through config_cmd"),
+        Command::Check { .. } => unreachable!("check runs through check_cmd"),
         Command::Monitor { .. } => {
             return Err(ElmError::Usage(
                 "monitor needs a CAN link such as slcan:COM5 or socketcan:can0".into(),
@@ -607,6 +630,7 @@ fn load_make_pack(pick: Option<&str>) {
 }
 
 fn main() -> ExitCode {
+    vehiclebench_log::start();
     let mut cli = Cli::parse();
     load_make_pack(cli.make.as_deref());
     if let Command::Battery(b) = &cli.command {
@@ -650,6 +674,15 @@ fn main() -> ExitCode {
                 seconds,
             } => doip_cmd::serve(network, listen, *refuse, *seconds),
         };
+    }
+    if let Command::Log(args) = &cli.command {
+        return log_cmd::run(args);
+    }
+    if let Command::Config(args) = &cli.command {
+        return config_cmd::run(args);
+    }
+    if let Command::Check { session } = &cli.command {
+        return check_cmd::run(session);
     }
     let link_text = match (&cli.link, &cli.sim_net, cli.sim) {
         (Some(l), _, _) => l.clone(),

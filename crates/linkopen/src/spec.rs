@@ -379,7 +379,7 @@ pub fn open(spec: &LinkSpec, ble_scan: Duration, sim: &SimOptions) -> Result<Ope
         Carrier::Kline(line) => elm::logged::opened(&name, &line.describe()),
         Carrier::J2534(j) => elm::logged::opened(&name, &j.entry.label()),
         Carrier::Xtool(x) => elm::logged::opened(&name, &x.vci.lock().unwrap_or_else(|e| e.into_inner()).describe()),
-        Carrier::Doip(d) => elm::logged::opened(&name, "connected"),
+        Carrier::Doip(_) => elm::logged::opened(&name, "connected"),
     }
     Ok(opened)
 }

@@ -5356,6 +5356,7 @@ dependencies = [
  "tokio",
  "uds",
  "vehiclebench-db",
+ "vehiclebench-log",
  "vehiclebench-mcp",
  "writes",
  "xtool",

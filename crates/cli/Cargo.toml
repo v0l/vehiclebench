@@ -60,6 +60,7 @@ can-net-sim.workspace = true
 modules.workspace = true
 canif.workspace = true
 j2534.workspace = true
+vehiclebench-log.workspace = true
 xtool.workspace = true
 xtool-sim.workspace = true
 doip.workspace = true
