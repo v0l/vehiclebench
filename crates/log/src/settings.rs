@@ -372,8 +372,8 @@ impl Store {
         let incoming = flatten(parsed);
         let mut added = 0;
         for (k, v) in incoming {
-            if !self.values.contains_key(&k) {
-                self.values.insert(k, v);
+            if let std::collections::btree_map::Entry::Vacant(e) = self.values.entry(k) {
+                e.insert(v);
                 added += 1;
             }
         }
