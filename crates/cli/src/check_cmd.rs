@@ -1,10 +1,9 @@
-use std::io::Write;
 use std::process::ExitCode;
 use std::time::Duration;
 
 use clap::Parser;
+use crate::uds_cmd;
 use elm::{Elm, ObdReads, Timeouts};
-use link::Link;
 use linkopen::{Carrier, LinkSpec, SimOptions, open};
 
 #[derive(Parser)]
@@ -51,82 +50,100 @@ pub fn run(session: &std::path::Path) -> ExitCode {
     };
     let replay = opened.replay;
     let stdout = std::io::stdout();
-    let mut out = stdout.lock();
+    let mut lock = stdout.lock();
+    let mut out = crate::Out { w: &mut lock };
     let mut ok = true;
-    let mut elm = match opened.carrier {
-        Carrier::Elm(link) => Elm::with_timeouts(link, timeouts),
+    let held = held_commands(session);
+    let link = match opened.carrier {
+        Carrier::Elm(link) => link,
         _ => {
             eprintln!("error: a recorded session is an ELM327 transcript, but the log opened as a different carrier");
             return ExitCode::from(2);
         }
     };
-    let held = held_commands(session);
-    match elm.initialize() {
-        Ok(r) => {
-            let _ = writeln!(out, "adapter: {}", r.title());
-        }
-        Err(e) => {
+    if held.iter().any(|c| c.contains("22F190")) {
+        let uds_args = uds_cmd::UdsArgs {
+            tx: None,
+            rx: None,
+            p2_ms: 1000,
+            command: uds_cmd::UdsCommand::ReadDid {
+                dids: vec![0xF190],
+            },
+        };
+        let report =
+            uds_cmd::run_uds(uds_cmd::UdsCarrier::Elm(link), &uds_args, timeouts, &mut out);
+        if report.result.is_err() {
             ok = false;
-            let _ = writeln!(out, "adapter: not identified ({e})");
         }
-    }
-    match elm.detect_protocol() {
-        Ok(p) => {
-            let _ = writeln!(out, "protocol: {p}");
-        }
-        Err(e) => {
-            ok = false;
-            let _ = writeln!(out, "protocol: not found ({e})");
-        }
-    }
-    if held.iter().any(|c| c == "0100" || c == "0120" || c == "0140") {
-        match elm.supported_pids() {
-            Ok(pids) => {
-                let _ = writeln!(
-                    out,
-                    "supported PIDs: {}",
-                    pids.iter().map(|p| format!("{p:02X}")).collect::<Vec<_>>().join(" ")
-                );
-            }
-            Err(e) => {
-                let _ = writeln!(out, "supported PIDs: not read ({e})");
-            }
-        }
-    }
-    if held.iter().any(|c| c.starts_with("0902") || c.starts_with("22F190")) {
-        match elm.read_vin() {
-            Ok(vin) => {
-                let _ = writeln!(out, "VIN: {vin}");
+    } else {
+        let mut elm = Elm::with_timeouts(link, timeouts);
+        match elm.initialize() {
+            Ok(r) => {
+                let _ = writeln!(out.w, "adapter: {}", r.title());
             }
             Err(e) => {
                 ok = false;
-                let _ = writeln!(out, "VIN: not read ({e})");
+                let _ = writeln!(out.w, "adapter: not identified ({e})");
             }
         }
-    }
-    if held.iter().any(|c| c.starts_with("19")) {
-        match elm.read_dtcs() {
-            Ok(report) => {
-                let _ = writeln!(
-                    out,
-                    "stored codes: {}, pending codes: {}",
-                    report.stored.len(),
-                    report.pending.len()
-                );
+        match elm.detect_protocol() {
+            Ok(p) => {
+                let _ = writeln!(out.w, "protocol: {p}");
             }
             Err(e) => {
                 ok = false;
-                let _ = writeln!(out, "trouble codes: not read ({e})");
+                let _ = writeln!(out.w, "protocol: not found ({e})");
             }
         }
+        if held.iter().any(|c| c == "0100" || c == "0120" || c == "0140") {
+            match elm.supported_pids() {
+                Ok(pids) => {
+                    let _ = writeln!(
+                        out.w,
+                        "supported PIDs: {}",
+                        pids.iter().map(|p| format!("{p:02X}")).collect::<Vec<_>>().join(" ")
+                    );
+                }
+                Err(e) => {
+                    let _ = writeln!(out.w, "supported PIDs: not read ({e})");
+                }
+            }
+        }
+        if held.iter().any(|c| c.starts_with("0902")) {
+            match elm.read_vin() {
+                Ok(vin) => {
+                    let _ = writeln!(out.w, "VIN: {vin}");
+                }
+                Err(e) => {
+                    ok = false;
+                    let _ = writeln!(out.w, "VIN: not read ({e})");
+                }
+            }
+        }
+        if held.iter().any(|c| c.contains("1901") || c.contains("1902")) {
+            match elm.read_dtcs() {
+                Ok(report) => {
+                    let _ = writeln!(
+                        out.w,
+                        "stored codes: {}, pending codes: {}",
+                        report.stored.len(),
+                        report.pending.len()
+                    );
+                }
+                Err(e) => {
+                    ok = false;
+                    let _ = writeln!(out.w, "trouble codes: not read ({e})");
+                }
+            }
+        }
+        let _ = elm.close();
     }
-    let _ = elm.close();
     if let Some(r) = replay
         && let Ok(r) = r.join()
         && !r.misses.is_empty()
     {
         let _ = writeln!(
-            out,
+            out.w,
             "note: the session log had no answer for {}",
             r.misses.join(", ")
         );
