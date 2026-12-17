@@ -44,7 +44,33 @@ fn check_walks_a_recorded_session_with_no_car() {
     assert!(o.status.success(), "{out}\n{}", stderr(&o));
     assert!(out.contains("adapter: ELM327"), "{out}");
     assert!(out.contains("protocol: ISO 15765-4"), "{out}");
-    assert!(out.contains("VIN: 1D4GP00R55B123456"), "{out}");
+    assert!(out.contains("VIN: \"1D4GP00R55B123456\""), "{out}");
+}
+
+#[test]
+fn the_default_log_of_a_check_run_holds_no_vin() {
+    let dir = sandbox("canary");
+    let log_dir = dir.path().join("canary").display().to_string();
+    let settings = dir.path().join("canary").join("settings.toml").display().to_string();
+    let o = vehiclebench(&["check", &fixture("uds_vin_can29.log")], &log_dir, &settings);
+    assert!(stdout(&o).contains("1D4GP00R55B123456"));
+    let o = vehiclebench(&["log", "tail", "--lines", "200"], &log_dir, &settings);
+    let log = stdout(&o);
+    assert!(log.contains("transport open"), "{log}");
+    assert!(!log.contains("1D4GP00R55B123456"), "{log}");
+    assert!(!log.contains("31 44 34 47 50 30"), "{log}");
+}
+
+#[test]
+fn a_refused_write_is_logged_with_its_reason() {
+    let dir = sandbox("refused");
+    let log_dir = dir.path().join("refused").display().to_string();
+    let settings = dir.path().join("refused").join("settings.toml").display().to_string();
+    let o = vehiclebench(&["--link", "sim", "clear", "--ecu", "7E0"], &log_dir, &settings);
+    assert!(!o.status.success());
+    let o = vehiclebench(&["log", "tail", "--lines", "200"], &log_dir, &settings);
+    let log = stdout(&o);
+    assert!(log.contains("write to 7E0 refused before it was sent: obd_clear: no confirmation"), "{log}");
 }
 
 #[test]
@@ -60,7 +86,7 @@ fn check_on_a_session_that_holds_no_reads_says_what_it_held() {
     let session = fixture("uds_session_can11.log");
     let o = vehiclebench(&["check", &session], &log_dir, &settings);
     let out = stdout(&o);
-    assert!(out.contains("VIN: 1D4GP00R55B123456") || out.contains("VIN: not read"), "{out}");
+    assert!(out.contains("VIN: \"1D4GP00R55B123456\"") || out.contains("VIN: not read"), "{out}");
 }
 
 #[test]
